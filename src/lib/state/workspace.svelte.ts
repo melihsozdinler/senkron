@@ -10,8 +10,7 @@ import {
 import { dirname, isInside } from '$lib/core/paths';
 import type { FileEntry } from '$lib/core/tree';
 import type { Platform } from '$lib/platform/port';
-
-const DISCARD_MESSAGE = 'You have unsaved changes. Discard them?';
+import { t } from './i18n.svelte';
 
 function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
@@ -118,7 +117,7 @@ export class Workspace {
   /** True when nothing would be lost, or the user agreed to lose it. */
   async confirmDiscard(): Promise<boolean> {
     if (!this.dirty) return true;
-    return this.platform.confirm(DISCARD_MESSAGE);
+    return this.platform.confirm(t('confirm.discard'));
   }
 
   /** Shows a failure that happened outside the workspace, such as an export. */

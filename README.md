@@ -58,6 +58,10 @@ Markdown renders in place while the cursor is elsewhere and shows its source whe
 
 `src/lib/core/export/render.ts` turns Markdown into an HTML fragment with unified (remark + rehype). The result needs no scripts: code is highlighted at export time, math becomes MathML, mermaid diagrams become inline SVG and local images are embedded as data URIs. The same fragment feeds the HTML file, the print/PDF view and the rich-text clipboard. Raw HTML inside the Markdown is dropped, and images on the web stay as links.
 
+### Languages
+
+Interface text lives in `src/lib/core/i18n.ts`. English is the reference; a test checks that every other language has the same keys and placeholders. To add a language, add its messages there and list it in `LANGUAGES`. The app follows the system language until one is picked in the status bar.
+
 ## Roadmap
 
 1. Scaffold, open/save, folder sidebar, test architecture — **done**

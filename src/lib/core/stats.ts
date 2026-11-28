@@ -1,3 +1,5 @@
+import { translateCount, type Language } from './i18n';
+
 export interface TextStats {
   words: number;
   characters: number;
@@ -9,8 +11,9 @@ export function textStats(text: string): TextStats {
   return { words, characters: Array.from(text.replace(/\n/g, '')).length };
 }
 
-export function describeStats({ words, characters }: TextStats): string {
-  const plural = (count: number, noun: string) =>
-    `${count.toLocaleString('en-US')} ${noun}${count === 1 ? '' : 's'}`;
-  return `${plural(words, 'word')} · ${plural(characters, 'character')}`;
+export function describeStats({ words, characters }: TextStats, language: Language = 'en'): string {
+  return [
+    translateCount(language, 'stats.words', words),
+    translateCount(language, 'stats.characters', characters)
+  ].join(' · ');
 }

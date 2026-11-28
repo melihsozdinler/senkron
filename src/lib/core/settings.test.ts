@@ -7,7 +7,13 @@ describe('parseSettings', () => {
   });
 
   it('reads stored values', () => {
-    const stored = { mode: 'source', sidebar: false, lastFolder: '/w', recentFolders: ['/w', '/x'] };
+    const stored = {
+      mode: 'source',
+      sidebar: false,
+      language: 'tr',
+      lastFolder: '/w',
+      recentFolders: ['/w', '/x']
+    };
     expect(parseSettings(JSON.stringify(stored))).toEqual(stored);
   });
 
@@ -16,7 +22,13 @@ describe('parseSettings', () => {
   });
 
   it('ignores fields of the wrong type', () => {
-    const raw = JSON.stringify({ mode: 'fancy', sidebar: 'yes', lastFolder: 7, recentFolders: 'x' });
+    const raw = JSON.stringify({
+      mode: 'fancy',
+      sidebar: 'yes',
+      language: 'xx',
+      lastFolder: 7,
+      recentFolders: 'x'
+    });
     expect(parseSettings(raw)).toEqual(DEFAULT_SETTINGS);
   });
 

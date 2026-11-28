@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
   import { docName } from '$lib/core/document';
+  import { detectLanguage, LANGUAGES } from '$lib/core/i18n';
   import { DOCUMENT_CSS } from '$lib/core/export/theme';
   import { imageUrl } from '$lib/core/images';
   import { basename } from '$lib/core/paths';
@@ -19,6 +20,7 @@
     printDocument,
     type ExportContext
   } from '$lib/state/exporter';
+  import { i18n, t, tCount } from '$lib/state/i18n.svelte';
   import { Workspace } from '$lib/state/workspace.svelte';
   import ExportMenu, { type ExportAction } from './ExportMenu.svelte';
   import FileTree from './FileTree.svelte';
@@ -33,7 +35,12 @@
   // svelte-ignore state_referenced_locally
   const stored = parseSettings(platform.readSetting(SETTINGS_KEY));
   const mac = isMacPlatform(globalThis.navigator?.platform ?? '');
-  const key = (shortcut: string) => shortcutLabel(shortcut, mac);
+  /** A tooltip with its keyboard shortcut, e.g. "Save (⌘S)". */
+  const tip = (text: string, shortcut: string) => `${text} (${shortcutLabel(shortcut, mac)})`;
+
+  i18n.language = stored.language ?? detectLanguage(globalThis.navigator?.languages ?? []);
+  /** Only a language the user chose is stored; otherwise the system decides. */
+  let chosenLanguage = $state(stored.language);
 
   let mode = $state(stored.mode);
   let sidebar = $state(stored.sidebar);
@@ -43,7 +50,9 @@
   let restored = $state(false);
 
   const visibleTree = $derived(filterTree(workspace.tree, filter));
-  const stats = $derived(workspace.doc ? describeStats(textStats(workspace.doc.text)) : '');
+  const stats = $derived(
+    workspace.doc ? describeStats(textStats(workspace.doc.text), i18n.language) : ''
+  );
 
   const resolveImage = (target: string) =>
     imageUrl(target, workspace.doc?.path ?? null, (path) => platform.assetUrl(path));
@@ -66,8 +75,18 @@
   });
 
   $effect(() => {
-    const settings: Settings = { mode, sidebar, lastFolder: workspace.root, recentFolders };
+    const settings: Settings = {
+      mode,
+      sidebar,
+      language: chosenLanguage,
+      lastFolder: workspace.root,
+      recentFolders
+    };
     if (restored) platform.writeSetting(SETTINGS_KEY, JSON.stringify(settings));
+  });
+
+  $effect(() => {
+    document.documentElement.lang = i18n.language;
   });
 
   $effect(() => {
@@ -148,9 +167,9 @@
       <button
         type="button"
         class="icon"
-        aria-label="Toggle sidebar"
+        aria-label={t('toolbar.toggleSidebar')}
         aria-pressed={sidebar}
-        title="Toggle sidebar ({key('Mod+\\')})"
+        title={tip(t('toolbar.toggleSidebar'), 'Mod+\\')}
         onclick={() => (sidebar = !sidebar)}
       >
         <Icon name="sidebar" />
@@ -159,8 +178,8 @@
       <button
         type="button"
         class="icon"
-        aria-label="New"
-        title="New document ({key('Mod+N')})"
+        aria-label={t('toolbar.new')}
+        title={tip(t('toolbar.newTip'), 'Mod+N')}
         onclick={() => workspace.newFile()}
       >
         <Icon name="plus" />
@@ -168,8 +187,8 @@
       <button
         type="button"
         class="icon"
-        aria-label="Open File"
-        title="Open file ({key('Mod+O')})"
+        aria-label={t('toolbar.openFile')}
+        title={tip(t('toolbar.openFileTip'), 'Mod+O')}
         onclick={() => workspace.openFile()}
       >
         <Icon name="file" />
@@ -177,8 +196,8 @@
       <button
         type="button"
         class="icon"
-        aria-label="Open Folder"
-        title="Open folder ({key('Mod+Shift+O')})"
+        aria-label={t('toolbar.openFolder')}
+        title={tip(t('toolbar.openFolderTip'), 'Mod+Shift+O')}
         onclick={() => workspace.openFolder()}
       >
         <Icon name="folder" />
@@ -187,28 +206,28 @@
 
     <div class="title" data-testid="doc-name">
       {#if workspace.doc}
-        <span class="name" title={workspace.doc.path ?? 'Not saved yet'}>{docName(workspace.doc)}</span>
-        {#if workspace.dirty}<span class="dirty" title="Unsaved changes">●</span>{/if}
+        <span class="name" title={workspace.doc.path ?? t('title.notSaved')}>{docName(workspace.doc)}</span>
+        {#if workspace.dirty}<span class="dirty" title={t('status.unsaved')}>●</span>{/if}
       {/if}
     </div>
 
     <div class="group end">
-      <div class="segmented" role="group" aria-label="Editor mode">
+      <div class="segmented" role="group" aria-label={t('mode.label')}>
         <button
           type="button"
           aria-pressed={mode === 'live'}
-          title="Live preview ({key('Mod+E')})"
+          title={tip(t('mode.previewTip'), 'Mod+E')}
           onclick={() => (mode = 'live')}
         >
-          Preview
+          {t('mode.preview')}
         </button>
         <button
           type="button"
           aria-pressed={mode === 'source'}
-          title="Markdown source ({key('Mod+E')})"
+          title={tip(t('mode.sourceTip'), 'Mod+E')}
           onclick={() => (mode = 'source')}
         >
-          Source
+          {t('mode.source')}
         </button>
       </div>
       <ExportMenu disabled={!workspace.doc} busy={exporting} onexport={runExport} />
@@ -217,10 +236,10 @@
         class="save"
         class:primary={workspace.dirty}
         disabled={!workspace.doc}
-        title="Save ({key('Mod+S')})"
+        title={tip(t('toolbar.save'), 'Mod+S')}
         onclick={() => workspace.save()}
       >
-        Save
+        {t('toolbar.save')}
       </button>
     </div>
   </header>
@@ -228,7 +247,7 @@
   {#if workspace.error}
     <div class="error" role="alert">
       <span>{workspace.error}</span>
-      <button type="button" aria-label="Dismiss error" onclick={() => workspace.dismissError()}>
+      <button type="button" aria-label={t('error.dismiss')} onclick={() => workspace.dismissError()}>
         <Icon name="close" size={14} />
       </button>
     </div>
@@ -236,20 +255,25 @@
 
   <div class="body">
     {#if sidebar}
-      <nav class="sidebar" aria-label="Files">
+      <nav class="sidebar" aria-label={t('sidebar.label')}>
         {#if workspace.root === null}
-          <p class="hint">Open a folder to browse its Markdown files.</p>
+          <p class="hint">{t('sidebar.empty')}</p>
         {:else}
           <h2 title={workspace.root}>{basename(workspace.root)}</h2>
           {#if workspace.tree.length === 0}
-            <p class="hint">No Markdown files in this folder.</p>
+            <p class="hint">{t('sidebar.noFiles')}</p>
           {:else}
             <label class="filter">
               <Icon name="search" size={14} />
-              <input type="search" placeholder="Filter files" aria-label="Filter files" bind:value={filter} />
+              <input
+                type="search"
+                placeholder={t('sidebar.filter')}
+                aria-label={t('sidebar.filter')}
+                bind:value={filter}
+              />
             </label>
             {#if visibleTree.length === 0}
-              <p class="hint">No files match “{filter.trim()}”.</p>
+              <p class="hint">{t('sidebar.noMatch', { query: filter.trim() })}</p>
             {:else}
               <FileTree
                 entries={visibleTree}
@@ -287,20 +311,33 @@
   <footer class="status">
     {#if workspace.doc}
       <span class="state" class:unsaved={workspace.dirty} data-testid="doc-state">
-        {workspace.dirty ? 'Unsaved changes' : 'Saved'}
+        {workspace.dirty ? t('status.unsaved') : t('status.saved')}
       </span>
       <span data-testid="doc-stats">{stats}</span>
       {#if !workspace.doc.lossless}
-        <span title="Saving will convert every line ending to one style">Mixed line endings</span>
+        <span title={t('status.mixedTip')}>{t('status.mixed')}</span>
       {/if}
       <span class="spacer"></span>
       {#if notice}<span class="notice" role="status">{notice}</span>{/if}
       <span data-testid="doc-format">{describeFormat(workspace.doc.format)}</span>
     {:else if workspace.root !== null}
-      <span>{countFiles(workspace.tree)} Markdown files</span>
+      <span>{tCount('status.files', countFiles(workspace.tree))}</span>
+      <span class="spacer"></span>
     {:else}
-      <span>No document</span>
+      <span>{t('status.noDocument')}</span>
+      <span class="spacer"></span>
     {/if}
+    <select
+      class="language"
+      aria-label={t('language.label')}
+      title={t('language.label')}
+      bind:value={i18n.language}
+      onchange={() => (chosenLanguage = i18n.language)}
+    >
+      {#each LANGUAGES as language (language.code)}
+        <option value={language.code}>{language.name}</option>
+      {/each}
+    </select>
   </footer>
 </div>
 
@@ -523,6 +560,19 @@
     color: var(--text-muted);
     font-size: 0.78rem;
     font-variant-numeric: tabular-nums;
+  }
+  .language {
+    margin: -0.15rem 0;
+    padding: 0 0.2rem;
+    border: 0;
+    border-radius: 4px;
+    background: none;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+  }
+  .language:hover {
+    color: var(--text);
   }
   .notice {
     color: var(--text);

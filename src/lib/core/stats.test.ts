@@ -21,5 +21,6 @@ describe('describeStats', () => {
   it('uses singular and plural forms and groups thousands', () => {
     expect(describeStats({ words: 1, characters: 1 })).toBe('1 word · 1 character');
     expect(describeStats({ words: 0, characters: 12345 })).toBe('0 words · 12,345 characters');
+    expect(describeStats({ words: 2, characters: 1234 }, 'tr')).toBe('2 kelime · 1.234 karakter');
   });
 });

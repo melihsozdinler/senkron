@@ -131,7 +131,7 @@ const escapeHtml = (text: string) =>
 /** Wraps a rendered document into one complete HTML file with its styles inlined. */
 export function wrapHtml(document: RenderedDocument): string {
   return `<!doctype html>
-<html lang="en">
+<html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">

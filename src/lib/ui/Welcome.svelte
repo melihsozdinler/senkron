@@ -1,6 +1,8 @@
 <script lang="ts">
   import { basename } from '$lib/core/paths';
+  import type { MessageKey } from '$lib/core/i18n';
   import { shortcutLabel } from '$lib/core/shortcuts';
+  import { t } from '$lib/state/i18n.svelte';
   import Icon, { type IconName } from './Icon.svelte';
 
   interface Props {
@@ -14,23 +16,24 @@
 
   let { mac, recentFolders, onopenfolder, onopenfile, onnew, onrecent }: Props = $props();
 
-  const actions: { label: string; icon: IconName; shortcut: string; run: () => void }[] = $derived([
-    { label: 'Blank document', icon: 'plus', shortcut: 'Mod+N', run: onnew },
-    { label: 'Open a file', icon: 'file', shortcut: 'Mod+O', run: onopenfile },
-    { label: 'Open a folder', icon: 'folder', shortcut: 'Mod+Shift+O', run: onopenfolder }
-  ]);
+  const actions: { label: MessageKey; icon: IconName; shortcut: string; run: () => void }[] =
+    $derived([
+      { label: 'welcome.blank', icon: 'plus', shortcut: 'Mod+N', run: onnew },
+      { label: 'welcome.openFile', icon: 'file', shortcut: 'Mod+O', run: onopenfile },
+      { label: 'welcome.openFolder', icon: 'folder', shortcut: 'Mod+Shift+O', run: onopenfolder }
+    ]);
 </script>
 
 <div class="welcome">
   <div class="inner">
     <h1>Senkron</h1>
-    <p class="tagline">Open a Markdown file or start a new one.</p>
+    <p class="tagline">{t('welcome.tagline')}</p>
 
     <div class="actions">
       {#each actions as action (action.label)}
         <button type="button" onclick={action.run}>
           <Icon name={action.icon} />
-          <span class="label">{action.label}</span>
+          <span class="label">{t(action.label)}</span>
           <kbd>{shortcutLabel(action.shortcut, mac)}</kbd>
         </button>
       {/each}
@@ -38,7 +41,7 @@
 
     {#if recentFolders.length > 0}
       <section aria-labelledby="recent-title">
-        <h2 id="recent-title">Recent folders</h2>
+        <h2 id="recent-title">{t('welcome.recent')}</h2>
         <ul>
           {#each recentFolders as folder (folder)}
             <li>

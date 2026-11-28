@@ -4,6 +4,7 @@ import type { RenderedDocument, RenderOptions } from '$lib/core/export/render';
 import { resolveImageSource } from '$lib/core/images';
 import { basename, dirname } from '$lib/core/paths';
 import type { FileKind, Platform } from '$lib/platform/port';
+import { t } from './i18n.svelte';
 
 export interface ExportContext {
   platform: Platform;
@@ -45,7 +46,7 @@ async function saveAs(
   const path = await context.platform.pickSavePath(exportName(doc, extension), folder, kind);
   if (path === null) return null;
   await context.platform.writeTextFile(path, await contents());
-  return `Exported ${basename(path)}`;
+  return t('export.saved', { name: basename(path) });
 }
 
 /** Each export resolves to a message for the user, or null when cancelled. */
@@ -65,7 +66,7 @@ export async function copyRichText(doc: Doc, context: ExportContext): Promise<st
   const { renderText } = await loadRenderer();
   const rendered = await renderForExport(doc, context);
   await context.platform.copyRich(rendered.html, await renderText(doc.text));
-  return 'Copied as rich text';
+  return t('export.copied');
 }
 
 /**

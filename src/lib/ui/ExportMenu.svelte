@@ -1,15 +1,12 @@
 <script lang="ts" module>
   export type ExportAction = 'html' | 'pdf' | 'text' | 'copy';
 
-  const ITEMS: { action: ExportAction; label: string; hint: string }[] = [
-    { action: 'html', label: 'HTML file…', hint: 'One self-contained file' },
-    { action: 'pdf', label: 'PDF or print…', hint: 'Through the print dialog' },
-    { action: 'text', label: 'Plain text…', hint: 'Without any markup' },
-    { action: 'copy', label: 'Copy as rich text', hint: 'For email or a word processor' }
-  ];
+  const ACTIONS: ExportAction[] = ['html', 'pdf', 'text', 'copy'];
 </script>
 
 <script lang="ts">
+  import { t } from '$lib/state/i18n.svelte';
+
   interface Props {
     disabled: boolean;
     busy: boolean;
@@ -58,15 +55,15 @@
     disabled={disabled || busy}
     onclick={() => (open = !open)}
   >
-    {busy ? 'Exporting…' : 'Export'}
+    {busy ? t('export.busy') : t('export.button')}
   </button>
 
   {#if open}
-    <div class="menu" role="menu" aria-label="Export">
-      {#each ITEMS as item (item.action)}
-        <button type="button" role="menuitem" onclick={() => choose(item.action)}>
-          <span class="label">{item.label}</span>
-          <span class="hint">{item.hint}</span>
+    <div class="menu" role="menu" aria-label={t('export.button')}>
+      {#each ACTIONS as action (action)}
+        <button type="button" role="menuitem" onclick={() => choose(action)}>
+          <span class="label">{t(`export.${action}`)}</span>
+          <span class="hint">{t(`export.${action}Hint`)}</span>
         </button>
       {/each}
     </div>

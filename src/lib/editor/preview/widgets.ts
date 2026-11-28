@@ -1,4 +1,5 @@
 import { EditorView, WidgetType } from '@codemirror/view';
+import { t } from '$lib/state/i18n.svelte';
 import { toggleTaskMarker } from './compute';
 import { parseInline, type InlineNode } from './inline';
 import type { TableData } from './table';
@@ -33,7 +34,8 @@ export class ImageWidget extends WidgetType {
 function placeholder(alt: string): HTMLElement {
   const element = document.createElement('span');
   element.className = 'cm-md-image-missing';
-  element.textContent = alt === '' ? 'Image not found' : `Image not found: ${alt}`;
+  element.textContent =
+    alt === '' ? t('preview.imageMissing') : t('preview.imageMissingNamed', { alt });
   return element;
 }
 
@@ -77,7 +79,7 @@ export class CheckboxWidget extends WidgetType {
     box.type = 'checkbox';
     box.className = 'cm-md-checkbox';
     box.checked = this.checked;
-    box.setAttribute('aria-label', 'Task done');
+    box.setAttribute('aria-label', t('preview.taskDone'));
     // Rewrite the `[ ]` in the document rather than letting the box toggle itself.
     box.addEventListener('mousedown', (event) => event.preventDefault());
     box.addEventListener('click', (event) => {
@@ -192,18 +194,20 @@ export class MermaidWidget extends WidgetType {
     element.className = 'cm-md-mermaid';
     editOnClick(element, view);
     element.setAttribute('role', 'img');
-    element.setAttribute('aria-label', 'Diagram');
+    element.setAttribute('aria-label', t('preview.diagram'));
     const cached = diagramCache.get(this.code);
     if (cached !== undefined) {
       element.innerHTML = cached;
       return element;
     }
-    element.textContent = 'Rendering diagram…';
+    element.textContent = t('preview.diagramLoading');
     renderDiagram(this.code).then(
       (svg) => (element.innerHTML = svg),
       (error: unknown) => {
         element.classList.add('cm-md-mermaid-error');
-        element.textContent = `Diagram error: ${error instanceof Error ? error.message : String(error)}`;
+        element.textContent = t('preview.diagramError', {
+          message: error instanceof Error ? error.message : String(error)
+        });
       }
     );
     return element;

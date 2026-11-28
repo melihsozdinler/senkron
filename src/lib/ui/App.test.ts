@@ -174,10 +174,68 @@ describe('App', () => {
       expect(savedSettings(platform)).toEqual({
         mode: 'source',
         sidebar: false,
+        language: null,
         lastFolder: '/w',
         recentFolders: ['/w']
       })
     );
+  });
+
+  describe('language', () => {
+    const picker = () => screen.getByRole('combobox', { name: /Language|Dil/ }) as HTMLSelectElement;
+
+    it('follows the system language until one is chosen', () => {
+      vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['tr-TR', 'en-US']);
+      const platform = setup();
+      expect(picker().value).toBe('tr');
+      expect(screen.getByRole('button', { name: 'Kaydet' })).toBeInTheDocument();
+      expect(screen.getByText('Belge yok')).toBeInTheDocument();
+      expect(document.documentElement.lang).toBe('tr');
+      expect(savedSettings(platform).language ?? null).toBeNull();
+      vi.restoreAllMocks();
+    });
+
+    it('switches every text when another language is picked and remembers it', async () => {
+      const platform = setup();
+      expect(picker().value).toBe('en');
+      await fireEvent.change(picker(), { target: { value: 'tr' } });
+
+      expect(screen.getByRole('button', { name: 'Kaydet' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Dışa aktar' })).toBeInTheDocument();
+      expect(screen.getByText('Bir Markdown dosyası açın ya da yeni bir belgeye başlayın.')).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+      await waitFor(() => expect(savedSettings(platform).language).toBe('tr'));
+
+      await click('Dosya Aç');
+      await waitFor(() => expect(screen.getByTestId('doc-stats')).toHaveTextContent('1 kelime · 3 karakter'));
+      expect(screen.getByTestId('doc-state')).toHaveTextContent('Kaydedildi');
+    });
+
+    it('starts in the stored language whatever the system says', () => {
+      setup({}, undefined, { language: 'tr' });
+      expect(picker().value).toBe('tr');
+      expect(screen.getByRole('button', { name: 'Kaydet' })).toBeInTheDocument();
+    });
+
+    it('asks to discard changes in the chosen language', async () => {
+      const platform = setup({ confirm: () => false }, undefined, { language: 'tr' });
+      await click('Yeni');
+      await waitFor(() => expect(editor()).toBeInTheDocument());
+      await fireEvent.input(editor(), { target: { value: 'taslak' } });
+      await click('Yeni');
+      await waitFor(() =>
+        expect(platform.confirmations).toEqual(['Kaydedilmemiş değişiklikleriniz var. Vazgeçilsin mi?'])
+      );
+    });
+
+    it('confirms exports in the chosen language', async () => {
+      setup({}, undefined, { language: 'tr' });
+      await click('Dosya Aç');
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Dışa aktar' })).toBeEnabled());
+      await click('Dışa aktar');
+      await fireEvent.click(screen.getByRole('menuitem', { name: /HTML dosyası/ }));
+      expect(await screen.findByRole('status')).toHaveTextContent('a.html dışa aktarıldı');
+    });
   });
 
   it('restores the last session on launch', async () => {

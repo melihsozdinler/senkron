@@ -1,8 +1,12 @@
+import { isLanguage, type Language } from './i18n';
+
 export type EditorMode = 'live' | 'source';
 
 export interface Settings {
   mode: EditorMode;
   sidebar: boolean;
+  /** Null until the user picks one; the system language is used meanwhile. */
+  language: Language | null;
   /** Folder to reopen on launch. */
   lastFolder: string | null;
   /** Most recently opened folders, newest first. */
@@ -15,6 +19,7 @@ export const MAX_RECENT = 5;
 export const DEFAULT_SETTINGS: Settings = {
   mode: 'live',
   sidebar: true,
+  language: null,
   lastFolder: null,
   recentFolders: []
 };
@@ -36,6 +41,7 @@ export function parseSettings(raw: string | null): Settings {
   return {
     mode: data.mode === 'source' ? 'source' : DEFAULT_SETTINGS.mode,
     sidebar: typeof data.sidebar === 'boolean' ? data.sidebar : DEFAULT_SETTINGS.sidebar,
+    language: isLanguage(data.language) ? data.language : null,
     lastFolder: typeof data.lastFolder === 'string' ? data.lastFolder : null,
     recentFolders: recent.slice(0, MAX_RECENT)
   };
