@@ -1,0 +1,37 @@
+//! Shell-independent logic for Senkron.
+//!
+//! Nothing in this crate depends on Tauri, so everything here is testable
+//! with plain `cargo test`. The Tauri commands in `src-tauri/src` are thin
+//! wrappers around these functions.
+
+pub mod files;
+pub mod tree;
+
+use std::path::PathBuf;
+
+#[derive(Debug, thiserror::Error)]
+pub enum CoreError {
+    #[error("{path}: {source}")]
+    Io {
+        path: PathBuf,
+        #[source]
+        source: std::io::Error,
+    },
+    #[error("{0} is not valid UTF-8 text")]
+    NotUtf8(PathBuf),
+    #[error("{0} is not a folder")]
+    NotADirectory(PathBuf),
+    #[error("{0} has no parent folder")]
+    NoParent(PathBuf),
+}
+
+impl CoreError {
+    pub(crate) fn io(path: impl Into<PathBuf>, source: std::io::Error) -> Self {
+        CoreError::Io {
+            path: path.into(),
+            source,
+        }
+    }
+}
+
+pub type Result<T> = std::result::Result<T, CoreError>;

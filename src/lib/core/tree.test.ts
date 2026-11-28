@@ -1,0 +1,53 @@
+import { describe, expect, it } from 'vitest';
+import { buildTree, compareEntries, countFiles, type FileEntry } from './tree';
+
+const names = (entries: FileEntry[]) => entries.map((entry) => entry.name);
+
+describe('buildTree', () => {
+  it('nests files under folders, folders first, case-insensitively', () => {
+    const tree = buildTree('/w', ['/w/b.md', '/w/A.md', '/w/zeta/n.md', '/w/Alpha/deep/n.md']);
+    expect(names(tree)).toEqual(['Alpha', 'zeta', 'A.md', 'b.md']);
+    expect(tree[0]).toMatchObject({ kind: 'dir', path: '/w/Alpha' });
+    expect(tree[0].children?.[0]).toMatchObject({ kind: 'dir', path: '/w/Alpha/deep' });
+    expect(tree[0].children?.[0].children?.[0]).toEqual({
+      name: 'n.md',
+      path: '/w/Alpha/deep/n.md',
+      kind: 'file'
+    });
+  });
+
+  it('keeps only Markdown files inside the root', () => {
+    const tree = buildTree('/w/', ['/w/a.md', '/w/pic.png', '/other/b.md', '/wx/c.md', '/w']);
+    expect(names(tree)).toEqual(['a.md']);
+  });
+
+  it('skips hidden files and folders', () => {
+    expect(buildTree('/w', ['/w/.hidden.md', '/w/.git/x.md', '/w/ok.md'])).toHaveLength(1);
+  });
+
+  it('groups several files of one folder together', () => {
+    const tree = buildTree('/w', ['/w/n/a.md', '/w/n/b.md']);
+    expect(tree).toHaveLength(1);
+    expect(names(tree[0].children ?? [])).toEqual(['a.md', 'b.md']);
+  });
+
+  it('returns an empty tree for no files', () => {
+    expect(buildTree('/w', [])).toEqual([]);
+  });
+});
+
+describe('compareEntries', () => {
+  it('orders names that differ only by case deterministically', () => {
+    const a: FileEntry = { name: 'a.md', path: '/a.md', kind: 'file' };
+    const upper: FileEntry = { name: 'A.md', path: '/A.md', kind: 'file' };
+    expect(Math.sign(compareEntries(a, upper))).toBe(-Math.sign(compareEntries(upper, a)));
+    expect(compareEntries(a, a)).toBe(0);
+  });
+});
+
+describe('countFiles', () => {
+  it('counts files at every depth', () => {
+    expect(countFiles(buildTree('/w', ['/w/a.md', '/w/n/b.md', '/w/n/m/c.md']))).toBe(3);
+    expect(countFiles([{ name: 'empty', path: '/e', kind: 'dir' }])).toBe(0);
+  });
+});

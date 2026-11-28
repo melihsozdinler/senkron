@@ -1,0 +1,63 @@
+# Senkron
+
+A free, open-source, local-first Markdown editor for the desktop. No accounts, no telemetry, no paid tier.
+
+**Status:** early. Opening folders, editing and saving work today. Live preview, export, image tools and import are planned (see the roadmap).
+
+## Develop
+
+Requires Node 24+ and Rust (install with [rustup](https://rustup.rs)).
+
+```sh
+npm install
+npm run tauri dev     # desktop app
+npm run dev           # browser preview with in-memory demo files
+```
+
+## Test
+
+| Command | What it runs |
+|---|---|
+| `npm test` | Unit and component tests (Vitest) |
+| `npm run test:coverage` | The same, with coverage; fails below the thresholds in `vite.config.ts` |
+| `npm run test:rust` | Rust tests |
+| `npm run coverage:rust` | Rust coverage for the core crate (needs `cargo-llvm-cov`); fails below 90% lines |
+| `npm run test:e2e` | UI tests in WebKit and Chromium (Playwright; run `npx playwright install webkit chromium` once) |
+| `npm run test:all` | Type check plus everything above |
+
+## Architecture
+
+The rule that keeps the app testable: **logic never imports the shell.**
+
+```
+src/lib/core/        Pure TypeScript. No DOM, no Tauri. Unit tested, 90% coverage gate.
+src/lib/platform/    port.ts is the one interface the UI uses to reach the host.
+                     tauri.ts implements it for the desktop app;
+                     memory.ts implements it in memory for tests and the browser preview.
+src/lib/state/       Reactive app state. Takes a Platform, so tests pass the in-memory one.
+src/lib/editor/      CodeMirror 6 wrapper. Needs a real browser, so Playwright covers it.
+src/lib/ui/          Svelte components. Tested in jsdom with the editor stubbed.
+e2e/                 Playwright tests against the built frontend on the in-memory platform.
+src-tauri/crates/senkron-core/   Rust logic with no Tauri dependency. `cargo test`.
+src-tauri/src/                   Tauri commands: thin wrappers around the core crate.
+```
+
+Adding a feature means: put the logic in `core` (TypeScript) or `senkron-core` (Rust) with tests, add what the UI needs to `Platform`, implement it in both adapters, then cover the flow in `e2e/`.
+
+### Files stay untouched
+
+Senkron never rewrites your Markdown. The editor works on the text as written; on save, the original line endings (LF or CRLF) and byte-order mark are restored, and the file is replaced atomically. A property test in `src/lib/core/text-format.test.ts` checks the round trip.
+
+## Roadmap
+
+1. Scaffold, open/save, folder sidebar, test architecture — **done**
+2. Live preview (headings, emphasis, links, images, code, task lists, then tables, math, Mermaid)
+3. Export: single-file HTML, PDF, DOCX, plain text, copy as rich text
+4. Image tools: paste and drag-drop, resize, crop, convert, compress
+5. AI enhance through any local HTTP endpoint (request templates, presets, ComfyUI adapter)
+6. Import: HTML and paste, DOCX, CSV/XLSX, URL, basic PDF
+7. Optional pandoc formats, slides, local-model text tools, signed releases
+
+## License
+
+[MIT](LICENSE)

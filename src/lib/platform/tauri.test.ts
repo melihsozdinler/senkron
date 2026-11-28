@@ -1,0 +1,88 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const mocks = vi.hoisted(() => ({
+  invoke: vi.fn(),
+  open: vi.fn(),
+  save: vi.fn(),
+  ask: vi.fn(),
+  setTitle: vi.fn(),
+  onCloseRequested: vi.fn()
+}));
+
+vi.mock('@tauri-apps/api/core', () => ({ invoke: mocks.invoke }));
+vi.mock('@tauri-apps/plugin-dialog', () => ({
+  open: mocks.open,
+  save: mocks.save,
+  ask: mocks.ask
+}));
+vi.mock('@tauri-apps/api/window', () => ({
+  getCurrentWindow: () => ({
+    setTitle: mocks.setTitle,
+    onCloseRequested: mocks.onCloseRequested
+  })
+}));
+
+import { TauriPlatform } from './tauri';
+
+describe('TauriPlatform', () => {
+  const platform = new TauriPlatform();
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('opens the folder and file pickers', async () => {
+    mocks.open.mockResolvedValueOnce('/w').mockResolvedValueOnce('/w/a.md');
+    expect(await platform.pickFolder()).toBe('/w');
+    expect(mocks.open).toHaveBeenLastCalledWith({ directory: true, multiple: false });
+    expect(await platform.pickFile()).toBe('/w/a.md');
+    expect(mocks.open.mock.lastCall?.[0].filters[0].extensions).toContain('md');
+  });
+
+  it('suggests a save path inside the given folder', async () => {
+    mocks.save.mockResolvedValue(null);
+    expect(await platform.pickSavePath('n.md', '/w')).toBeNull();
+    expect(mocks.save.mock.lastCall?.[0].defaultPath).toBe('/w/n.md');
+    await platform.pickSavePath('n.md', null);
+    expect(mocks.save.mock.lastCall?.[0].defaultPath).toBe('n.md');
+  });
+
+  it('asks for confirmation', async () => {
+    mocks.ask.mockResolvedValue(false);
+    expect(await platform.confirm('Discard?')).toBe(false);
+    expect(mocks.ask).toHaveBeenCalledWith('Discard?', { title: 'Senkron', kind: 'warning' });
+  });
+
+  it('forwards file operations to the Rust commands', async () => {
+    mocks.invoke.mockResolvedValueOnce([]).mockResolvedValueOnce('text').mockResolvedValueOnce(null);
+    expect(await platform.listTree('/w')).toEqual([]);
+    expect(mocks.invoke).toHaveBeenLastCalledWith('list_tree', { root: '/w' });
+    expect(await platform.readTextFile('/w/a.md')).toBe('text');
+    expect(mocks.invoke).toHaveBeenLastCalledWith('read_text_file', { path: '/w/a.md' });
+    await platform.writeTextFile('/w/a.md', 'new');
+    expect(mocks.invoke).toHaveBeenLastCalledWith('write_text_file', {
+      path: '/w/a.md',
+      contents: 'new'
+    });
+  });
+
+  it('sets the window title', async () => {
+    await platform.setTitle('note.md — Senkron');
+    expect(mocks.setTitle).toHaveBeenCalledWith('note.md — Senkron');
+  });
+
+  it('blocks the window from closing only when the handler refuses', async () => {
+    let allow = false;
+    await platform.onBeforeClose(async () => allow);
+    const listener = mocks.onCloseRequested.mock.calls[0][0];
+
+    const refused = { preventDefault: vi.fn() };
+    await listener(refused);
+    expect(refused.preventDefault).toHaveBeenCalledOnce();
+
+    allow = true;
+    const allowed = { preventDefault: vi.fn() };
+    await listener(allowed);
+    expect(allowed.preventDefault).not.toHaveBeenCalled();
+  });
+});

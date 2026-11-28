@@ -1,0 +1,37 @@
+import { MemoryPlatform } from './memory';
+import type { Platform } from './port';
+import { TauriPlatform } from './tauri';
+
+export type { Platform } from './port';
+
+export const DEMO_FOLDER = '/demo';
+
+export const DEMO_FILES: Record<string, string> = {
+  '/demo/Welcome.md':
+    '# Welcome to Senkron\n\nThis is the browser preview. Files live in memory and are lost on reload.\n\n- Open a file from the sidebar\n- Edit it and press Cmd/Ctrl+S\n',
+  '/demo/notes/Ideas.md': '# Ideas\n\n1. Export to PDF\n2. Image tools\n',
+  '/demo/notes/Windows.md': '# CRLF file\r\n\r\nThis file uses Windows line endings.\r\n'
+};
+
+declare global {
+  interface Window {
+    /** Present only in the browser preview; UI tests read it to assert on saves. */
+    __senkronFake?: MemoryPlatform;
+  }
+}
+
+export function isTauri(): boolean {
+  return typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
+}
+
+/** Picks the desktop adapter inside Tauri and the in-memory one elsewhere. */
+export function createPlatform(): Platform {
+  if (isTauri()) return new TauriPlatform();
+  const fake = new MemoryPlatform(DEMO_FILES, {
+    folder: DEMO_FOLDER,
+    file: `${DEMO_FOLDER}/Welcome.md`,
+    confirm: (message) => window.confirm(message)
+  });
+  window.__senkronFake = fake;
+  return fake;
+}

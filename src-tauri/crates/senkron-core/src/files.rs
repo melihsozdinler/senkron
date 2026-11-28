@@ -1,0 +1,141 @@
+//! Reading and atomically writing text files.
+
+use std::fs;
+use std::io::Write;
+use std::path::{Path, PathBuf};
+
+use crate::{CoreError, Result};
+
+/// Reads a file as UTF-8 text. A leading byte-order mark is kept (as U+FEFF)
+/// so the caller can write the file back byte-for-byte.
+pub fn read_text(path: &Path) -> Result<String> {
+    let bytes = fs::read(path).map_err(|e| CoreError::io(path, e))?;
+    String::from_utf8(bytes).map_err(|_| CoreError::NotUtf8(path.to_path_buf()))
+}
+
+/// Writes `contents` to `path` without ever leaving a half-written file:
+/// the data goes to a temporary sibling first and is then renamed over the
+/// target. Symlinks are followed and existing permissions are preserved.
+pub fn write_text_atomic(path: &Path, contents: &str) -> Result<()> {
+    // Write through symlinks instead of replacing the link itself.
+    let target = fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
+    let dir = target
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .ok_or_else(|| CoreError::NoParent(target.clone()))?;
+    let file_name = target
+        .file_name()
+        .ok_or_else(|| CoreError::NoParent(target.clone()))?;
+
+    let mut tmp_name = std::ffi::OsString::from(".");
+    tmp_name.push(file_name);
+    tmp_name.push(format!(".{}.senkron-tmp", std::process::id()));
+    let tmp: PathBuf = dir.join(tmp_name);
+
+    let result = (|| {
+        let mut file = fs::File::create(&tmp).map_err(|e| CoreError::io(&tmp, e))?;
+        file.write_all(contents.as_bytes())
+            .map_err(|e| CoreError::io(&tmp, e))?;
+        file.sync_all().map_err(|e| CoreError::io(&tmp, e))?;
+        drop(file);
+        if let Ok(meta) = fs::metadata(&target) {
+            fs::set_permissions(&tmp, meta.permissions()).map_err(|e| CoreError::io(&tmp, e))?;
+        }
+        fs::rename(&tmp, &target).map_err(|e| CoreError::io(&target, e))
+    })();
+
+    if result.is_err() {
+        let _ = fs::remove_file(&tmp);
+    }
+    result
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use tempfile::tempdir;
+
+    #[test]
+    fn round_trips_text_byte_for_byte() {
+        let dir = tempdir().unwrap();
+        let path = dir.path().join("note.md");
+        let text = "\u{feff}# Başlık\r\n\r\nsatır\r\n";
+        write_text_atomic(&path, text).unwrap();
+        assert_eq!(fs::read(&path).unwrap(), text.as_bytes());
+        assert_eq!(read_text(&path).unwrap(), text);
+    }
+
+    #[test]
+    fn overwrites_existing_file_and_leaves_no_temp_file() {
+        let dir = tempdir().unwrap();
+        let path = dir.path().join("note.md");
+        fs::write(&path, "old").unwrap();
+        write_text_atomic(&path, "new").unwrap();
+        assert_eq!(read_text(&path).unwrap(), "new");
+        let names: Vec<_> = fs::read_dir(dir.path())
+            .unwrap()
+            .map(|e| e.unwrap().file_name())
+            .collect();
+        assert_eq!(names, vec![std::ffi::OsString::from("note.md")]);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn preserves_permissions() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempdir().unwrap();
+        let path = dir.path().join("note.md");
+        fs::write(&path, "old").unwrap();
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o600)).unwrap();
+        write_text_atomic(&path, "new").unwrap();
+        let mode = fs::metadata(&path).unwrap().permissions().mode() & 0o777;
+        assert_eq!(mode, 0o600);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn writes_through_symlinks() {
+        let dir = tempdir().unwrap();
+        let real = dir.path().join("real.md");
+        let link = dir.path().join("link.md");
+        fs::write(&real, "old").unwrap();
+        std::os::unix::fs::symlink(&real, &link).unwrap();
+        write_text_atomic(&link, "new").unwrap();
+        assert!(fs::symlink_metadata(&link).unwrap().file_type().is_symlink());
+        assert_eq!(read_text(&real).unwrap(), "new");
+    }
+
+    #[test]
+    fn read_reports_missing_file() {
+        let dir = tempdir().unwrap();
+        let err = read_text(&dir.path().join("missing.md")).unwrap_err();
+        assert!(matches!(err, CoreError::Io { .. }));
+        assert!(err.to_string().contains("missing.md"));
+    }
+
+    #[test]
+    fn read_rejects_non_utf8() {
+        let dir = tempdir().unwrap();
+        let path = dir.path().join("bin.md");
+        fs::write(&path, [0xff, 0xfe, 0x00]).unwrap();
+        assert!(matches!(read_text(&path).unwrap_err(), CoreError::NotUtf8(_)));
+    }
+
+    #[test]
+    fn write_fails_cleanly_when_folder_is_missing() {
+        let dir = tempdir().unwrap();
+        let path = dir.path().join("nope").join("note.md");
+        assert!(matches!(
+            write_text_atomic(&path, "x").unwrap_err(),
+            CoreError::Io { .. }
+        ));
+    }
+
+    #[test]
+    fn write_rejects_path_without_parent() {
+        assert!(matches!(
+            write_text_atomic(Path::new("/"), "x").unwrap_err(),
+            CoreError::NoParent(_)
+        ));
+    }
+}
