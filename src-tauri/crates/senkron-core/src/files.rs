@@ -13,6 +13,19 @@ pub fn read_text(path: &Path) -> Result<String> {
     String::from_utf8(bytes).map_err(|_| CoreError::NotUtf8(path.to_path_buf()))
 }
 
+/// Reads a file's raw bytes, refusing files larger than `max_bytes`.
+pub fn read_bytes(path: &Path, max_bytes: u64) -> Result<Vec<u8>> {
+    let size = fs::metadata(path).map_err(|e| CoreError::io(path, e))?.len();
+    if size > max_bytes {
+        return Err(CoreError::TooLarge {
+            path: path.to_path_buf(),
+            size,
+            max: max_bytes,
+        });
+    }
+    fs::read(path).map_err(|e| CoreError::io(path, e))
+}
+
 /// Writes `contents` to `path` without ever leaving a half-written file:
 /// the data goes to a temporary sibling first and is then renamed over the
 /// target. Symlinks are followed and existing permissions are preserved.
@@ -103,6 +116,21 @@ mod tests {
         write_text_atomic(&link, "new").unwrap();
         assert!(fs::symlink_metadata(&link).unwrap().file_type().is_symlink());
         assert_eq!(read_text(&real).unwrap(), "new");
+    }
+
+    #[test]
+    fn reads_bytes_up_to_the_limit() {
+        let dir = tempdir().unwrap();
+        let path = dir.path().join("pic.png");
+        fs::write(&path, [0u8, 159, 146, 150]).unwrap();
+        assert_eq!(read_bytes(&path, 4).unwrap(), vec![0u8, 159, 146, 150]);
+        let err = read_bytes(&path, 3).unwrap_err();
+        assert!(matches!(err, CoreError::TooLarge { size: 4, max: 3, .. }));
+        assert!(err.to_string().contains("pic.png"));
+        assert!(matches!(
+            read_bytes(&dir.path().join("none.png"), 10).unwrap_err(),
+            CoreError::Io { .. }
+        ));
     }
 
     #[test]

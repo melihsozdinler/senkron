@@ -5,19 +5,32 @@ import type { FileEntry } from '$lib/core/tree';
  * interface: `tauri.ts` implements it for the desktop shell and `memory.ts`
  * implements it in memory for tests and the browser preview.
  */
+/** What a save dialog is for; decides the file-type filter it offers. */
+export type FileKind = 'markdown' | 'html' | 'text';
+
 export interface Platform {
   readonly kind: 'tauri' | 'memory';
 
   /** Each picker resolves to null when the user cancels. */
   pickFolder(): Promise<string | null>;
   pickFile(): Promise<string | null>;
-  pickSavePath(suggestedName: string, folder: string | null): Promise<string | null>;
+  pickSavePath(
+    suggestedName: string,
+    folder: string | null,
+    kind?: FileKind
+  ): Promise<string | null>;
   confirm(message: string): Promise<boolean>;
 
   listTree(root: string): Promise<FileEntry[]>;
   /** Returns the file's text exactly as stored, including any BOM. */
   readTextFile(path: string): Promise<string>;
   writeTextFile(path: string, contents: string): Promise<void>;
+  readBinaryFile(path: string): Promise<Uint8Array>;
+
+  /** Opens the print dialog for the page (which can also save a PDF). */
+  print(): Promise<void>;
+  /** Puts formatted text on the clipboard, with a plain-text alternative. */
+  copyRich(html: string, text: string): Promise<void>;
 
   /** A URL the webview can load the local file at `path` from. */
   assetUrl(path: string): string;

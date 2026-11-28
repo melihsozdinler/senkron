@@ -1,6 +1,6 @@
 import { joinPath } from '$lib/core/paths';
 import { buildTree, type FileEntry } from '$lib/core/tree';
-import type { Platform } from './port';
+import type { FileKind, Platform } from './port';
 
 export interface MemoryOptions {
   /** Folder returned by `pickFolder`. */
@@ -10,6 +10,8 @@ export interface MemoryOptions {
   /** Overrides the default save location (`folder/suggestedName`). */
   savePath?: string | null;
   confirm?: (message: string) => boolean | Promise<boolean>;
+  print?: () => void | Promise<void>;
+  copy?: (html: string, text: string) => void | Promise<void>;
   /** Where settings are kept; defaults to memory only. */
   storage?: Pick<Storage, 'getItem' | 'setItem'>;
 }
@@ -21,6 +23,10 @@ export class MemoryPlatform implements Platform {
   readonly writes: { path: string; contents: string }[] = [];
   readonly confirmations: string[] = [];
   readonly settings = new Map<string, string>();
+  readonly binaries = new Map<string, Uint8Array>();
+  readonly saveDialogs: { suggestedName: string; folder: string | null; kind: FileKind }[] = [];
+  printed = 0;
+  clipboard: { html: string; text: string } | null = null;
   title = '';
   options: MemoryOptions;
   /** When set, the next read or write rejects with this message. */
@@ -40,7 +46,12 @@ export class MemoryPlatform implements Platform {
     return this.options.file ?? null;
   }
 
-  async pickSavePath(suggestedName: string, folder: string | null): Promise<string | null> {
+  async pickSavePath(
+    suggestedName: string,
+    folder: string | null,
+    kind: FileKind = 'markdown'
+  ): Promise<string | null> {
+    this.saveDialogs.push({ suggestedName, folder, kind });
     if (this.options.savePath !== undefined) return this.options.savePath;
     return joinPath(folder ?? this.options.folder ?? '/', suggestedName);
   }
@@ -65,6 +76,25 @@ export class MemoryPlatform implements Platform {
     this.throwIfFailing();
     this.files.set(path, contents);
     this.writes.push({ path, contents });
+  }
+
+  async readBinaryFile(path: string): Promise<Uint8Array> {
+    this.throwIfFailing();
+    const bytes = this.binaries.get(path);
+    if (bytes) return bytes;
+    const text = this.files.get(path);
+    if (text === undefined) throw new Error(`${path}: No such file`);
+    return new TextEncoder().encode(text);
+  }
+
+  async print(): Promise<void> {
+    this.printed += 1;
+    await this.options.print?.();
+  }
+
+  async copyRich(html: string, text: string): Promise<void> {
+    this.clipboard = { html, text };
+    await this.options.copy?.(html, text);
   }
 
   assetUrl(path: string): string {

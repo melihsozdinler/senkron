@@ -19,6 +19,8 @@ pub enum CoreError {
     },
     #[error("{0} is not valid UTF-8 text")]
     NotUtf8(PathBuf),
+    #[error("{path} is too large ({size} bytes; the limit is {max})")]
+    TooLarge { path: PathBuf, size: u64, max: u64 },
     #[error("{0} is not a folder")]
     NotADirectory(PathBuf),
     #[error("{0} has no parent folder")]

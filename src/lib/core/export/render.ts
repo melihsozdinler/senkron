@@ -1,0 +1,179 @@
+import type { Element, ElementContent, Root } from 'hast';
+import { fromHtml } from 'hast-util-from-html';
+import { toString } from 'hast-util-to-string';
+import { toText } from 'hast-util-to-text';
+import rehypeHighlight from 'rehype-highlight';
+import rehypeKatex from 'rehype-katex';
+import rehypeStringify from 'rehype-stringify';
+import remarkFrontmatter from 'remark-frontmatter';
+import remarkGfm from 'remark-gfm';
+import remarkMath from 'remark-math';
+import remarkParse from 'remark-parse';
+import remarkRehype from 'remark-rehype';
+import { unified } from 'unified';
+import { visit } from 'unist-util-visit';
+import { escapeStrayDollars } from '../markdown/syntax';
+import { DOCUMENT_CSS, PAGE_CSS } from './theme';
+
+export interface RenderOptions {
+  /**
+   * Returns a self-contained `data:` URI for the target of an image, or
+   * null to leave the reference as written.
+   */
+  loadImage?: (target: string) => Promise<string | null>;
+  /** Returns the SVG for a mermaid diagram, or null to keep it as a code block. */
+  renderDiagram?: (code: string) => Promise<string | null>;
+}
+
+export interface RenderedDocument {
+  title: string;
+  /** The document body as an HTML fragment. Raw HTML from the Markdown is dropped. */
+  html: string;
+}
+
+const isElement = (node: unknown, tag: string): node is Element =>
+  typeof node === 'object' && node !== null && (node as Element).tagName === tag;
+
+function mermaidSource(pre: Element): string | null {
+  const code = pre.children.find((child) => isElement(child, 'code'));
+  if (!code || !isElement(code, 'code')) return null;
+  const classes = code.properties.className;
+  return Array.isArray(classes) && classes.includes('language-mermaid') ? toString(code) : null;
+}
+
+/** Replaces mermaid code blocks with drawings and image references with embedded data. */
+async function embedAssets(tree: Root, options: RenderOptions): Promise<void> {
+  const tasks: Promise<void>[] = [];
+
+  visit(tree, 'element', (node, index, parent) => {
+    if (node.tagName === 'img' && options.loadImage) {
+      const source = node.properties.src;
+      if (typeof source !== 'string' || source.startsWith('data:')) return;
+      const load = options.loadImage;
+      tasks.push(
+        load(source)
+          .catch(() => null)
+          .then((uri) => {
+            if (uri !== null) node.properties.src = uri;
+          })
+      );
+    }
+
+    if (node.tagName === 'pre' && options.renderDiagram && parent && index !== undefined) {
+      const source = mermaidSource(node);
+      if (source === null) return;
+      const draw = options.renderDiagram;
+      tasks.push(
+        draw(source.trim())
+          .catch(() => null)
+          .then((svg) => {
+            if (svg === null) return;
+            const drawing = fromHtml(svg, { fragment: true }).children as ElementContent[];
+            parent.children[parent.children.indexOf(node)] = {
+              type: 'element',
+              tagName: 'figure',
+              properties: { className: ['diagram'] },
+              children: drawing
+            };
+          })
+      );
+    }
+  });
+
+  await Promise.all(tasks);
+}
+
+function findTitle(tree: Root): string | null {
+  let title: string | null = null;
+  visit(tree, 'element', (node) => {
+    if (title === null && node.tagName === 'h1') title = toString(node).trim() || null;
+  });
+  return title;
+}
+
+const toHast = (math: boolean) => {
+  const processor = unified()
+    .use(remarkParse)
+    .use(remarkFrontmatter, ['yaml', 'toml'])
+    .use(remarkGfm)
+    .use(remarkMath)
+    .use(remarkRehype);
+  return math ? processor.use(rehypeKatex, { output: 'mathml' }) : processor;
+};
+
+async function parse(markdown: string, math: boolean): Promise<Root> {
+  const processor = toHast(math);
+  return (await processor.run(processor.parse(escapeStrayDollars(markdown)))) as Root;
+}
+
+/**
+ * Renders Markdown to an HTML fragment that needs no scripts: code is
+ * highlighted, math becomes MathML, diagrams become inline SVG and local
+ * images are embedded.
+ */
+export async function renderDocument(
+  markdown: string,
+  fallbackTitle: string,
+  options: RenderOptions = {}
+): Promise<RenderedDocument> {
+  const tree = await parse(markdown, true);
+  await embedAssets(tree, options);
+  const highlighted = (await unified().use(rehypeHighlight, { detect: false }).run(tree)) as Root;
+  return {
+    title: findTitle(highlighted) ?? fallbackTitle,
+    html: unified().use(rehypeStringify).stringify(highlighted)
+  };
+}
+
+const escapeHtml = (text: string) =>
+  text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+/** Wraps a rendered document into one complete HTML file with its styles inlined. */
+export function wrapHtml(document: RenderedDocument): string {
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="generator" content="Senkron">
+<title>${escapeHtml(document.title)}</title>
+<style>${DOCUMENT_CSS}${PAGE_CSS}</style>
+</head>
+<body>
+<main class="senkron-doc">
+${document.html}
+</main>
+</body>
+</html>
+`;
+}
+
+/** Writes list bullets, numbers and task states into the text, since plain text has no markup for them. */
+function addListMarkers(tree: Root): void {
+  visit(tree, 'element', (list) => {
+    if (list.tagName !== 'ul' && list.tagName !== 'ol') return;
+    let number = typeof list.properties.start === 'number' ? list.properties.start : 1;
+    for (const item of list.children) {
+      if (!isElement(item, 'li')) continue;
+      const box = item.children.find((child) => isElement(child, 'input'));
+      const task = box && isElement(box, 'input') ? (box.properties.checked ? '[x] ' : '[ ] ') : '';
+      const marker = (list.tagName === 'ol' ? `${number++}. ` : '- ') + task;
+      // In a loose list the text lives in a paragraph inside the item.
+      const paragraph = item.children.find((child) => isElement(child, 'p'));
+      const target = paragraph && isElement(paragraph, 'p') ? paragraph : item;
+      target.children.unshift({ type: 'text', value: marker });
+    }
+  });
+}
+
+/** The document as plain text: no markup, paragraphs separated by blank lines. */
+export async function renderText(markdown: string): Promise<string> {
+  const tree = await parse(markdown, false);
+  addListMarkers(tree);
+  // Top-level blocks are separated by one blank line, whatever their type.
+  const blocks = tree.children
+    .filter((child) => child.type === 'element')
+    .map((child) => toText(child).replace(/\n{3,}/g, '\n\n').trim())
+    .filter((block) => block !== '');
+  return `${blocks.join('\n\n')}\n`;
+}

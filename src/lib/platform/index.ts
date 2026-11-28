@@ -35,7 +35,16 @@ export function createPlatform(): Platform {
     folder: DEMO_FOLDER,
     file: `${DEMO_FOLDER}/Welcome.md`,
     confirm: (message) => window.confirm(message),
-    storage: window.localStorage
+    storage: window.localStorage,
+    print: () => window.print(),
+    copy: async (html, text) => {
+      await navigator.clipboard.write([
+        new ClipboardItem({
+          'text/html': new Blob([html], { type: 'text/html' }),
+          'text/plain': new Blob([text], { type: 'text/plain' })
+        })
+      ]);
+    }
   });
   window.__senkronFake = fake;
   return fake;

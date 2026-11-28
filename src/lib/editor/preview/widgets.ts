@@ -160,7 +160,8 @@ function loadMermaid(): Promise<Mermaid> {
   return mermaidLoading;
 }
 
-async function renderDiagram(code: string): Promise<string> {
+/** Draws a mermaid diagram as SVG text; rejects when the source is invalid. */
+export async function renderDiagram(code: string): Promise<string> {
   const cached = diagramCache.get(code);
   if (cached !== undefined) return cached;
   const mermaid = await loadMermaid();

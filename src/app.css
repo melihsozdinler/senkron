@@ -48,3 +48,27 @@ body {
   background: var(--surface);
   overflow: hidden;
 }
+
+/* The rendered document used for printing and PDF. */
+#print-root {
+  display: none;
+}
+
+@media print {
+  html,
+  body {
+    height: auto;
+    overflow: visible;
+    background: #ffffff;
+  }
+  .app {
+    display: none !important;
+  }
+  #print-root {
+    display: block;
+  }
+}
+
+@page {
+  margin: 2cm;
+}

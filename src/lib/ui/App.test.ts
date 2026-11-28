@@ -5,6 +5,9 @@ import { SETTINGS_KEY } from '$lib/core/settings';
 import { MemoryPlatform, type MemoryOptions } from '$lib/platform/memory';
 
 vi.mock('$lib/editor/Editor.svelte', async () => await import('../../test/EditorStub.svelte'));
+vi.mock('$lib/editor/preview/widgets', () => ({
+  renderDiagram: async () => '<svg><text>diagram</text></svg>'
+}));
 
 import App from './App.svelte';
 
@@ -217,6 +220,91 @@ describe('App', () => {
     await waitFor(() => expect(editor().dataset.image).toBe('asset://localhost/w/pic.png'));
     await click('New');
     await waitFor(() => expect(editor().dataset.image).toBe(''));
+  });
+
+  describe('export', () => {
+    const openMenu = async () => {
+      await click('Open File');
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Export' })).toBeEnabled());
+      await click('Export');
+    };
+    const choose = (label: RegExp) => fireEvent.click(screen.getByRole('menuitem', { name: label }));
+
+    it('is unavailable without a document', () => {
+      setup();
+      expect(screen.getByRole('button', { name: 'Export' })).toBeDisabled();
+    });
+
+    it('saves a self-contained HTML file and confirms it', async () => {
+      const platform = setup();
+      await openMenu();
+      await choose(/HTML file/);
+      expect(await screen.findByRole('status')).toHaveTextContent('Exported a.html');
+      expect(platform.files.get('/w/a.html')).toContain('<h1>A</h1>');
+      expect(screen.queryByRole('menu')).toBeNull();
+    });
+
+    it('saves plain text', async () => {
+      const platform = setup();
+      await openMenu();
+      await choose(/Plain text/);
+      await waitFor(() => expect(platform.files.get('/w/a.txt')).toBe('A\n'));
+    });
+
+    it('copies rich text', async () => {
+      const platform = setup();
+      await openMenu();
+      await choose(/Copy as rich text/);
+      expect(await screen.findByRole('status')).toHaveTextContent('Copied as rich text');
+      expect(platform.clipboard?.html).toContain('<h1>A</h1>');
+    });
+
+    it('prints the rendered document, with diagrams drawn', async () => {
+      const platform = setup({}, { '/w/a.md': '# A\n\n```mermaid\ngraph TD\n```\n' });
+      await openMenu();
+      await choose(/PDF or print/);
+      await waitFor(() => expect(platform.printed).toBe(1));
+      const printRoot = document.getElementById('print-root');
+      expect(printRoot?.querySelector('h1')).toHaveTextContent('A');
+      expect(printRoot?.querySelector('figure.diagram svg')).not.toBeNull();
+      expect(screen.queryByRole('status')).toBeNull();
+    });
+
+    it('says nothing when the save dialog is cancelled', async () => {
+      const platform = setup({ savePath: null });
+      await openMenu();
+      await choose(/HTML file/);
+      await waitFor(() => expect(platform.saveDialogs).toHaveLength(1));
+      expect(screen.queryByRole('status')).toBeNull();
+      expect(screen.queryByRole('alert')).toBeNull();
+    });
+
+    it('reports a failed export', async () => {
+      const platform = setup();
+      await openMenu();
+      platform.failNext = 'disk full';
+      await choose(/HTML file/);
+      expect(await screen.findByRole('alert')).toHaveTextContent('disk full');
+    });
+
+    it('closes the menu with Escape or a click elsewhere and supports arrow keys', async () => {
+      setup();
+      await openMenu();
+      const menu = screen.getByRole('menu');
+      await fireEvent.keyDown(menu, { key: 'ArrowDown' });
+      expect(screen.getByRole('menuitem', { name: /HTML file/ })).toHaveFocus();
+      await fireEvent.keyDown(menu, { key: 'ArrowUp' });
+      expect(screen.getByRole('menuitem', { name: /Copy as rich text/ })).toHaveFocus();
+      await fireEvent.keyDown(menu, { key: 'a' });
+      await fireEvent.keyDown(menu, { key: 'Escape' });
+      expect(screen.queryByRole('menu')).toBeNull();
+      expect(screen.getByRole('button', { name: 'Export' })).toHaveFocus();
+
+      await click('Export');
+      await fireEvent.click(document.body);
+      expect(screen.queryByRole('menu')).toBeNull();
+      await fireEvent.keyDown(screen.getByRole('button', { name: 'Export' }), { key: 'Escape' });
+    });
   });
 
   it('ignores unrelated keys', async () => {

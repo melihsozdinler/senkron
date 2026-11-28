@@ -1,6 +1,7 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import { docName } from '$lib/core/document';
+  import { DOCUMENT_CSS } from '$lib/core/export/theme';
   import { imageUrl } from '$lib/core/images';
   import { basename } from '$lib/core/paths';
   import { addRecent, parseSettings, SETTINGS_KEY, type Settings } from '$lib/core/settings';
@@ -9,8 +10,17 @@
   import { describeFormat } from '$lib/core/text-format';
   import { countFiles, filterTree } from '$lib/core/tree';
   import Editor from '$lib/editor/Editor.svelte';
+  import { renderDiagram } from '$lib/editor/preview/widgets';
   import type { Platform } from '$lib/platform/port';
+  import {
+    copyRichText,
+    exportHtml,
+    exportText,
+    printDocument,
+    type ExportContext
+  } from '$lib/state/exporter';
   import { Workspace } from '$lib/state/workspace.svelte';
+  import ExportMenu, { type ExportAction } from './ExportMenu.svelte';
   import FileTree from './FileTree.svelte';
   import Icon from './Icon.svelte';
   import Welcome from './Welcome.svelte';
@@ -65,6 +75,44 @@
     void workspace.root;
     filter = '';
   });
+
+  // svelte-ignore state_referenced_locally
+  const exportContext: ExportContext = { platform, renderDiagram };
+  let exporting = $state(false);
+  /** The rendered document, placed in a print-only part of the page. */
+  let printHtml = $state('');
+  let notice = $state('');
+  let noticeTimer: ReturnType<typeof setTimeout> | undefined;
+
+  function showNotice(message: string) {
+    notice = message;
+    clearTimeout(noticeTimer);
+    noticeTimer = setTimeout(() => (notice = ''), 4000);
+  }
+
+  async function runExport(action: ExportAction) {
+    const doc = workspace.doc;
+    if (!doc || exporting) return;
+    exporting = true;
+    try {
+      const message = await {
+        html: () => exportHtml(doc, exportContext),
+        text: () => exportText(doc, exportContext),
+        copy: () => copyRichText(doc, exportContext),
+        pdf: () =>
+          printDocument(doc, exportContext, async (html) => {
+            printHtml = html;
+            await tick();
+          })
+      }[action]();
+      workspace.dismissError();
+      if (message !== null) showNotice(message);
+    } catch (error) {
+      workspace.report(error);
+    } finally {
+      exporting = false;
+    }
+  }
 
   async function openRecent(folder: string) {
     if (!(await workspace.openFolderPath(folder))) {
@@ -163,6 +211,7 @@
           Source
         </button>
       </div>
+      <ExportMenu disabled={!workspace.doc} busy={exporting} onexport={runExport} />
       <button
         type="button"
         class="save"
@@ -245,6 +294,7 @@
         <span title="Saving will convert every line ending to one style">Mixed line endings</span>
       {/if}
       <span class="spacer"></span>
+      {#if notice}<span class="notice" role="status">{notice}</span>{/if}
       <span data-testid="doc-format">{describeFormat(workspace.doc.format)}</span>
     {:else if workspace.root !== null}
       <span>{countFiles(workspace.tree)} Markdown files</span>
@@ -252,6 +302,14 @@
       <span>No document</span>
     {/if}
   </footer>
+</div>
+
+<!-- Hidden on screen; the print stylesheet shows this instead of the app. -->
+<div id="print-root" class="senkron-doc">
+  {#if printHtml}
+    <!-- eslint-disable-next-line svelte/no-at-html-tags -- produced by our renderer, which drops raw HTML -->
+    {@html `<style>${DOCUMENT_CSS}</style>${printHtml}`}
+  {/if}
 </div>
 
 <style>
@@ -465,6 +523,9 @@
     color: var(--text-muted);
     font-size: 0.78rem;
     font-variant-numeric: tabular-nums;
+  }
+  .notice {
+    color: var(--text);
   }
   .state.unsaved {
     color: var(--accent);

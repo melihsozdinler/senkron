@@ -1,11 +1,17 @@
 import { convertFileSrc, invoke } from '@tauri-apps/api/core';
 import { getCurrentWindow } from '@tauri-apps/api/window';
+import { writeHtml } from '@tauri-apps/plugin-clipboard-manager';
 import { ask, open, save } from '@tauri-apps/plugin-dialog';
 import { joinPath } from '$lib/core/paths';
 import type { FileEntry } from '$lib/core/tree';
-import type { Platform } from './port';
+import type { FileKind, Platform } from './port';
 
 const MARKDOWN_FILTER = [{ name: 'Markdown', extensions: ['md', 'markdown', 'mdx', 'mdown'] }];
+const SAVE_FILTERS: Record<FileKind, { name: string; extensions: string[] }[]> = {
+  markdown: MARKDOWN_FILTER,
+  html: [{ name: 'HTML', extensions: ['html'] }],
+  text: [{ name: 'Plain text', extensions: ['txt'] }]
+};
 
 /** Desktop implementation of `Platform`. Keep it free of logic. */
 export class TauriPlatform implements Platform {
@@ -19,10 +25,14 @@ export class TauriPlatform implements Platform {
     return open({ multiple: false, filters: MARKDOWN_FILTER });
   }
 
-  async pickSavePath(suggestedName: string, folder: string | null): Promise<string | null> {
+  async pickSavePath(
+    suggestedName: string,
+    folder: string | null,
+    kind: FileKind = 'markdown'
+  ): Promise<string | null> {
     return save({
       defaultPath: folder ? joinPath(folder, suggestedName) : suggestedName,
-      filters: MARKDOWN_FILTER
+      filters: SAVE_FILTERS[kind]
     });
   }
 
@@ -40,6 +50,18 @@ export class TauriPlatform implements Platform {
 
   async writeTextFile(path: string, contents: string): Promise<void> {
     await invoke('write_text_file', { path, contents });
+  }
+
+  async readBinaryFile(path: string): Promise<Uint8Array> {
+    return new Uint8Array(await invoke<ArrayBuffer>('read_binary_file', { path }));
+  }
+
+  async print(): Promise<void> {
+    await invoke('print_page');
+  }
+
+  async copyRich(html: string, text: string): Promise<void> {
+    await writeHtml(html, text);
   }
 
   assetUrl(path: string): string {

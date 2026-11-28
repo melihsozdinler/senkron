@@ -52,6 +52,36 @@ describe('MemoryPlatform', () => {
     expect(await no.confirm('sure?')).toBe(false);
   });
 
+  it('reads binary files, falling back to the text of a file', async () => {
+    const platform = new MemoryPlatform({ '/w/a.md': 'hi' });
+    platform.binaries.set('/w/p.png', new Uint8Array([1, 2]));
+    expect(await platform.readBinaryFile('/w/p.png')).toEqual(new Uint8Array([1, 2]));
+    expect(new TextDecoder().decode(await platform.readBinaryFile('/w/a.md'))).toBe('hi');
+    await expect(platform.readBinaryFile('/w/none.png')).rejects.toThrow('/w/none.png');
+    platform.failNext = 'denied';
+    await expect(platform.readBinaryFile('/w/p.png')).rejects.toThrow('denied');
+  });
+
+  it('records printing, copying and save dialogs', async () => {
+    const calls: string[] = [];
+    const platform = new MemoryPlatform(
+      {},
+      { print: () => void calls.push('print'), copy: (html) => void calls.push(html) }
+    );
+    await platform.print();
+    await platform.copyRich('<b>x</b>', 'x');
+    expect(platform.printed).toBe(1);
+    expect(platform.clipboard).toEqual({ html: '<b>x</b>', text: 'x' });
+    expect(calls).toEqual(['print', '<b>x</b>']);
+
+    const plain = new MemoryPlatform();
+    await plain.print();
+    await plain.copyRich('a', 'b');
+    await plain.pickSavePath('n.html', '/w', 'html');
+    await plain.pickSavePath('n.md', null);
+    expect(plain.saveDialogs.map((d) => d.kind)).toEqual(['html', 'markdown']);
+  });
+
   it('gives local files an asset URL', () => {
     expect(new MemoryPlatform().assetUrl('/w/a.png')).toBe('asset://localhost/w/a.png');
   });

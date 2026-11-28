@@ -133,6 +133,16 @@ describe('openFile', () => {
   });
 });
 
+describe('report', () => {
+  it('shows outside failures as the current error', () => {
+    const { workspace } = setup();
+    workspace.report(new Error('export failed'));
+    expect(workspace.error).toBe('export failed');
+    workspace.report('plain');
+    expect(workspace.error).toBe('plain');
+  });
+});
+
 describe('unsaved changes', () => {
   it('asks before replacing a dirty document and keeps it when refused', async () => {
     const { platform, workspace } = setup({ confirm: () => false });

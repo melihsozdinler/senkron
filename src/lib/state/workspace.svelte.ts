@@ -121,6 +121,11 @@ export class Workspace {
     return this.platform.confirm(DISCARD_MESSAGE);
   }
 
+  /** Shows a failure that happened outside the workspace, such as an export. */
+  report(error: unknown): void {
+    this.error = messageOf(error);
+  }
+
   dismissError(): void {
     this.error = null;
   }

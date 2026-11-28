@@ -2,7 +2,7 @@
 
 A free, open-source, local-first Markdown editor for the desktop. No accounts, no telemetry, no paid tier.
 
-**Status:** early. Opening folders, editing with live preview and saving work today. Export, image tools and import are planned (see the roadmap).
+**Status:** early. Opening folders, editing with live preview, saving and export work today. Image tools and import are planned (see the roadmap).
 
 ## Develop
 
@@ -54,11 +54,15 @@ Senkron never rewrites your Markdown. The editor works on the text as written; o
 
 Markdown renders in place while the cursor is elsewhere and shows its source when the cursor reaches it. Rendering only decorates the text; it never edits it. Known limits: display math (`$$...$$`) cannot contain blank lines, and tables or diagrams nested in a quote or list stay as source.
 
+### Export
+
+`src/lib/core/export/render.ts` turns Markdown into an HTML fragment with unified (remark + rehype). The result needs no scripts: code is highlighted at export time, math becomes MathML, mermaid diagrams become inline SVG and local images are embedded as data URIs. The same fragment feeds the HTML file, the print/PDF view and the rich-text clipboard. Raw HTML inside the Markdown is dropped, and images on the web stay as links.
+
 ## Roadmap
 
 1. Scaffold, open/save, folder sidebar, test architecture — **done**
 2. Live preview: headings, emphasis, links, images, code, lists and task lists, quotes, tables, KaTeX math, Mermaid diagrams — **done**
-3. Export: single-file HTML, PDF, DOCX, plain text, copy as rich text
+3. Export: single-file HTML, PDF through the print dialog, plain text, copy as rich text — **done**; DOCX and a Typst PDF engine still to come
 4. Image tools: paste and drag-drop, resize, crop, convert, compress
 5. AI enhance through any local HTTP endpoint (request templates, presets, ComfyUI adapter)
 6. Import: HTML and paste, DOCX, CSV/XLSX, URL, basic PDF

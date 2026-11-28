@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   open: vi.fn(),
   save: vi.fn(),
   ask: vi.fn(),
+  writeHtml: vi.fn(),
   setTitle: vi.fn(),
   onCloseRequested: vi.fn()
 }));
@@ -20,6 +21,7 @@ vi.mock('@tauri-apps/plugin-dialog', () => ({
   save: mocks.save,
   ask: mocks.ask
 }));
+vi.mock('@tauri-apps/plugin-clipboard-manager', () => ({ writeHtml: mocks.writeHtml }));
 vi.mock('@tauri-apps/api/window', () => ({
   getCurrentWindow: () => ({
     setTitle: mocks.setTitle,
@@ -69,6 +71,26 @@ describe('TauriPlatform', () => {
       path: '/w/a.md',
       contents: 'new'
     });
+  });
+
+  it('offers the file type that matches what is being saved', async () => {
+    mocks.save.mockResolvedValue('/w/n.html');
+    expect(await platform.pickSavePath('n.html', '/w', 'html')).toBe('/w/n.html');
+    expect(mocks.save.mock.lastCall?.[0].filters[0].extensions).toEqual(['html']);
+    await platform.pickSavePath('n.txt', '/w', 'text');
+    expect(mocks.save.mock.lastCall?.[0].filters[0].extensions).toEqual(['txt']);
+    await platform.pickSavePath('n.md', '/w');
+    expect(mocks.save.mock.lastCall?.[0].filters[0].extensions).toContain('md');
+  });
+
+  it('reads binary files, prints and copies through the shell', async () => {
+    mocks.invoke.mockResolvedValueOnce(new Uint8Array([1, 2, 3]).buffer).mockResolvedValueOnce(null);
+    expect(await platform.readBinaryFile('/w/a.png')).toEqual(new Uint8Array([1, 2, 3]));
+    expect(mocks.invoke).toHaveBeenLastCalledWith('read_binary_file', { path: '/w/a.png' });
+    await platform.print();
+    expect(mocks.invoke).toHaveBeenLastCalledWith('print_page');
+    await platform.copyRich('<b>x</b>', 'x');
+    expect(mocks.writeHtml).toHaveBeenCalledWith('<b>x</b>', 'x');
   });
 
   it('converts file paths to asset URLs', () => {
