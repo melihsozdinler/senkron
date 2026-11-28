@@ -22,6 +22,10 @@ export interface Platform {
   /** A URL the webview can load the local file at `path` from. */
   assetUrl(path: string): string;
 
+  /** Small persistent key-value store for app settings. */
+  readSetting(key: string): string | null;
+  writeSetting(key: string, value: string): void;
+
   setTitle(title: string): Promise<void>;
   /** `handler` resolves to true when the window may close. */
   onBeforeClose(handler: () => Promise<boolean>): Promise<void>;

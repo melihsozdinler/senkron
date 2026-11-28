@@ -57,3 +57,26 @@ export function countFiles(entries: FileEntry[]): number {
     0
   );
 }
+
+/**
+ * Keeps the files whose name contains `query` (ignoring case) and the
+ * folders leading to them. A folder whose own name matches keeps everything
+ * inside it.
+ */
+export function filterTree(entries: FileEntry[], query: string): FileEntry[] {
+  const needle = query.trim().toLowerCase();
+  if (needle === '') return entries;
+  const result: FileEntry[] = [];
+  for (const entry of entries) {
+    const matches = entry.name.toLowerCase().includes(needle);
+    if (entry.kind === 'file') {
+      if (matches) result.push(entry);
+    } else if (matches) {
+      result.push(entry);
+    } else {
+      const children = filterTree(entry.children ?? [], needle);
+      if (children.length > 0) result.push({ ...entry, children });
+    }
+  }
+  return result;
+}

@@ -1,13 +1,13 @@
 <script lang="ts">
   import { onDestroy, untrack } from 'svelte';
   import { Compartment, EditorState } from '@codemirror/state';
-  import { EditorView } from '@codemirror/view';
+  import { EditorView, keymap } from '@codemirror/view';
   import { minimalSetup } from 'codemirror';
+  import type { EditorMode } from '$lib/core/settings';
+  import { formatKeymap } from './commands';
   import { livePreview } from './preview/extension';
   import { markdownSupport } from './preview/language';
   import { editorTheme, markdownHighlighting } from './theme';
-
-  export type EditorMode = 'live' | 'source';
 
   interface Props {
     /** A new id loads `text` into the editor and resets undo history. */
@@ -32,6 +32,7 @@
     return EditorState.create({
       doc,
       extensions: [
+        keymap.of(formatKeymap),
         minimalSetup,
         EditorView.lineWrapping,
         markdownSupport(),
@@ -56,7 +57,11 @@
 
   $effect(() => {
     const extension = previewFor(mode);
-    untrack(() => view?.dispatch({ effects: preview.reconfigure(extension) }));
+    untrack(() => {
+      view?.dispatch({ effects: preview.reconfigure(extension) });
+      // Switching mode with the toolbar should not take the cursor away.
+      view?.focus();
+    });
   });
 
   onDestroy(() => view?.destroy());

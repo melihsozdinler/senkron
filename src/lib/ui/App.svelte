@@ -3,99 +3,215 @@
   import { docName } from '$lib/core/document';
   import { imageUrl } from '$lib/core/images';
   import { basename } from '$lib/core/paths';
+  import { addRecent, parseSettings, SETTINGS_KEY, type Settings } from '$lib/core/settings';
+  import { hasModifier, isMacPlatform, shortcutLabel } from '$lib/core/shortcuts';
+  import { describeStats, textStats } from '$lib/core/stats';
   import { describeFormat } from '$lib/core/text-format';
-  import { countFiles } from '$lib/core/tree';
-  import Editor, { type EditorMode } from '$lib/editor/Editor.svelte';
+  import { countFiles, filterTree } from '$lib/core/tree';
+  import Editor from '$lib/editor/Editor.svelte';
   import type { Platform } from '$lib/platform/port';
   import { Workspace } from '$lib/state/workspace.svelte';
   import FileTree from './FileTree.svelte';
+  import Icon from './Icon.svelte';
+  import Welcome from './Welcome.svelte';
 
   let { platform }: { platform: Platform } = $props();
 
   // The platform is fixed for the lifetime of the app.
   // svelte-ignore state_referenced_locally
   const workspace = new Workspace(platform);
+  // svelte-ignore state_referenced_locally
+  const stored = parseSettings(platform.readSetting(SETTINGS_KEY));
+  const mac = isMacPlatform(globalThis.navigator?.platform ?? '');
+  const key = (shortcut: string) => shortcutLabel(shortcut, mac);
 
-  let mode = $state<EditorMode>('live');
+  let mode = $state(stored.mode);
+  let sidebar = $state(stored.sidebar);
+  let recentFolders = $state(stored.recentFolders);
+  let filter = $state('');
+  /** Settings are not written back until the last session has been restored. */
+  let restored = $state(false);
 
-  const toggleMode = () => (mode = mode === 'live' ? 'source' : 'live');
+  const visibleTree = $derived(filterTree(workspace.tree, filter));
+  const stats = $derived(workspace.doc ? describeStats(textStats(workspace.doc.text)) : '');
+
   const resolveImage = (target: string) =>
     imageUrl(target, workspace.doc?.path ?? null, (path) => platform.assetUrl(path));
 
   onMount(() => {
     void platform.onBeforeClose(() => workspace.confirmDiscard());
+    void (async () => {
+      if (stored.lastFolder !== null) await workspace.restoreFolder(stored.lastFolder);
+      restored = true;
+    })();
   });
 
   $effect(() => {
     void platform.setTitle(workspace.title);
   });
 
-  function onkeydown(event: KeyboardEvent) {
-    if (!(event.metaKey || event.ctrlKey) || event.altKey) return;
-    const key = event.key.toLowerCase();
-    if (key === 's') {
-      event.preventDefault();
-      void (event.shiftKey ? workspace.saveAs() : workspace.save());
-    } else if (key === 'o') {
-      event.preventDefault();
-      void (event.shiftKey ? workspace.openFolder() : workspace.openFile());
-    } else if (key === 'n' && !event.shiftKey) {
-      event.preventDefault();
-      void workspace.newFile();
-    } else if (key === 'e' && !event.shiftKey) {
-      event.preventDefault();
-      toggleMode();
+  $effect(() => {
+    const root = workspace.root;
+    if (root !== null && recentFolders[0] !== root) recentFolders = addRecent(recentFolders, root);
+  });
+
+  $effect(() => {
+    const settings: Settings = { mode, sidebar, lastFolder: workspace.root, recentFolders };
+    if (restored) platform.writeSetting(SETTINGS_KEY, JSON.stringify(settings));
+  });
+
+  $effect(() => {
+    // A new folder starts with the whole tree visible.
+    void workspace.root;
+    filter = '';
+  });
+
+  async function openRecent(folder: string) {
+    if (!(await workspace.openFolderPath(folder))) {
+      recentFolders = recentFolders.filter((item) => item !== folder);
     }
+  }
+
+  function onkeydown(event: KeyboardEvent) {
+    if (!hasModifier(event, mac)) return;
+    const name = event.key.toLowerCase();
+    const shortcut = event.shiftKey ? `shift+${name}` : name;
+    const actions: Record<string, () => unknown> = {
+      s: () => workspace.save(),
+      'shift+s': () => workspace.saveAs(),
+      o: () => workspace.openFile(),
+      'shift+o': () => workspace.openFolder(),
+      n: () => workspace.newFile(),
+      e: () => (mode = mode === 'live' ? 'source' : 'live'),
+      '\\': () => (sidebar = !sidebar)
+    };
+    const action = actions[shortcut];
+    if (!action) return;
+    event.preventDefault();
+    void action();
   }
 </script>
 
 <svelte:window {onkeydown} />
 
-<div class="app">
-  <header class="toolbar">
-    <button type="button" onclick={() => workspace.openFolder()}>Open Folder</button>
-    <button type="button" onclick={() => workspace.openFile()}>Open File</button>
-    <button type="button" onclick={() => workspace.newFile()}>New</button>
-    <button
-      type="button"
-      class="toggle"
-      aria-pressed={mode === 'source'}
-      title="Show the Markdown source (Cmd/Ctrl+E)"
-      onclick={toggleMode}
-    >
-      Source
-    </button>
-    <button type="button" class="primary" disabled={!workspace.doc} onclick={() => workspace.save()}>
-      Save
-    </button>
+<div class="app" class:no-sidebar={!sidebar}>
+  <header class="bar">
+    <div class="group">
+      <button
+        type="button"
+        class="icon"
+        aria-label="Toggle sidebar"
+        aria-pressed={sidebar}
+        title="Toggle sidebar ({key('Mod+\\')})"
+        onclick={() => (sidebar = !sidebar)}
+      >
+        <Icon name="sidebar" />
+      </button>
+      <span class="divider"></span>
+      <button
+        type="button"
+        class="icon"
+        aria-label="New"
+        title="New document ({key('Mod+N')})"
+        onclick={() => workspace.newFile()}
+      >
+        <Icon name="plus" />
+      </button>
+      <button
+        type="button"
+        class="icon"
+        aria-label="Open File"
+        title="Open file ({key('Mod+O')})"
+        onclick={() => workspace.openFile()}
+      >
+        <Icon name="file" />
+      </button>
+      <button
+        type="button"
+        class="icon"
+        aria-label="Open Folder"
+        title="Open folder ({key('Mod+Shift+O')})"
+        onclick={() => workspace.openFolder()}
+      >
+        <Icon name="folder" />
+      </button>
+    </div>
+
+    <div class="title" data-testid="doc-name">
+      {#if workspace.doc}
+        <span class="name" title={workspace.doc.path ?? 'Not saved yet'}>{docName(workspace.doc)}</span>
+        {#if workspace.dirty}<span class="dirty" title="Unsaved changes">●</span>{/if}
+      {/if}
+    </div>
+
+    <div class="group end">
+      <div class="segmented" role="group" aria-label="Editor mode">
+        <button
+          type="button"
+          aria-pressed={mode === 'live'}
+          title="Live preview ({key('Mod+E')})"
+          onclick={() => (mode = 'live')}
+        >
+          Preview
+        </button>
+        <button
+          type="button"
+          aria-pressed={mode === 'source'}
+          title="Markdown source ({key('Mod+E')})"
+          onclick={() => (mode = 'source')}
+        >
+          Source
+        </button>
+      </div>
+      <button
+        type="button"
+        class="save"
+        class:primary={workspace.dirty}
+        disabled={!workspace.doc}
+        title="Save ({key('Mod+S')})"
+        onclick={() => workspace.save()}
+      >
+        Save
+      </button>
+    </div>
   </header>
 
   {#if workspace.error}
     <div class="error" role="alert">
       <span>{workspace.error}</span>
       <button type="button" aria-label="Dismiss error" onclick={() => workspace.dismissError()}>
-        ×
+        <Icon name="close" size={14} />
       </button>
     </div>
   {/if}
 
   <div class="body">
-    <nav class="sidebar" aria-label="Files">
-      {#if workspace.root === null}
-        <p class="hint">Open a folder to browse its Markdown files.</p>
-      {:else}
-        <h2 title={workspace.root}>{basename(workspace.root)}</h2>
-        {#if workspace.tree.length === 0}
-          <p class="hint">No Markdown files in this folder.</p>
+    {#if sidebar}
+      <nav class="sidebar" aria-label="Files">
+        {#if workspace.root === null}
+          <p class="hint">Open a folder to browse its Markdown files.</p>
         {:else}
-          <FileTree
-            entries={workspace.tree}
-            activePath={workspace.doc?.path ?? null}
-            onopen={(path) => workspace.openFile(path)}
-          />
+          <h2 title={workspace.root}>{basename(workspace.root)}</h2>
+          {#if workspace.tree.length === 0}
+            <p class="hint">No Markdown files in this folder.</p>
+          {:else}
+            <label class="filter">
+              <Icon name="search" size={14} />
+              <input type="search" placeholder="Filter files" aria-label="Filter files" bind:value={filter} />
+            </label>
+            {#if visibleTree.length === 0}
+              <p class="hint">No files match “{filter.trim()}”.</p>
+            {:else}
+              <FileTree
+                entries={visibleTree}
+                activePath={workspace.doc?.path ?? null}
+                onopen={(path) => workspace.openFile(path)}
+              />
+            {/if}
+          {/if}
         {/if}
-      {/if}
-    </nav>
+      </nav>
+    {/if}
 
     <main>
       {#if workspace.doc}
@@ -107,22 +223,24 @@
           onchange={(text) => workspace.setText(text)}
         />
       {:else}
-        <div class="empty">
-          <h1>Senkron</h1>
-          <p>Open a Markdown file or start a new one.</p>
-        </div>
+        <Welcome
+          {mac}
+          {recentFolders}
+          onnew={() => workspace.newFile()}
+          onopenfile={() => workspace.openFile()}
+          onopenfolder={() => workspace.openFolder()}
+          onrecent={openRecent}
+        />
       {/if}
     </main>
   </div>
 
   <footer class="status">
     {#if workspace.doc}
-      <span class="name" data-testid="doc-name">
-        {docName(workspace.doc)}{#if workspace.dirty}<span class="dirty" title="Unsaved changes">
-            ●</span
-          >{/if}
+      <span class="state" class:unsaved={workspace.dirty} data-testid="doc-state">
+        {workspace.dirty ? 'Unsaved changes' : 'Saved'}
       </span>
-      <span data-testid="doc-state">{workspace.dirty ? 'Unsaved changes' : 'Saved'}</span>
+      <span data-testid="doc-stats">{stats}</span>
       {#if !workspace.doc.lossless}
         <span title="Saving will convert every line ending to one style">Mixed line endings</span>
       {/if}
@@ -143,51 +261,121 @@
     height: 100vh;
     background: var(--surface);
     color: var(--text);
+    font-size: 0.9rem;
   }
-  .toolbar {
+
+  /* Top bar */
+  .bar {
     grid-row: 1;
-    display: flex;
-    gap: 0.4rem;
-    padding: 0.5rem 0.75rem;
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.4rem 0.6rem;
     border-bottom: 1px solid var(--border);
     background: var(--chrome);
   }
-  .toolbar button {
-    padding: 0.35rem 0.8rem;
-    border: 1px solid var(--border);
-    border-radius: 6px;
-    background: var(--surface);
-    color: inherit;
+  .group {
+    display: flex;
+    align-items: center;
+    gap: 0.15rem;
+  }
+  .group.end {
+    justify-content: flex-end;
+    gap: 0.6rem;
+  }
+  .divider {
+    width: 1px;
+    height: 1.1rem;
+    margin: 0 0.35rem;
+    background: var(--border-strong);
+  }
+  button {
     font: inherit;
+    color: inherit;
     cursor: pointer;
   }
-  .toolbar button:hover:not(:disabled) {
+  button:focus-visible,
+  input:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+  }
+  .icon {
+    display: grid;
+    place-items: center;
+    width: 2rem;
+    height: 2rem;
+    border: 0;
+    border-radius: 6px;
+    background: none;
+    color: var(--text-muted);
+  }
+  .icon:hover {
+    background: var(--hover);
+    color: var(--text);
+  }
+  .icon[aria-pressed='true'] {
+    color: var(--text);
+  }
+  .title {
+    display: flex;
+    align-items: baseline;
+    gap: 0.4rem;
+    min-width: 0;
+    max-width: 40vw;
+    font-weight: 600;
+    color: var(--text-strong);
+  }
+  .title .name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .dirty {
+    color: var(--accent);
+    font-size: 0.7em;
+  }
+  .segmented {
+    display: flex;
+    padding: 2px;
+    border-radius: 7px;
     background: var(--hover);
   }
-  .toolbar button:disabled {
-    opacity: 0.5;
-    cursor: default;
+  .segmented button {
+    padding: 0.2rem 0.7rem;
+    border: 0;
+    border-radius: 5px;
+    background: none;
+    color: var(--text-muted);
   }
-  .toolbar button.toggle {
-    margin-left: auto;
+  .segmented button[aria-pressed='true'] {
+    background: var(--surface);
+    color: var(--text-strong);
+    box-shadow: 0 0 0 1px var(--border), 0 1px 2px rgb(0 0 0 / 8%);
   }
-  .toolbar button.toggle[aria-pressed='true'] {
-    background: var(--selection);
-    border-color: var(--accent);
+  .save {
+    padding: 0.3rem 0.9rem;
+    border: 1px solid var(--border-strong);
+    border-radius: 6px;
+    background: var(--surface);
   }
-  .toolbar button.primary {
+  .save:hover:not(:disabled) {
+    background: var(--hover);
+  }
+  .save.primary {
     border-color: var(--accent);
     background: var(--accent);
     color: var(--on-accent);
   }
-  .toolbar button.primary:hover:not(:disabled) {
+  .save.primary:hover:not(:disabled) {
     background: var(--accent);
     filter: brightness(1.08);
   }
-  .toolbar button:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 2px;
+  .save:disabled {
+    opacity: 0.45;
+    cursor: default;
   }
+
   .error {
     grid-row: 2;
     display: flex;
@@ -199,31 +387,63 @@
     color: var(--danger);
   }
   .error button {
+    display: grid;
+    place-items: center;
+    padding: 0.25rem;
     border: 0;
+    border-radius: 4px;
     background: none;
-    color: inherit;
-    font-size: 1.2rem;
-    cursor: pointer;
   }
+
+  /* Sidebar and editor */
   .body {
     grid-row: 3;
     display: grid;
     grid-template-columns: 15rem 1fr;
     min-height: 0;
   }
+  .no-sidebar .body {
+    grid-template-columns: 1fr;
+  }
   .sidebar {
     overflow: auto;
     padding: 0.6rem 0.4rem;
     border-right: 1px solid var(--border);
     background: var(--chrome);
-    font-size: 0.9rem;
   }
   .sidebar h2 {
     margin: 0.2rem 0.6rem 0.5rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
     font-size: 0.75rem;
     letter-spacing: 0.06em;
     text-transform: uppercase;
     color: var(--text-muted);
+  }
+  .filter {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    margin: 0 0.2rem 0.5rem;
+    padding: 0 0.5rem;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--surface);
+    color: var(--text-muted);
+  }
+  .filter:focus-within {
+    border-color: var(--accent);
+  }
+  .filter input {
+    flex: 1;
+    min-width: 0;
+    padding: 0.3rem 0;
+    border: 0;
+    outline: 0;
+    background: none;
+    color: var(--text);
+    font: inherit;
   }
   .hint {
     margin: 0.6rem;
@@ -233,31 +453,20 @@
     min-width: 0;
     min-height: 0;
   }
-  .empty {
-    display: grid;
-    place-content: center;
-    height: 100%;
-    text-align: center;
-    color: var(--text-muted);
-  }
-  .empty h1 {
-    margin: 0;
-    color: var(--text-strong);
-  }
+
+  /* Status bar */
   .status {
     grid-row: 4;
     display: flex;
-    gap: 1rem;
+    gap: 1.1rem;
     padding: 0.3rem 0.9rem;
     border-top: 1px solid var(--border);
     background: var(--chrome);
     color: var(--text-muted);
-    font-size: 0.8rem;
+    font-size: 0.78rem;
+    font-variant-numeric: tabular-nums;
   }
-  .status .name {
-    color: var(--text);
-  }
-  .dirty {
+  .state.unsaved {
     color: var(--accent);
   }
   .spacer {

@@ -46,6 +46,14 @@ export class TauriPlatform implements Platform {
     return convertFileSrc(path);
   }
 
+  readSetting(key: string): string | null {
+    return window.localStorage.getItem(key);
+  }
+
+  writeSetting(key: string, value: string): void {
+    window.localStorage.setItem(key, value);
+  }
+
   async setTitle(title: string): Promise<void> {
     await getCurrentWindow().setTitle(title);
   }

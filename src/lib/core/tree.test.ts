@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildTree, compareEntries, countFiles, type FileEntry } from './tree';
+import { buildTree, compareEntries, countFiles, filterTree, type FileEntry } from './tree';
 
 const names = (entries: FileEntry[]) => entries.map((entry) => entry.name);
 
@@ -49,5 +49,34 @@ describe('countFiles', () => {
   it('counts files at every depth', () => {
     expect(countFiles(buildTree('/w', ['/w/a.md', '/w/n/b.md', '/w/n/m/c.md']))).toBe(3);
     expect(countFiles([{ name: 'empty', path: '/e', kind: 'dir' }])).toBe(0);
+  });
+});
+
+describe('filterTree', () => {
+  const tree = buildTree('/w', ['/w/Readme.md', '/w/notes/Ideas.md', '/w/notes/todo.md', '/w/log/a.md']);
+
+  it('returns everything for an empty query', () => {
+    expect(filterTree(tree, '  ')).toBe(tree);
+  });
+
+  it('keeps matching files and the folders leading to them', () => {
+    const result = filterTree(tree, 'IDEA');
+    expect(names(result)).toEqual(['notes']);
+    expect(names(result[0].children ?? [])).toEqual(['Ideas.md']);
+  });
+
+  it('keeps the whole folder when the folder name matches', () => {
+    const result = filterTree(tree, 'note');
+    expect(names(result[0].children ?? [])).toEqual(['Ideas.md', 'todo.md']);
+  });
+
+  it('matches top-level files and returns nothing when there is no match', () => {
+    expect(names(filterTree(tree, 'read'))).toEqual(['Readme.md']);
+    expect(filterTree(tree, 'zzz')).toEqual([]);
+  });
+
+  it('does not change the original tree', () => {
+    filterTree(tree, 'idea');
+    expect(countFiles(tree)).toBe(4);
   });
 });

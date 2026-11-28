@@ -10,6 +10,8 @@ export interface MemoryOptions {
   /** Overrides the default save location (`folder/suggestedName`). */
   savePath?: string | null;
   confirm?: (message: string) => boolean | Promise<boolean>;
+  /** Where settings are kept; defaults to memory only. */
+  storage?: Pick<Storage, 'getItem' | 'setItem'>;
 }
 
 /** In-memory `Platform` used by tests and by the browser preview. */
@@ -18,6 +20,7 @@ export class MemoryPlatform implements Platform {
   readonly files = new Map<string, string>();
   readonly writes: { path: string; contents: string }[] = [];
   readonly confirmations: string[] = [];
+  readonly settings = new Map<string, string>();
   title = '';
   options: MemoryOptions;
   /** When set, the next read or write rejects with this message. */
@@ -66,6 +69,16 @@ export class MemoryPlatform implements Platform {
 
   assetUrl(path: string): string {
     return `asset://localhost${path}`;
+  }
+
+  readSetting(key: string): string | null {
+    if (this.options.storage) return this.options.storage.getItem(key);
+    return this.settings.get(key) ?? null;
+  }
+
+  writeSetting(key: string, value: string): void {
+    if (this.options.storage) this.options.storage.setItem(key, value);
+    else this.settings.set(key, value);
   }
 
   async setTitle(title: string): Promise<void> {

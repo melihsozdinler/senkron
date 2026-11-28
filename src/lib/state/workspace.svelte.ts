@@ -36,10 +36,29 @@ export class Workspace {
   async openFolder(): Promise<void> {
     await this.run(async () => {
       const folder = await this.platform.pickFolder();
-      if (folder === null) return;
-      this.tree = await this.platform.listTree(folder);
-      this.root = folder;
+      if (folder !== null) await this.loadFolder(folder);
     });
+  }
+
+  /** Opens a known folder. Resolves to false, with the error shown, when it cannot be read. */
+  async openFolderPath(folder: string): Promise<boolean> {
+    await this.run(() => this.loadFolder(folder));
+    return this.root === folder && this.error === null;
+  }
+
+  /** Reopens the folder from the last session; a folder that is gone is ignored. */
+  async restoreFolder(folder: string): Promise<boolean> {
+    try {
+      await this.loadFolder(folder);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  private async loadFolder(folder: string): Promise<void> {
+    this.tree = await this.platform.listTree(folder);
+    this.root = folder;
   }
 
   async refreshTree(): Promise<void> {

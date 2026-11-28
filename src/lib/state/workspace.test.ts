@@ -40,6 +40,39 @@ describe('openFolder', () => {
   });
 });
 
+describe('openFolderPath and restoreFolder', () => {
+  it('opens a known folder without a picker', async () => {
+    const { workspace } = setup({ folder: null });
+    expect(await workspace.openFolderPath('/w')).toBe(true);
+    expect(workspace.root).toBe('/w');
+    expect(workspace.tree).toHaveLength(2);
+  });
+
+  it('reports a folder that cannot be read', async () => {
+    const { platform, workspace } = setup();
+    platform.listTree = async () => {
+      throw new Error('gone');
+    };
+    expect(await workspace.openFolderPath('/w')).toBe(false);
+    expect(workspace.error).toBe('gone');
+  });
+
+  it('restores quietly and ignores a missing folder', async () => {
+    const { platform, workspace } = setup();
+    expect(await workspace.restoreFolder('/w')).toBe(true);
+    expect(workspace.root).toBe('/w');
+
+    const other = setup();
+    other.platform.listTree = async () => {
+      throw new Error('gone');
+    };
+    expect(await other.workspace.restoreFolder('/w')).toBe(false);
+    expect(other.workspace.root).toBeNull();
+    expect(other.workspace.error).toBeNull();
+    expect(platform.confirmations).toEqual([]);
+  });
+});
+
 describe('refreshTree', () => {
   it('does nothing without a folder and picks up new files with one', async () => {
     const { platform, workspace } = setup();

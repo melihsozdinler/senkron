@@ -34,7 +34,8 @@ export function createPlatform(): Platform {
   const fake = new MemoryPlatform(DEMO_FILES, {
     folder: DEMO_FOLDER,
     file: `${DEMO_FOLDER}/Welcome.md`,
-    confirm: (message) => window.confirm(message)
+    confirm: (message) => window.confirm(message),
+    storage: window.localStorage
   });
   window.__senkronFake = fake;
   return fake;

@@ -1,6 +1,6 @@
 import { HighlightStyle, syntaxHighlighting } from '@codemirror/language';
 import { EditorView } from '@codemirror/view';
-import { tags } from '@lezer/highlight';
+import { tags, type Tag } from '@lezer/highlight';
 
 /** Colors come from CSS variables so light and dark mode share one theme. */
 export const editorTheme = EditorView.theme({
@@ -26,7 +26,15 @@ export const editorTheme = EditorView.theme({
     { backgroundColor: 'var(--selection)' },
 
   // Live preview
-  '.cm-md-h1, .cm-md-h2': { paddingTop: '0.5em', paddingBottom: '0.15em' },
+  '.cm-md-h1, .cm-md-h2, .cm-md-h3, .cm-md-h4, .cm-md-h5, .cm-md-h6': { lineHeight: '1.3' },
+  '.cm-md-h1': { paddingTop: '0.3em', paddingBottom: '0.25em' },
+  '.cm-md-h2': {
+    paddingTop: '0.6em',
+    paddingBottom: '0.2em',
+    borderBottom: '1px solid var(--border)'
+  },
+  '.cm-md-h3, .cm-md-h4': { paddingTop: '0.5em', paddingBottom: '0.1em' },
+  '.cm-md-h6': { color: 'var(--text-muted)' },
   '.cm-md-code': {
     fontFamily: 'var(--font-mono)',
     fontSize: '0.92em',
@@ -116,11 +124,24 @@ export const editorTheme = EditorView.theme({
   }
 });
 
+const heading = (tag: Tag, fontSize: string) => ({
+  tag,
+  fontSize,
+  fontWeight: '700',
+  color: 'var(--text-strong)',
+  letterSpacing: '-0.01em'
+});
+
 const style = HighlightStyle.define([
+  // A level-specific rule replaces the general heading rule instead of adding
+  // to it, so every level states its weight and colour itself.
+  heading(tags.heading1, '1.9em'),
+  heading(tags.heading2, '1.5em'),
+  heading(tags.heading3, '1.25em'),
+  heading(tags.heading4, '1.1em'),
+  heading(tags.heading5, '1em'),
+  heading(tags.heading6, '1em'),
   { tag: tags.heading, fontWeight: '700', color: 'var(--text-strong)' },
-  { tag: tags.heading1, fontSize: '1.6em' },
-  { tag: tags.heading2, fontSize: '1.35em' },
-  { tag: tags.heading3, fontSize: '1.15em' },
   { tag: tags.strong, fontWeight: '700' },
   { tag: tags.emphasis, fontStyle: 'italic' },
   { tag: tags.strikethrough, textDecoration: 'line-through' },

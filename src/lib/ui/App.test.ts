@@ -1,25 +1,34 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { describe, expect, it, vi } from 'vitest';
+import { SETTINGS_KEY } from '$lib/core/settings';
 import { MemoryPlatform, type MemoryOptions } from '$lib/platform/memory';
 
 vi.mock('$lib/editor/Editor.svelte', async () => await import('../../test/EditorStub.svelte'));
 
 import App from './App.svelte';
 
-function setup(options: MemoryOptions = {}, files?: Record<string, string>) {
+function setup(
+  options: MemoryOptions = {},
+  files?: Record<string, string>,
+  settings?: Record<string, unknown>
+) {
   const platform = new MemoryPlatform(
     files ?? { '/w/a.md': '# A\n', '/w/notes/b.md': '# B\r\n' },
     { folder: '/w', file: '/w/a.md', ...options }
   );
+  if (settings) platform.writeSetting(SETTINGS_KEY, JSON.stringify(settings));
   render(App, { platform });
   return platform;
 }
 
+const savedSettings = (platform: MemoryPlatform) =>
+  JSON.parse(platform.readSetting(SETTINGS_KEY) ?? '{}');
+
 const editor = () => screen.getByLabelText('Markdown editor') as HTMLTextAreaElement;
 const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
 const shortcut = (key: string, extra: KeyboardEventInit = {}) =>
-  fireEvent.keyDown(window, { key, metaKey: true, ...extra });
+  fireEvent.keyDown(window, { key, ctrlKey: true, ...extra });
 
 describe('App', () => {
   it('starts empty with Save disabled', () => {
@@ -88,15 +97,118 @@ describe('App', () => {
     setup();
     await click('Open File');
     await waitFor(() => expect(editor().dataset.mode).toBe('live'));
-    const toggle = screen.getByRole('button', { name: 'Source' });
-    expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    const source = screen.getByRole('button', { name: 'Source' });
+    const preview = screen.getByRole('button', { name: 'Preview' });
+    expect(source).toHaveAttribute('aria-pressed', 'false');
+    expect(preview).toHaveAttribute('aria-pressed', 'true');
 
-    await fireEvent.click(toggle);
+    await fireEvent.click(source);
     expect(editor().dataset.mode).toBe('source');
-    expect(toggle).toHaveAttribute('aria-pressed', 'true');
+    expect(source).toHaveAttribute('aria-pressed', 'true');
 
     await shortcut('e');
     expect(editor().dataset.mode).toBe('live');
+    await shortcut('e');
+    expect(editor().dataset.mode).toBe('source');
+    await fireEvent.click(preview);
+    expect(editor().dataset.mode).toBe('live');
+  });
+
+  it('shows word and character counts', async () => {
+    setup();
+    await click('Open File');
+    await waitFor(() => expect(screen.getByTestId('doc-stats')).toHaveTextContent('1 word · 3 characters'));
+    await fireEvent.input(editor(), { target: { value: 'two words' } });
+    expect(screen.getByTestId('doc-stats')).toHaveTextContent('2 words · 9 characters');
+  });
+
+  it('starts documents from the welcome screen', async () => {
+    const platform = setup();
+    await click('Blank document Ctrl+N');
+    await waitFor(() => expect(screen.getByTestId('doc-name')).toHaveTextContent('Untitled.md'));
+    expect(screen.queryByText('Open a Markdown file or start a new one.')).toBeNull();
+    expect(platform.title).toBe('Untitled.md — Senkron');
+  });
+
+  it('opens files and folders from the welcome screen', async () => {
+    setup();
+    await click('Open a folder Ctrl+Shift+O');
+    expect(await screen.findByRole('heading', { name: 'w' })).toBeInTheDocument();
+    await click('Open a file Ctrl+O');
+    await waitFor(() => expect(screen.getByTestId('doc-name')).toHaveTextContent('a.md'));
+  });
+
+  it('hides and shows the sidebar', async () => {
+    setup();
+    const toggle = screen.getByRole('button', { name: 'Toggle sidebar' });
+    expect(screen.getByRole('navigation', { name: 'Files' })).toBeInTheDocument();
+    await fireEvent.click(toggle);
+    expect(screen.queryByRole('navigation', { name: 'Files' })).toBeNull();
+    expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    await shortcut('\\');
+    expect(screen.getByRole('navigation', { name: 'Files' })).toBeInTheDocument();
+  });
+
+  it('filters the file list', async () => {
+    setup();
+    await click('Open Folder');
+    const filter = await screen.findByRole('searchbox', { name: 'Filter files' });
+    await fireEvent.input(filter, { target: { value: 'b.' } });
+    expect(screen.getByRole('button', { name: 'b.md' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'a.md' })).toBeNull();
+
+    await fireEvent.input(filter, { target: { value: 'zzz' } });
+    expect(screen.getByText('No files match “zzz”.')).toBeInTheDocument();
+  });
+
+  it('remembers the folder, mode and sidebar between sessions', async () => {
+    const platform = setup();
+    await click('Open Folder');
+    await screen.findByRole('heading', { name: 'w' });
+    await click('Source');
+    await click('Toggle sidebar');
+    await waitFor(() =>
+      expect(savedSettings(platform)).toEqual({
+        mode: 'source',
+        sidebar: false,
+        lastFolder: '/w',
+        recentFolders: ['/w']
+      })
+    );
+  });
+
+  it('restores the last session on launch', async () => {
+    setup({}, undefined, { mode: 'source', sidebar: true, lastFolder: '/w', recentFolders: ['/w'] });
+    expect(await screen.findByRole('heading', { name: 'w' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Source' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('forgets a last folder that no longer exists without complaining', async () => {
+    const platform = new MemoryPlatform({}, {});
+    platform.listTree = async () => {
+      throw new Error('gone');
+    };
+    platform.writeSetting(SETTINGS_KEY, JSON.stringify({ lastFolder: '/gone' }));
+    render(App, { platform });
+    await waitFor(() => expect(savedSettings(platform).lastFolder).toBeNull());
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('lists recent folders on the welcome screen and opens them', async () => {
+    setup({ folder: null }, undefined, { recentFolders: ['/w', '/old'] });
+    expect(screen.getByRole('heading', { name: 'Recent folders' })).toBeInTheDocument();
+    await fireEvent.click(screen.getByTitle('/w'));
+    expect(await screen.findByRole('heading', { name: 'w' })).toBeInTheDocument();
+  });
+
+  it('removes a recent folder that cannot be opened', async () => {
+    const platform = setup({ folder: null }, undefined, { recentFolders: ['/w'] });
+    platform.listTree = async () => {
+      throw new Error('folder is gone');
+    };
+    await fireEvent.click(screen.getByTitle('/w'));
+    expect(await screen.findByRole('alert')).toHaveTextContent('folder is gone');
+    await waitFor(() => expect(screen.queryByTitle('/w')).toBeNull());
   });
 
   it('resolves images relative to the open document', async () => {
@@ -111,6 +223,7 @@ describe('App', () => {
     const platform = setup();
     await fireEvent.keyDown(window, { key: 's' });
     await shortcut('s', { altKey: true });
+    await fireEvent.keyDown(window, { key: 's', metaKey: true });
     await shortcut('x');
     await shortcut('N', { shiftKey: true });
     expect(platform.writes).toEqual([]);

@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
@@ -74,6 +75,13 @@ describe('TauriPlatform', () => {
     mocks.convertFileSrc.mockReturnValue('asset://localhost/w/a.png');
     expect(platform.assetUrl('/w/a.png')).toBe('asset://localhost/w/a.png');
     expect(mocks.convertFileSrc).toHaveBeenCalledWith('/w/a.png');
+  });
+
+  it('keeps settings in the webview storage', () => {
+    platform.writeSetting('senkron.test', 'value');
+    expect(window.localStorage.getItem('senkron.test')).toBe('value');
+    expect(platform.readSetting('senkron.test')).toBe('value');
+    expect(platform.readSetting('senkron.missing')).toBeNull();
   });
 
   it('sets the window title', async () => {

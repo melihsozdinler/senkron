@@ -56,6 +56,23 @@ describe('MemoryPlatform', () => {
     expect(new MemoryPlatform().assetUrl('/w/a.png')).toBe('asset://localhost/w/a.png');
   });
 
+  it('keeps settings in memory or in the given storage', () => {
+    const plain = new MemoryPlatform();
+    expect(plain.readSetting('k')).toBeNull();
+    plain.writeSetting('k', 'v');
+    expect(plain.readSetting('k')).toBe('v');
+
+    const store = new Map<string, string>();
+    const backed = new MemoryPlatform(
+      {},
+      { storage: { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => void store.set(k, v) } }
+    );
+    backed.writeSetting('k', 'v');
+    expect(store.get('k')).toBe('v');
+    expect(backed.readSetting('k')).toBe('v');
+    expect(backed.settings.size).toBe(0);
+  });
+
   it('stores the title and runs the close handler', async () => {
     const platform = new MemoryPlatform();
     await platform.setTitle('Hello');
