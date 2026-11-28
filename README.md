@@ -2,7 +2,7 @@
 
 A free, open-source, local-first Markdown editor for the desktop. No accounts, no telemetry, no paid tier.
 
-**Status:** early. Opening folders, editing and saving work today. Live preview, export, image tools and import are planned (see the roadmap).
+**Status:** early. Opening folders, editing with live preview and saving work today. Export, image tools and import are planned (see the roadmap).
 
 ## Develop
 
@@ -36,6 +36,8 @@ src/lib/platform/    port.ts is the one interface the UI uses to reach the host.
                      memory.ts implements it in memory for tests and the browser preview.
 src/lib/state/       Reactive app state. Takes a Platform, so tests pass the in-memory one.
 src/lib/editor/      CodeMirror 6 wrapper. Needs a real browser, so Playwright covers it.
+src/lib/editor/preview/   Live preview. compute.ts decides what to hide, style or replace
+                     as plain data (unit tested); widgets.ts draws it (Playwright).
 src/lib/ui/          Svelte components. Tested in jsdom with the editor stubbed.
 e2e/                 Playwright tests against the built frontend on the in-memory platform.
 src-tauri/crates/senkron-core/   Rust logic with no Tauri dependency. `cargo test`.
@@ -48,10 +50,14 @@ Adding a feature means: put the logic in `core` (TypeScript) or `senkron-core` (
 
 Senkron never rewrites your Markdown. The editor works on the text as written; on save, the original line endings (LF or CRLF) and byte-order mark are restored, and the file is replaced atomically. A property test in `src/lib/core/text-format.test.ts` checks the round trip.
 
+### Live preview
+
+Markdown renders in place while the cursor is elsewhere and shows its source when the cursor reaches it. Rendering only decorates the text; it never edits it. Known limits: display math (`$$...$$`) cannot contain blank lines, and tables or diagrams nested in a quote or list stay as source.
+
 ## Roadmap
 
 1. Scaffold, open/save, folder sidebar, test architecture — **done**
-2. Live preview (headings, emphasis, links, images, code, task lists, then tables, math, Mermaid)
+2. Live preview: headings, emphasis, links, images, code, lists and task lists, quotes, tables, KaTeX math, Mermaid diagrams — **done**
 3. Export: single-file HTML, PDF, DOCX, plain text, copy as rich text
 4. Image tools: paste and drag-drop, resize, crop, convert, compress
 5. AI enhance through any local HTTP endpoint (request templates, presets, ComfyUI adapter)

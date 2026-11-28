@@ -1,5 +1,7 @@
 import { EditorView, WidgetType } from '@codemirror/view';
 import { toggleTaskMarker } from './compute';
+import { parseInline, type InlineNode } from './inline';
+import type { TableData } from './table';
 
 /** DOM for the live-preview widgets. Needs a browser; covered by Playwright. */
 
@@ -85,6 +87,206 @@ export class CheckboxWidget extends WidgetType {
       if (next !== null) view.dispatch({ changes: { from, to: from + 3, insert: next } });
     });
     return box;
+  }
+
+  ignoreEvent(): boolean {
+    return true;
+  }
+}
+
+/** Clicking a rendered block moves the cursor into it, which reveals its source. */
+function editOnClick(element: HTMLElement, view: EditorView): void {
+  element.addEventListener('mousedown', (event) => {
+    event.preventDefault();
+    view.dispatch({ selection: { anchor: view.posAtDOM(element) } });
+    view.focus();
+  });
+}
+
+type Katex = typeof import('katex').default;
+let katex: Katex | undefined;
+let katexLoading: Promise<Katex> | undefined;
+
+/** KaTeX and its stylesheet are fetched the first time math is shown. */
+function loadKatex(): Promise<Katex> {
+  katexLoading ??= Promise.all([import('katex'), import('katex/dist/katex.min.css')]).then(
+    ([module]) => (katex = module.default)
+  );
+  return katexLoading;
+}
+
+function renderMath(element: HTMLElement, tex: string, display: boolean): void {
+  const render = (engine: Katex) =>
+    engine.render(tex, element, { displayMode: display, throwOnError: false });
+  if (katex) render(katex);
+  else void loadKatex().then(render);
+}
+
+export class MathWidget extends WidgetType {
+  constructor(
+    readonly tex: string,
+    readonly display: boolean
+  ) {
+    super();
+  }
+
+  eq(other: MathWidget): boolean {
+    return other.tex === this.tex && other.display === this.display;
+  }
+
+  toDOM(): HTMLElement {
+    const element = document.createElement('span');
+    element.className = this.display ? 'cm-md-math cm-md-math-display' : 'cm-md-math';
+    element.textContent = this.tex;
+    renderMath(element, this.tex, this.display);
+    return element;
+  }
+}
+
+type Mermaid = typeof import('mermaid').default;
+let mermaidLoading: Promise<Mermaid> | undefined;
+let diagramCount = 0;
+const diagramCache = new Map<string, string>();
+
+function loadMermaid(): Promise<Mermaid> {
+  mermaidLoading ??= import('mermaid').then((module) => {
+    module.default.initialize({
+      startOnLoad: false,
+      securityLevel: 'strict',
+      theme: window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'default'
+    });
+    return module.default;
+  });
+  return mermaidLoading;
+}
+
+async function renderDiagram(code: string): Promise<string> {
+  const cached = diagramCache.get(code);
+  if (cached !== undefined) return cached;
+  const mermaid = await loadMermaid();
+  const id = `senkron-diagram-${diagramCount++}`;
+  try {
+    const { svg } = await mermaid.render(id, code);
+    if (diagramCache.size > 50) diagramCache.clear();
+    diagramCache.set(code, svg);
+    return svg;
+  } finally {
+    // Mermaid leaves a scratch element behind when rendering fails.
+    document.getElementById(id)?.remove();
+    document.getElementById(`d${id}`)?.remove();
+  }
+}
+
+export class MermaidWidget extends WidgetType {
+  constructor(readonly code: string) {
+    super();
+  }
+
+  eq(other: MermaidWidget): boolean {
+    return other.code === this.code;
+  }
+
+  toDOM(view: EditorView): HTMLElement {
+    const element = document.createElement('div');
+    element.className = 'cm-md-mermaid';
+    editOnClick(element, view);
+    element.setAttribute('role', 'img');
+    element.setAttribute('aria-label', 'Diagram');
+    const cached = diagramCache.get(this.code);
+    if (cached !== undefined) {
+      element.innerHTML = cached;
+      return element;
+    }
+    element.textContent = 'Rendering diagram…';
+    renderDiagram(this.code).then(
+      (svg) => (element.innerHTML = svg),
+      (error: unknown) => {
+        element.classList.add('cm-md-mermaid-error');
+        element.textContent = `Diagram error: ${error instanceof Error ? error.message : String(error)}`;
+      }
+    );
+    return element;
+  }
+
+  ignoreEvent(): boolean {
+    return true;
+  }
+}
+
+function renderInline(nodes: InlineNode[], parent: HTMLElement): void {
+  for (const node of nodes) {
+    switch (node.type) {
+      case 'text':
+        parent.append(node.text);
+        break;
+      case 'code': {
+        const code = document.createElement('code');
+        code.className = 'cm-md-code';
+        code.textContent = node.text;
+        parent.append(code);
+        break;
+      }
+      case 'math': {
+        const math = document.createElement('span');
+        math.className = 'cm-md-math';
+        math.textContent = node.tex;
+        renderMath(math, node.tex, false);
+        parent.append(math);
+        break;
+      }
+      case 'link': {
+        const link = document.createElement('span');
+        link.className = 'cm-md-link';
+        if (node.href !== null) link.title = node.href;
+        renderInline(node.children, link);
+        parent.append(link);
+        break;
+      }
+      default: {
+        const element = document.createElement(node.type);
+        renderInline(node.children, element);
+        parent.append(element);
+      }
+    }
+  }
+}
+
+export class TableWidget extends WidgetType {
+  private readonly key: string;
+
+  constructor(readonly table: TableData) {
+    super();
+    this.key = JSON.stringify(table);
+  }
+
+  eq(other: TableWidget): boolean {
+    return other.key === this.key;
+  }
+
+  toDOM(view: EditorView): HTMLElement {
+    const { header, align, rows } = this.table;
+    const wrapper = document.createElement('div');
+    wrapper.className = 'cm-md-table-wrap';
+    editOnClick(wrapper, view);
+    const table = document.createElement('table');
+    table.className = 'cm-md-table';
+
+    const addRow = (section: HTMLTableSectionElement, cells: string[], tag: 'th' | 'td') => {
+      const row = section.insertRow();
+      cells.forEach((text, index) => {
+        const cell = document.createElement(tag);
+        if (align[index]) cell.style.textAlign = align[index];
+        renderInline(parseInline(text), cell);
+        row.append(cell);
+      });
+    };
+
+    addRow(table.createTHead(), header, 'th');
+    const body = table.createTBody();
+    for (const cells of rows) addRow(body, cells, 'td');
+
+    wrapper.append(table);
+    return wrapper;
   }
 
   ignoreEvent(): boolean {

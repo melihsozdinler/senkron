@@ -1,17 +1,26 @@
-import { markdown, markdownLanguage } from '@codemirror/lang-markdown';
 import { EditorState } from '@codemirror/state';
 import { EditorView, type DecorationSet } from '@codemirror/view';
+import { markdownSupport } from './language';
 import { describe, expect, it, vi } from 'vitest';
 import { buildDecorations, livePreview } from './extension';
-import { BulletWidget, CheckboxWidget, ImageWidget, RuleWidget } from './widgets';
+import {
+  BulletWidget,
+  CheckboxWidget,
+  ImageWidget,
+  MathWidget,
+  MermaidWidget,
+  RuleWidget,
+  TableWidget
+} from './widgets';
 
-const DOC = '# Title\n\n- [x] done\n- item\n\n---\n\n![alt](pic.png) and *text*\n\nlast line';
+const DOC =
+  '# Title\n\n- [x] done\n- item\n\n---\n\n![alt](pic.png) and *text*\n\n$x^2$\n\n```mermaid\ngraph TD\n```\n\n| a |\n|---|\n| 1 |\n\nlast line';
 
 function setup(resolveImage = vi.fn((target: string) => `asset://${target}`)) {
   const state = EditorState.create({
     doc: DOC,
     selection: { anchor: DOC.length },
-    extensions: [markdown({ base: markdownLanguage }), livePreview({ resolveImage })]
+    extensions: [markdownSupport(), livePreview({ resolveImage })]
   });
   return { state, resolveImage };
 }
@@ -47,6 +56,9 @@ describe('buildDecorations', () => {
     expect(found.some((d) => d.widget instanceof CheckboxWidget)).toBe(true);
     expect(found.some((d) => d.widget instanceof BulletWidget)).toBe(true);
     expect(found.some((d) => d.widget instanceof RuleWidget)).toBe(true);
+    expect(found.some((d) => d.widget instanceof MathWidget)).toBe(true);
+    expect(found.some((d) => d.widget instanceof MermaidWidget)).toBe(true);
+    expect(found.some((d) => d.widget instanceof TableWidget)).toBe(true);
 
     const image = found.find((d) => d.widget instanceof ImageWidget);
     expect(image?.widget).toMatchObject({ url: 'asset://pic.png', alt: 'alt' });
@@ -60,7 +72,7 @@ describe('buildDecorations', () => {
     const state = EditorState.create({
       doc: DOC,
       selection: { anchor: at },
-      extensions: [markdown({ base: markdownLanguage })]
+      extensions: [markdownSupport()]
     });
     const image = describeSet(buildDecorations(state, { resolveImage })).find(
       (d) => d.widget instanceof ImageWidget
@@ -104,5 +116,11 @@ describe('widget equality', () => {
     expect(new CheckboxWidget(true).eq(new CheckboxWidget(false))).toBe(false);
     expect(new BulletWidget().eq()).toBe(true);
     expect(new RuleWidget().eq()).toBe(true);
+    expect(new MathWidget('x', false).eq(new MathWidget('x', false))).toBe(true);
+    expect(new MathWidget('x', false).eq(new MathWidget('x', true))).toBe(false);
+    expect(new MermaidWidget('a').eq(new MermaidWidget('b'))).toBe(false);
+    const table = { header: ['a'], align: [null], rows: [['1']] };
+    expect(new TableWidget(table).eq(new TableWidget({ ...table }))).toBe(true);
+    expect(new TableWidget(table).eq(new TableWidget({ ...table, rows: [] }))).toBe(false);
   });
 });

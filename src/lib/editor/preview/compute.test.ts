@@ -1,31 +1,31 @@
-import { markdown, markdownLanguage } from '@codemirror/lang-markdown';
 import { EditorState } from '@codemirror/state';
+import { markdownSupport } from './language';
 import { describe, expect, it } from 'vitest';
 import { computePreview, toggleTaskMarker, type PreviewItem } from './compute';
 
 /**
- * Builds a state from `source`, where `|` marks the cursor (or two of them
- * mark a selection). Without a `|` the cursor sits on an extra last line,
+ * Builds a state from `source`, where `marker` marks the cursor (or two of
+ * them mark a selection). Without a `|` the cursor sits on an extra last line,
  * away from everything.
  */
-function preview(source: string) {
+function preview(source: string, marker = '|') {
   let doc = source;
   let anchor: number;
   let head: number;
-  const first = source.indexOf('|');
+  const first = source.indexOf(marker);
   if (first < 0) {
     doc = `${source}\n\nend`;
     anchor = head = doc.length;
   } else {
-    const second = source.indexOf('|', first + 1);
-    doc = source.replaceAll('|', '');
+    const second = source.indexOf(marker, first + 1);
+    doc = source.replaceAll(marker, '');
     anchor = first;
     head = second < 0 ? first : second - 1;
   }
   const state = EditorState.create({
     doc,
     selection: { anchor, head },
-    extensions: [markdown({ base: markdownLanguage })]
+    extensions: [markdownSupport()]
   });
   const items = computePreview(state);
   const text = (item: { from: number; to: number }) => doc.slice(item.from, item.to);
@@ -279,6 +279,112 @@ describe('rules and code blocks', () => {
 
   it('styles indented code blocks', () => {
     expect(preview('text\n\n    code').lines).toEqual([['cm-md-codeblock', '    code']]);
+  });
+});
+
+describe('math', () => {
+  it('renders inline math in place of its source', () => {
+    expect(preview('so $a^2 + b^2$ holds').widgets).toEqual([
+      { kind: 'math', tex: 'a^2 + b^2', display: false, replaces: '$a^2 + b^2$' }
+    ]);
+  });
+
+  it('keeps the source visible with the result after it while editing', () => {
+    const result = preview('so $a^2| + b^2$ holds');
+    expect(result.widgets).toEqual([{ kind: 'math', tex: 'a^2 + b^2', display: false, replaces: '' }]);
+    expect(result.marks).toEqual([['cm-md-math-source', '$a^2 + b^2$']]);
+  });
+
+  it('renders display math, also across lines', () => {
+    expect(preview('$$E = mc^2$$').widgets[0]).toMatchObject({ tex: 'E = mc^2', display: true });
+    expect(preview('$$\nx = 1\n$$').widgets).toEqual([
+      { kind: 'math', tex: 'x = 1', display: true, replaces: '$$\nx = 1\n$$' }
+    ]);
+  });
+
+  it('does not format Markdown inside math', () => {
+    const result = preview('$a*b*c$');
+    expect(result.hidden).toEqual([]);
+    expect(result.widgets).toHaveLength(1);
+  });
+
+  it.each([
+    ['prices', 'costs $5 and $10 today'],
+    ['a lone dollar', 'only $ here'],
+    ['spaced delimiters', 'a $ x $ b'],
+    ['an escaped dollar', 'a \\$x$ b'],
+    ['code', 'a `$x$` b'],
+    ['empty display math', '$$ $$'],
+    ['an amount before a number', 'from $a$5']
+  ])('leaves %s alone', (_name, source) => {
+    expect(preview(source).widgets).toEqual([]);
+  });
+});
+
+describe('diagrams', () => {
+  const source = '```mermaid\ngraph TD\n  A --> B\n```';
+
+  it('replaces a mermaid block with the diagram', () => {
+    const result = preview(source);
+    expect(result.widgets).toEqual([
+      { kind: 'mermaid', code: 'graph TD\n  A --> B', replaces: source }
+    ]);
+    expect(result.items[0]).toMatchObject({ block: true });
+    expect(result.lines).toEqual([]);
+  });
+
+  it('shows the source as a code block while the cursor is inside', () => {
+    const result = preview('```mermaid\ngraph TD\n  A --|> B\n```');
+    expect(result.widgets).toEqual([]);
+    expect(result.lines).toHaveLength(4);
+  });
+
+  it('leaves other languages and empty diagrams as code', () => {
+    expect(preview('```js\ngraph TD\n```').widgets).toEqual([]);
+    expect(preview('```mermaid\n```').widgets).toEqual([]);
+  });
+
+  it('does not replace a diagram nested in a quote', () => {
+    expect(preview('> ```mermaid\n> graph TD\n> ```').widgets).toEqual([]);
+  });
+});
+
+describe('tables', () => {
+  const source = '| Name | Qty |\n|:-----|----:|\n| Pen | 2 |\n| Ink | |';
+
+  it('replaces a table with a rendered one', () => {
+    const result = preview(source, '^');
+    expect(result.widgets).toEqual([
+      {
+        kind: 'table',
+        replaces: source,
+        table: {
+          header: ['Name', 'Qty'],
+          align: ['left', 'right'],
+          rows: [
+            ['Pen', '2'],
+            ['Ink', '']
+          ]
+        }
+      }
+    ]);
+    expect(result.items[0]).toMatchObject({ block: true });
+  });
+
+  it('shows the source while the cursor is inside', () => {
+    const result = preview('| Name | Qty |\n|------|-----|\n| P^en | 2 |', '^');
+    expect(result.widgets).toEqual([]);
+    expect(result.lines.map(([cls]) => cls)).toEqual([
+      'cm-md-table-source',
+      'cm-md-table-source',
+      'cm-md-table-source'
+    ]);
+  });
+
+  it('still formats cell contents while the source is shown', () => {
+    expect(preview('| *a*^ | b |\n|---|---|\n| 1 | 2 |', '^').hidden).toEqual([]);
+    expect(preview('| *a* | b |\n|---|---|\n| 1 | ^2 |', '^').hidden).toEqual(['*', '*']);
+    expect(preview('> | *a* | b |\n> |---|---|', '^').widgets).toEqual([]);
   });
 });
 

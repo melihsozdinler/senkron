@@ -1,10 +1,10 @@
 <script lang="ts">
   import { onDestroy, untrack } from 'svelte';
-  import { markdown, markdownLanguage } from '@codemirror/lang-markdown';
   import { Compartment, EditorState } from '@codemirror/state';
   import { EditorView } from '@codemirror/view';
   import { minimalSetup } from 'codemirror';
   import { livePreview } from './preview/extension';
+  import { markdownSupport } from './preview/language';
   import { editorTheme, markdownHighlighting } from './theme';
 
   export type EditorMode = 'live' | 'source';
@@ -34,7 +34,7 @@
       extensions: [
         minimalSetup,
         EditorView.lineWrapping,
-        markdown({ base: markdownLanguage }),
+        markdownSupport(),
         markdownHighlighting,
         editorTheme,
         preview.of(previewFor(untrack(() => mode))),

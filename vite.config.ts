@@ -41,7 +41,12 @@ export default defineConfig({
         branches: 80,
         statements: 80,
         'src/lib/core/**': { lines: 90, functions: 90, branches: 90, statements: 90 },
-        'src/lib/editor/preview/compute.ts': { lines: 90, functions: 90, branches: 85, statements: 90 }
+        'src/lib/editor/preview/{compute,inline,table,language}.ts': {
+          lines: 90,
+          functions: 90,
+          branches: 85,
+          statements: 90
+        }
       }
     }
   }

@@ -1,6 +1,7 @@
 import { ensureSyntaxTree, syntaxTree } from '@codemirror/language';
 import type { EditorState } from '@codemirror/state';
 import type { SyntaxNode } from '@lezer/common';
+import { parseTable, type TableData } from './table';
 
 /**
  * Live preview as plain data. `computePreview` reads the Markdown syntax
@@ -17,7 +18,10 @@ export type PreviewWidget =
   | { kind: 'image'; target: string; alt: string }
   | { kind: 'bullet' }
   | { kind: 'checkbox'; checked: boolean }
-  | { kind: 'rule' };
+  | { kind: 'rule' }
+  | { kind: 'math'; tex: string; display: boolean }
+  | { kind: 'mermaid'; code: string }
+  | { kind: 'table'; table: TableData };
 
 export type PreviewItem =
   /** Hide the source text in this range. */
@@ -27,7 +31,7 @@ export type PreviewItem =
   /** Add a CSS class to the text in this range. */
   | { type: 'mark'; from: number; to: number; class: string }
   /** Show a widget in place of this range (after it when `from === to`). */
-  | { type: 'widget'; from: number; to: number; widget: PreviewWidget };
+  | { type: 'widget'; from: number; to: number; widget: PreviewWidget; block?: boolean };
 
 /** How long to wait for the parser before working with a partial tree. */
 const PARSE_BUDGET_MS = 50;
@@ -64,6 +68,9 @@ export function computePreview(state: EditorState): PreviewItem[] {
       pos = line.to + 1;
     }
   };
+  /** Block widgets may only replace ranges made of complete lines. */
+  const wholeLines = (node: { from: number; to: number }) =>
+    doc.lineAt(node.from).from === node.from && doc.lineAt(node.to).to === node.to;
   /** End of the run of spaces and tabs that starts at `pos`, within its line. */
   const skipSpaces = (pos: number, limit = Infinity) => {
     const lineEnd = doc.lineAt(pos).to;
@@ -196,10 +203,61 @@ export function computePreview(state: EditorState): PreviewItem[] {
           }
           return;
 
-        case 'FencedCode':
+        case 'InlineMath':
+        case 'BlockMath': {
+          const display = name === 'BlockMath';
+          const width = display ? 2 : 1;
+          const tex = doc.sliceString(ref.from + width, ref.to - width).trim();
+          const active = nodeActive(ref.node);
+          if (active) mark(ref.from, ref.to, 'cm-md-math-source');
+          items.push({
+            type: 'widget',
+            from: active ? ref.to : ref.from,
+            to: ref.to,
+            widget: { kind: 'math', tex, display }
+          });
+          return false;
+        }
+
+        case 'FencedCode': {
+          const info = ref.node.getChild('CodeInfo');
+          const code = ref.node.getChild('CodeText');
+          const isDiagram = info !== null && doc.sliceString(info.from, info.to) === 'mermaid';
+          if (isDiagram && code && wholeLines(ref) && !nodeActive(ref.node)) {
+            items.push({
+              type: 'widget',
+              from: ref.from,
+              to: ref.to,
+              block: true,
+              widget: { kind: 'mermaid', code: doc.sliceString(code.from, code.to) }
+            });
+            return false;
+          }
+          classLines(ref.from, ref.to, 'cm-md-codeblock');
+          return;
+        }
+
         case 'CodeBlock':
           classLines(ref.from, ref.to, 'cm-md-codeblock');
           return;
+
+        case 'Table': {
+          if (wholeLines(ref) && !nodeActive(ref.node)) {
+            const table = parseTable(doc.sliceString(ref.from, ref.to).split('\n'));
+            if (table) {
+              items.push({
+                type: 'widget',
+                from: ref.from,
+                to: ref.to,
+                block: true,
+                widget: { kind: 'table', table }
+              });
+              return false;
+            }
+          }
+          classLines(ref.from, ref.to, 'cm-md-table-source');
+          return;
+        }
       }
     }
   });

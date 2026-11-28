@@ -71,6 +71,42 @@ export const editorTheme = EditorView.theme({
     verticalAlign: 'middle',
     borderRadius: '6px'
   },
+  '.cm-md-math-source, .cm-md-table-source': {
+    fontFamily: 'var(--font-mono)',
+    fontSize: '0.92em',
+    color: 'var(--code)'
+  },
+  '.cm-md-table-source': { color: 'inherit' },
+  '.cm-md-math-display': {
+    display: 'block',
+    textAlign: 'center',
+    padding: '0.4em 0',
+    overflowX: 'auto'
+  },
+  '.cm-md-mermaid': {
+    display: 'flex',
+    justifyContent: 'center',
+    padding: '0.6em 0',
+    color: 'var(--text-muted)',
+    overflowX: 'auto'
+  },
+  '.cm-md-mermaid svg': { maxWidth: '100%', height: 'auto' },
+  '.cm-md-mermaid-error': {
+    justifyContent: 'flex-start',
+    fontFamily: 'var(--font-mono)',
+    fontSize: '0.85em',
+    color: 'var(--danger)',
+    whiteSpace: 'pre-wrap'
+  },
+  // Block widgets sit outside a line, so they repeat the line's side padding.
+  '.cm-md-table-wrap': { padding: '0.4em 6px', overflowX: 'auto' },
+  '.cm-md-table': { borderCollapse: 'collapse', fontSize: '0.95em' },
+  '.cm-md-table th, .cm-md-table td': {
+    border: '1px solid var(--border-strong)',
+    padding: '0.3em 0.75em',
+    textAlign: 'left'
+  },
+  '.cm-md-table th': { backgroundColor: 'var(--code-bg)', fontWeight: '600' },
   '.cm-md-image-missing': {
     padding: '0.1em 0.5em',
     border: '1px dashed var(--border-strong)',

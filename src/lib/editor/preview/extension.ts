@@ -1,8 +1,16 @@
 import { syntaxTree } from '@codemirror/language';
 import { StateField, type EditorState, type Extension, type Range } from '@codemirror/state';
-import { Decoration, EditorView, type DecorationSet } from '@codemirror/view';
-import { computePreview, type PreviewItem } from './compute';
-import { BulletWidget, CheckboxWidget, ImageWidget, RuleWidget } from './widgets';
+import { Decoration, EditorView, type DecorationSet, type WidgetType } from '@codemirror/view';
+import { computePreview, type PreviewItem, type PreviewWidget } from './compute';
+import {
+  BulletWidget,
+  CheckboxWidget,
+  ImageWidget,
+  MathWidget,
+  MermaidWidget,
+  RuleWidget,
+  TableWidget
+} from './widgets';
 
 export interface PreviewContext {
   /** Turns the target of `![alt](target)` into a loadable URL, or null. */
@@ -10,6 +18,25 @@ export interface PreviewContext {
 }
 
 const hidden = Decoration.replace({});
+
+function toWidget(spec: PreviewWidget, context: PreviewContext): WidgetType {
+  switch (spec.kind) {
+    case 'image':
+      return new ImageWidget(context.resolveImage(spec.target), spec.alt);
+    case 'checkbox':
+      return new CheckboxWidget(spec.checked);
+    case 'bullet':
+      return new BulletWidget();
+    case 'rule':
+      return new RuleWidget();
+    case 'math':
+      return new MathWidget(spec.tex, spec.display);
+    case 'mermaid':
+      return new MermaidWidget(spec.code);
+    case 'table':
+      return new TableWidget(spec.table);
+  }
+}
 
 function toDecoration(item: PreviewItem, context: PreviewContext): Range<Decoration> {
   switch (item.type) {
@@ -20,18 +47,10 @@ function toDecoration(item: PreviewItem, context: PreviewContext): Range<Decorat
     case 'mark':
       return Decoration.mark({ class: item.class }).range(item.from, item.to);
     case 'widget': {
-      const spec = item.widget;
-      const widget =
-        spec.kind === 'image'
-          ? new ImageWidget(context.resolveImage(spec.target), spec.alt)
-          : spec.kind === 'checkbox'
-            ? new CheckboxWidget(spec.checked)
-            : spec.kind === 'bullet'
-              ? new BulletWidget()
-              : new RuleWidget();
+      const widget = toWidget(item.widget, context);
       return item.from === item.to
         ? Decoration.widget({ widget, side: 1 }).range(item.to)
-        : Decoration.replace({ widget }).range(item.from, item.to);
+        : Decoration.replace({ widget, block: item.block }).range(item.from, item.to);
     }
   }
 }
