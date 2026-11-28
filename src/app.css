@@ -16,6 +16,8 @@
   --accent: #2f5fd0;
   --on-accent: #ffffff;
   --code: #a3421f;
+  --match: #ffe9a8;
+  --match-current: #ffb84d;
   --danger: #8f1d1d;
   --danger-bg: #fde8e8;
 }
@@ -35,6 +37,8 @@
     --accent: #7ba2ff;
     --on-accent: #101114;
     --code: #f0a37f;
+    --match: #5c4a12;
+    --match-current: #a06a00;
     --danger: #ffb4b4;
     --danger-bg: #4a1f1f;
   }

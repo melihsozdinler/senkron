@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   detectLanguage,
+  editorPhrases,
   isLanguage,
   LANGUAGES,
   MESSAGES,
@@ -78,5 +79,19 @@ describe('isLanguage', () => {
     expect(isLanguage('de')).toBe(false);
     expect(isLanguage(null)).toBe(false);
     expect(isLanguage('toString')).toBe(false);
+  });
+});
+
+describe('editorPhrases', () => {
+  it('translates the find panel for Turkish and leaves English as it is', () => {
+    expect(editorPhrases('en')).toEqual({});
+    expect(editorPhrases('tr').Find).toBe('Bul');
+    expect(editorPhrases('tr')['replace all']).toBe('tümünü değiştir');
+  });
+
+  it('keeps the number placeholder in counted phrases', () => {
+    for (const [phrase, translation] of Object.entries(editorPhrases('tr'))) {
+      expect([phrase, translation.includes('$')]).toEqual([phrase, phrase.includes('$')]);
+    }
   });
 });

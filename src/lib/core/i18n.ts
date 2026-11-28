@@ -164,3 +164,34 @@ export function translateCount(language: Language, key: PluralKey, count: number
   const form = new Intl.PluralRules(language).select(count) === 'one' ? 'one' : 'other';
   return translate(language, `${key}.${form}`, { count: count.toLocaleString(language) });
 }
+
+/**
+ * Translations for the text CodeMirror shows itself (the find panel). Its
+ * phrases are keyed by their English wording.
+ */
+const EDITOR_PHRASES: Record<Language, Record<string, string>> = {
+  en: {},
+  tr: {
+    Find: 'Bul',
+    Replace: 'Değiştir',
+    next: 'sonraki',
+    previous: 'önceki',
+    all: 'tümü',
+    'match case': 'büyük/küçük harf',
+    regexp: 'düzenli ifade',
+    'by word': 'tam kelime',
+    replace: 'değiştir',
+    'replace all': 'tümünü değiştir',
+    close: 'kapat',
+    'current match': 'geçerli eşleşme',
+    'on line': 'satır',
+    'replaced $ matches': '$ eşleşme değiştirildi',
+    'replaced match on line $': '$. satırdaki eşleşme değiştirildi',
+    'Go to line': 'Satıra git',
+    go: 'git'
+  }
+};
+
+export function editorPhrases(language: Language): Record<string, string> {
+  return EDITOR_PHRASES[language];
+}

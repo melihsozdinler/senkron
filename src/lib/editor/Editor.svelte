@@ -1,10 +1,16 @@
 <script lang="ts">
   import { onDestroy, untrack } from 'svelte';
-  import { Compartment, EditorState } from '@codemirror/state';
-  import { EditorView, keymap } from '@codemirror/view';
+  import { closeBrackets, closeBracketsKeymap } from '@codemirror/autocomplete';
+  import { highlightSelectionMatches, search, searchKeymap } from '@codemirror/search';
+  import { Compartment, EditorState, Prec } from '@codemirror/state';
+  import { EditorView, highlightActiveLine, keymap } from '@codemirror/view';
   import { minimalSetup } from 'codemirror';
+  import { editorPhrases } from '$lib/core/i18n';
   import type { EditorMode } from '$lib/core/settings';
+  import { i18n } from '$lib/state/i18n.svelte';
   import { formatKeymap } from './commands';
+  import { indentListItem, outdentListItem } from './lists';
+  import { linkPaste } from './paste';
   import { livePreview } from './preview/extension';
   import { markdownSupport } from './preview/language';
   import { editorTheme, markdownHighlighting } from './theme';
@@ -14,44 +20,160 @@
     docId: number;
     text: string;
     mode: EditorMode;
+    /** Where to put the cursor when the document is loaded. */
+    cursor?: number;
+    /** Dims everything except the paragraph being written. */
+    focusMode?: boolean;
+    /** Keeps the line being written in the middle of the window. */
+    typewriter?: boolean;
     /** Turns the target of a Markdown image into a loadable URL, or null. */
     resolveImage: (target: string) => string | null;
     onchange: (text: string) => void;
+    oncursor?: (position: number) => void;
+    /** Stores pasted or dropped images and returns the Markdown to insert for them. */
+    onimages?: (files: File[]) => Promise<string[]>;
   }
 
-  let { docId, text, mode, resolveImage, onchange }: Props = $props();
+  let {
+    docId,
+    text,
+    mode,
+    cursor = 0,
+    focusMode = false,
+    typewriter = false,
+    resolveImage,
+    onchange,
+    oncursor,
+    onimages
+  }: Props = $props();
 
   let host: HTMLDivElement;
   let view: EditorView | undefined;
   const preview = new Compartment();
+  const phrases = new Compartment();
+  const writing = new Compartment();
+  /** Set while Shift is held for a paste, which asks for the text as it is. */
+  let plainPaste = false;
 
   const previewFor = (current: EditorMode) =>
     current === 'live' ? livePreview({ resolveImage: (target) => resolveImage(target) }) : [];
+  const phrasesFor = () => EditorState.phrases.of(editorPhrases(i18n.language));
+  const writingFor = (focus: boolean, centre: boolean) => [
+    focus ? highlightActiveLine() : [],
+    centre
+      ? EditorState.transactionExtender.of((transaction) =>
+          transaction.selection || transaction.docChanged
+            ? {
+                effects: EditorView.scrollIntoView(transaction.newSelection.main.head, {
+                  y: 'center'
+                })
+              }
+            : null
+        )
+      : []
+  ];
 
-  function createState(doc: string): EditorState {
+  const imagesIn = (data: DataTransfer | null) =>
+    [...(data?.files ?? [])].filter((file) => file.type.startsWith('image/'));
+
+  function insertImages(target: EditorView, files: File[], position?: number) {
+    if (!onimages) return;
+    void onimages(files).then((snippets) => {
+      if (snippets.length === 0) return;
+      const { from, to } =
+        position === undefined ? target.state.selection.main : { from: position, to: position };
+      const insert = snippets.join('\n');
+      target.dispatch({
+        changes: { from, to, insert },
+        selection: { anchor: from + insert.length },
+        scrollIntoView: true,
+        userEvent: 'input.paste'
+      });
+      target.focus();
+    });
+  }
+
+  const inputHandlers = EditorView.domEventHandlers({
+    keydown(event) {
+      plainPaste = event.shiftKey;
+    },
+    paste(event, target) {
+      const images = imagesIn(event.clipboardData);
+      if (images.length > 0 && onimages) {
+        event.preventDefault();
+        insertImages(target, images);
+        return true;
+      }
+      const pasted = event.clipboardData?.getData('text/plain') ?? '';
+      const spec = plainPaste ? null : linkPaste(target.state, pasted);
+      if (spec === null) return false;
+      event.preventDefault();
+      target.dispatch(spec);
+      return true;
+    },
+    drop(event, target) {
+      const images = imagesIn(event.dataTransfer);
+      if (images.length === 0 || !onimages) return false;
+      event.preventDefault();
+      const position = target.posAtCoords({ x: event.clientX, y: event.clientY }) ?? undefined;
+      insertImages(target, images, position);
+      return true;
+    }
+  });
+
+  function createState(doc: string, position: number): EditorState {
     return EditorState.create({
       doc,
+      selection: { anchor: Math.min(Math.max(position, 0), doc.length) },
       extensions: [
         keymap.of(formatKeymap),
+        // Above the Markdown keymap, so Tab nests list items instead of leaving the editor.
+        Prec.high(
+          keymap.of([
+            { key: 'Tab', run: indentListItem },
+            { key: 'Shift-Tab', run: outdentListItem }
+          ])
+        ),
+        keymap.of([...closeBracketsKeymap, ...searchKeymap]),
         minimalSetup,
         EditorView.lineWrapping,
+        closeBrackets(),
+        search({ top: true }),
+        highlightSelectionMatches(),
         markdownSupport(),
         markdownHighlighting,
         editorTheme,
+        inputHandlers,
+        phrases.of(untrack(phrasesFor)),
+        writing.of(untrack(() => writingFor(focusMode, typewriter))),
         preview.of(previewFor(untrack(() => mode))),
         EditorView.contentAttributes.of({ 'aria-label': 'Markdown editor' }),
         EditorView.updateListener.of((update) => {
           if (update.docChanged) onchange(update.state.doc.toString());
+          if (update.selectionSet || update.docChanged) oncursor?.(update.state.selection.main.head);
         })
       ]
     });
   }
 
+  /** Moves the cursor to `position` and brings it into view. */
+  export function goTo(position: number): void {
+    if (!view) return;
+    const anchor = Math.min(Math.max(position, 0), view.state.doc.length);
+    view.dispatch({
+      selection: { anchor },
+      effects: EditorView.scrollIntoView(anchor, { y: 'start', yMargin: 24 })
+    });
+    view.focus();
+  }
+
   $effect(() => {
     void docId;
-    const initial = untrack(() => text);
-    if (view) view.setState(createState(initial));
-    else view = new EditorView({ state: createState(initial), parent: host });
+    const state = untrack(() => createState(text, cursor));
+    if (view) view.setState(state);
+    else view = new EditorView({ state, parent: host });
+    const head = state.selection.main.head;
+    if (head > 0) view.dispatch({ effects: EditorView.scrollIntoView(head, { y: 'center' }) });
     view.focus();
   });
 
@@ -64,10 +186,27 @@
     });
   });
 
+  $effect(() => {
+    const extension = phrasesFor();
+    untrack(() => view?.dispatch({ effects: phrases.reconfigure(extension) }));
+  });
+
+  $effect(() => {
+    const extension = writingFor(focusMode, typewriter);
+    untrack(() => view?.dispatch({ effects: writing.reconfigure(extension) }));
+  });
+
   onDestroy(() => view?.destroy());
 </script>
 
-<div class="editor" class:live={mode === 'live'} data-mode={mode} bind:this={host}></div>
+<div
+  class="editor"
+  class:live={mode === 'live'}
+  class:focus={focusMode}
+  class:typewriter
+  data-mode={mode}
+  bind:this={host}
+></div>
 
 <style>
   .editor {
@@ -80,5 +219,19 @@
   }
   .editor :global(.cm-editor) {
     height: 100%;
+  }
+  /* Focus mode: everything but the line being written fades back. */
+  .editor.focus :global(.cm-line) {
+    opacity: 0.35;
+    transition: opacity 120ms;
+  }
+  .editor.focus :global(.cm-line.cm-activeLine) {
+    opacity: 1;
+    background: none;
+  }
+  /* Typewriter mode: room to keep the first and last lines centred. */
+  .editor.typewriter :global(.cm-content) {
+    padding-top: 45vh;
+    padding-bottom: 45vh;
   }
 </style>

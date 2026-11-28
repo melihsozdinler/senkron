@@ -25,6 +25,42 @@ export const editorTheme = EditorView.theme({
   '&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground':
     { backgroundColor: 'var(--selection)' },
 
+  // Find and replace panel
+  '.cm-panels': {
+    backgroundColor: 'var(--chrome)',
+    color: 'var(--text)',
+    fontFamily: 'var(--font-ui)',
+    fontSize: '13px'
+  },
+  '.cm-panels.cm-panels-top': { borderBottom: '1px solid var(--border)' },
+  '.cm-panel.cm-search': { padding: '6px 10px', display: 'flex', flexWrap: 'wrap', gap: '4px 6px', alignItems: 'center' },
+  '.cm-panel.cm-search br': { flexBasis: '100%', height: '0', content: '""' },
+  '.cm-panel.cm-search label': { display: 'inline-flex', alignItems: 'center', gap: '3px', fontSize: '12px', color: 'var(--text-muted)' },
+  '.cm-textfield': {
+    padding: '3px 7px',
+    border: '1px solid var(--border-strong)',
+    borderRadius: '5px',
+    backgroundColor: 'var(--surface)',
+    color: 'var(--text)',
+    fontSize: '13px'
+  },
+  '.cm-textfield:focus': { outline: '2px solid var(--accent)', outlineOffset: '-1px' },
+  '.cm-button': {
+    padding: '3px 9px',
+    border: '1px solid var(--border-strong)',
+    borderRadius: '5px',
+    backgroundImage: 'none',
+    backgroundColor: 'var(--surface)',
+    color: 'var(--text)',
+    fontSize: '12px',
+    cursor: 'pointer'
+  },
+  '.cm-button:hover': { backgroundColor: 'var(--hover)' },
+  '.cm-panel.cm-search [name=close]': { color: 'var(--text-muted)', fontSize: '18px', cursor: 'pointer' },
+  '.cm-searchMatch': { backgroundColor: 'var(--match)', borderRadius: '2px' },
+  '.cm-searchMatch.cm-searchMatch-selected': { backgroundColor: 'var(--match-current)' },
+  '.cm-selectionMatch': { backgroundColor: 'var(--match)' },
+
   // Live preview
   '.cm-md-h1, .cm-md-h2, .cm-md-h3, .cm-md-h4, .cm-md-h5, .cm-md-h6': { lineHeight: '1.3' },
   '.cm-md-h1': { paddingTop: '0.3em', paddingBottom: '0.25em' },
