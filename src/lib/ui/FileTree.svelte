@@ -17,7 +17,7 @@
     <li role="treeitem" aria-selected={entry.path === activePath}>
       {#if entry.kind === 'dir'}
         <details open>
-          <summary style:padding-left="{0.5 + depth * 0.9}rem">{entry.name}</summary>
+          <summary style:padding-inline-start="{0.5 + depth * 0.9}rem">{entry.name}</summary>
           <FileTree entries={entry.children ?? []} {activePath} {onopen} depth={depth + 1} />
         </details>
       {:else}
@@ -25,7 +25,7 @@
           type="button"
           class="file"
           class:active={entry.path === activePath}
-          style:padding-left="{1.4 + depth * 0.9}rem"
+          style:padding-inline-start="{1.4 + depth * 0.9}rem"
           title={entry.path}
           onclick={() => onopen(entry.path)}
         >
@@ -53,7 +53,7 @@
     background: none;
     color: inherit;
     font: inherit;
-    text-align: left;
+    text-align: start;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;

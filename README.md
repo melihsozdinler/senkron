@@ -17,7 +17,9 @@ A free, open-source, local-first Markdown editor for the desktop. No accounts, n
 - **Focus mode and typewriter mode.**
 - **Auto-save** (off by default) and **session restore**: the last folder, file and cursor position come back on launch.
 - **Export** to a single self-contained HTML file, PDF through the print dialog, plain text, or the clipboard as rich text.
-- **English and Turkish** interface.
+- **40 interface languages**, including right-to-left ones (Arabic, Hebrew, Persian, Urdu). The translations were machine-written and have not been reviewed by native speakers; corrections are welcome.
+- **iCloud Drive, Google Drive, Dropbox and OneDrive folders** are found on the computer and offered on the start screen. Senkron opens the folder the storage app keeps in sync; it never signs in to an account or talks to a cloud service.
+- **Changes from other devices**: when a sync replaces the open file, it is reloaded as the window comes back. With unsaved text here nothing is replaced, and saving asks first.
 
 ## Develop
 
@@ -75,7 +77,7 @@ Markdown renders in place while the cursor is elsewhere and shows its source whe
 
 ### Languages
 
-Interface text lives in `src/lib/core/i18n.ts`. English is the reference; a test checks that every other language has the same keys and placeholders. To add a language, add its messages there and list it in `LANGUAGES`. The app follows the system language until one is picked in the status bar.
+Interface text lives in `src/lib/core/locales/`, one file per language. English (`en.ts`) is the reference; a test checks that every other file has the same keys and placeholders. To add a language, copy a file, translate it and list it in `locales/index.ts`. Languages with more than two plural forms add keys such as `stats.words.few`. The app follows the system language until one is picked in the status bar.
 
 ## Roadmap
 

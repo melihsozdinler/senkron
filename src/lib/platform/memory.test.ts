@@ -135,6 +135,12 @@ describe('MemoryPlatform', () => {
     expect(new MemoryPlatform().assetUrl('/w/a.png')).toBe('asset://localhost/w/a.png');
   });
 
+  it('reports the cloud folders it was given', async () => {
+    const cloud = [{ provider: 'dropbox' as const, account: null, path: '/d' }];
+    expect(await new MemoryPlatform().cloudFolders()).toEqual([]);
+    expect(await new MemoryPlatform({}, { cloud }).cloudFolders()).toEqual(cloud);
+  });
+
   it('keeps settings in memory or in the given storage', () => {
     const plain = new MemoryPlatform();
     expect(plain.readSetting('k')).toBeNull();

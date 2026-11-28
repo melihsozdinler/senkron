@@ -137,6 +137,8 @@
         keymap.of([...closeBracketsKeymap, ...searchKeymap]),
         minimalSetup,
         EditorView.lineWrapping,
+        // Each line runs in the direction of its own text, whatever the interface language.
+        EditorView.perLineTextDirection.of(true),
         closeBrackets(),
         search({ top: true }),
         highlightSelectionMatches(),
@@ -219,6 +221,9 @@
   }
   .editor :global(.cm-editor) {
     height: 100%;
+  }
+  .editor :global(.cm-line) {
+    unicode-bidi: plaintext;
   }
   /* Focus mode: everything but the line being written fades back. */
   .editor.focus :global(.cm-line) {

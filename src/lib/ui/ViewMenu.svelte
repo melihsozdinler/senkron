@@ -91,7 +91,7 @@
   .menu {
     position: absolute;
     top: calc(100% + 6px);
-    right: 0;
+    inset-inline-end: 0;
     z-index: 20;
     display: grid;
     min-width: 17rem;
@@ -109,7 +109,7 @@
     border: 0;
     border-radius: 6px;
     background: none;
-    text-align: left;
+    text-align: start;
   }
   .menu button:hover,
   .menu button:focus-visible {

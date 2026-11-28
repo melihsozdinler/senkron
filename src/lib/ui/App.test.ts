@@ -480,7 +480,7 @@ describe('App', () => {
   });
 
   describe('language', () => {
-    const picker = () => screen.getByRole('combobox', { name: /Language|Dil/ }) as HTMLSelectElement;
+    const picker = () => screen.getByTestId('language') as HTMLSelectElement;
 
     it('follows the system language until one is chosen', () => {
       vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['tr-TR', 'en-US']);
@@ -513,6 +513,16 @@ describe('App', () => {
       setup({}, undefined, { language: 'tr' });
       expect(picker().value).toBe('tr');
       expect(screen.getByRole('button', { name: 'Kaydet' })).toBeInTheDocument();
+    });
+
+    it('lays the interface out right to left for a language written that way', async () => {
+      setup();
+      expect(document.documentElement.dir).toBe('ltr');
+      await fireEvent.change(picker(), { target: { value: 'ar' } });
+      expect(document.documentElement.dir).toBe('rtl');
+      expect(document.documentElement.lang).toBe('ar');
+      await fireEvent.change(picker(), { target: { value: 'ja' } });
+      expect(document.documentElement.dir).toBe('ltr');
     });
 
     it('asks to discard changes in the chosen language', async () => {
@@ -558,6 +568,77 @@ describe('App', () => {
     expect(screen.getByRole('heading', { name: 'Recent folders' })).toBeInTheDocument();
     await fireEvent.click(screen.getByTitle('/w'));
     expect(await screen.findByRole('heading', { name: 'w' })).toBeInTheDocument();
+  });
+
+  describe('cloud storage', () => {
+    const cloud = [
+      { provider: 'icloud' as const, account: null, path: '/w' },
+      { provider: 'google-drive' as const, account: 'ada@example.com', path: '/drive' }
+    ];
+
+    it('lists the synced folders on the welcome screen and opens them', async () => {
+      setup({ folder: null, cloud });
+      expect(await screen.findByRole('heading', { name: 'Cloud folders' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /Google Drive.*ada@example\.com/ })).toBeInTheDocument();
+      await fireEvent.click(screen.getByRole('button', { name: /iCloud Drive/ }));
+      expect(await screen.findByRole('heading', { name: 'w' })).toBeInTheDocument();
+      expect(screen.getByTestId('root-cloud')).toHaveAttribute('title', 'iCloud Drive');
+    });
+
+    it('shows no section without synced folders, or when they cannot be listed', async () => {
+      const platform = new MemoryPlatform({}, {});
+      platform.cloudFolders = async () => {
+        throw new Error('no home folder');
+      };
+      render(App, { platform });
+      await Promise.resolve();
+      expect(screen.queryByRole('heading', { name: 'Cloud folders' })).toBeNull();
+      expect(screen.queryByRole('alert')).toBeNull();
+    });
+
+    it('marks only folders inside cloud storage', async () => {
+      setup({ cloud: [cloud[1]] });
+      await click('Open Folder');
+      expect(await screen.findByRole('heading', { name: 'w' })).toBeInTheDocument();
+      expect(screen.queryByTestId('root-cloud')).toBeNull();
+    });
+
+    it('reloads a file that was synced while the window was away', async () => {
+      const platform = setup();
+      await click('Open File');
+      await waitFor(() => expect(editor()).toHaveValue('# A\n'));
+      await fireEvent.focus(window);
+      expect(screen.queryByRole('status')).toBeNull();
+
+      platform.files.set('/w/a.md', '# From the phone\n');
+      await fireEvent.focus(window);
+      await waitFor(() => expect(editor()).toHaveValue('# From the phone\n'));
+      expect(await screen.findByRole('status')).toHaveTextContent(
+        'Reloaded: the file changed on disk'
+      );
+      expect(screen.getByTestId('doc-state')).toHaveTextContent('Saved');
+    });
+
+    it('keeps unsaved text, shows the conflict and asks before overwriting', async () => {
+      const platform = setup({ confirm: () => false });
+      await click('Open File');
+      await waitFor(() => expect(editor()).toHaveValue('# A\n'));
+      await fireEvent.input(editor(), { target: { value: '# Mine\n' } });
+      platform.files.set('/w/a.md', '# Theirs\n');
+      await fireEvent.focus(window);
+
+      expect(await screen.findByTestId('doc-conflict')).toHaveTextContent('Changed on disk');
+      expect(editor()).toHaveValue('# Mine\n');
+      await click('Save');
+      await waitFor(() => expect(platform.confirmations).toHaveLength(1));
+      expect(platform.confirmations[0]).toMatch(/changed by another program/);
+      expect(platform.files.get('/w/a.md')).toBe('# Theirs\n');
+
+      platform.options.confirm = () => true;
+      await click('Save');
+      await waitFor(() => expect(platform.files.get('/w/a.md')).toBe('# Mine\n'));
+      await waitFor(() => expect(screen.queryByTestId('doc-conflict')).toBeNull());
+    });
   });
 
   it('removes a recent folder that cannot be opened', async () => {

@@ -2,6 +2,7 @@ import { convertFileSrc, invoke } from '@tauri-apps/api/core';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { writeHtml } from '@tauri-apps/plugin-clipboard-manager';
 import { ask, open, save } from '@tauri-apps/plugin-dialog';
+import type { CloudFolder } from '$lib/core/cloud';
 import { toBase64 } from '$lib/core/export/assets';
 import { joinPath } from '$lib/core/paths';
 import type { FileMatches } from '$lib/core/search';
@@ -64,6 +65,10 @@ export class TauriPlatform implements Platform {
 
   async searchFolder(root: string, query: string): Promise<FileMatches[]> {
     return invoke<FileMatches[]>('search_folder', { root, query });
+  }
+
+  async cloudFolders(): Promise<CloudFolder[]> {
+    return invoke<CloudFolder[]>('cloud_folders');
   }
 
   async print(): Promise<void> {

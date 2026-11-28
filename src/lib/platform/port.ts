@@ -1,3 +1,4 @@
+import type { CloudFolder } from '$lib/core/cloud';
 import type { FileMatches } from '$lib/core/search';
 import type { FileEntry } from '$lib/core/tree';
 
@@ -34,6 +35,9 @@ export interface Platform {
   saveAsset(folder: string, name: string, bytes: Uint8Array): Promise<string>;
   /** Finds `query` in every Markdown file under `root`. */
   searchFolder(root: string, query: string): Promise<FileMatches[]>;
+
+  /** The iCloud Drive, Google Drive, Dropbox and OneDrive folders on this computer. */
+  cloudFolders(): Promise<CloudFolder[]>;
 
   /** Opens the print dialog for the page (which can also save a PDF). */
   print(): Promise<void>;

@@ -1,3 +1,4 @@
+import type { CloudFolder } from '$lib/core/cloud';
 import { imageMimeType } from '$lib/core/export/assets';
 import { basename, isInside, isMarkdownPath, joinPath } from '$lib/core/paths';
 import { searchText, type FileMatches } from '$lib/core/search';
@@ -14,6 +15,8 @@ export interface MemoryOptions {
   confirm?: (message: string) => boolean | Promise<boolean>;
   print?: () => void | Promise<void>;
   copy?: (html: string, text: string) => void | Promise<void>;
+  /** Cloud storage folders to report. */
+  cloud?: CloudFolder[];
   /** Where settings are kept; defaults to memory only. */
   storage?: Pick<Storage, 'getItem' | 'setItem'>;
 }
@@ -62,6 +65,10 @@ export class MemoryPlatform implements Platform {
   async confirm(message: string): Promise<boolean> {
     this.confirmations.push(message);
     return this.options.confirm ? this.options.confirm(message) : true;
+  }
+
+  async cloudFolders(): Promise<CloudFolder[]> {
+    return this.options.cloud ?? [];
   }
 
   async listTree(root: string): Promise<FileEntry[]> {

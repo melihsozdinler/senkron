@@ -147,7 +147,7 @@
     color: var(--text-muted);
     font: inherit;
     font-size: 0.82rem;
-    text-align: left;
+    text-align: start;
     cursor: pointer;
   }
   button:hover {
@@ -160,7 +160,7 @@
   }
   .line {
     flex: 0 0 1.8rem;
-    text-align: right;
+    text-align: end;
     font-variant-numeric: tabular-nums;
     opacity: 0.7;
   }

@@ -1,7 +1,8 @@
 <script lang="ts">
   import { onMount, tick, untrack } from 'svelte';
+  import { cloudFolderOf, cloudName, type CloudFolder } from '$lib/core/cloud';
   import { docName } from '$lib/core/document';
-  import { detectLanguage, LANGUAGES } from '$lib/core/i18n';
+  import { detectLanguage, LANGUAGES, textDirection } from '$lib/core/i18n';
   import { DOCUMENT_CSS } from '$lib/core/export/theme';
   import { flattenTree } from '$lib/core/fuzzy';
   import { imageUrl } from '$lib/core/images';
@@ -68,6 +69,7 @@
     typewriter: stored.typewriter
   });
   let filter = $state('');
+  let cloudFolders = $state<CloudFolder[]>([]);
 
   type SidebarTab = 'files' | 'outline' | 'search';
   const TABS: { id: SidebarTab; icon: IconName; label: 'sidebar.tabFiles' | 'sidebar.tabOutline' | 'sidebar.tabSearch' }[] = [
@@ -95,11 +97,21 @@
     workspace.root === null ? null : flattenTree(workspace.tree, workspace.root)
   );
 
+  /** The cloud storage folder the open folder is synced through, if any. */
+  const rootCloud = $derived(
+    workspace.root === null ? null : cloudFolderOf(cloudFolders, workspace.root)
+  );
+
   const resolveImage = (target: string) =>
     imageUrl(target, workspace.doc?.path ?? null, (path) => platform.assetUrl(path));
 
   onMount(() => {
     void platform.onBeforeClose(() => workspace.confirmDiscard());
+    void platform.cloudFolders().then(
+      (folders) => (cloudFolders = folders),
+      // Without the list the folders can still be opened by hand.
+      () => undefined
+    );
     void (async () => {
       if (stored.lastFolder !== null) await workspace.restoreFolder(stored.lastFolder);
       if (stored.lastFile !== null) await workspace.restoreFile(stored.lastFile);
@@ -135,6 +147,7 @@
 
   $effect(() => {
     document.documentElement.lang = i18n.language;
+    document.documentElement.dir = textDirection(i18n.language);
   });
 
   $effect(() => {
@@ -171,7 +184,7 @@
     if (!view.autoSave || !doc || doc.path === null || !workspace.dirty) return;
     // Reading the text restarts the countdown on every change.
     void doc.text;
-    const timer = setTimeout(() => void workspace.save(), AUTO_SAVE_DELAY);
+    const timer = setTimeout(() => void workspace.autoSave(), AUTO_SAVE_DELAY);
     return () => clearTimeout(timer);
   });
 
@@ -250,6 +263,11 @@
     }
   }
 
+  /** Picks up changes a sync app made to the open file while the window was away. */
+  async function checkDisk() {
+    if ((await workspace.syncWithDisk()) === 'reloaded') showNotice(t('notice.reloaded'));
+  }
+
   async function openRecent(folder: string) {
     if (!(await workspace.openFolderPath(folder))) {
       recentFolders = recentFolders.filter((item) => item !== folder);
@@ -278,7 +296,7 @@
   }
 </script>
 
-<svelte:window {onkeydown} />
+<svelte:window {onkeydown} onfocus={checkDisk} />
 
 <div class="app" class:no-sidebar={!sidebar}>
   <header class="bar">
@@ -415,7 +433,14 @@
           {:else if workspace.root === null}
             <p class="hint">{t('sidebar.empty')}</p>
           {:else}
-            <h2 title={workspace.root}>{basename(workspace.root)}</h2>
+            <h2 title={workspace.root}>
+              {#if rootCloud}
+                <span class="cloud" title={cloudName(rootCloud.provider)} data-testid="root-cloud">
+                  <Icon name="cloud" size={14} />
+                </span>
+              {/if}
+              {basename(workspace.root)}
+            </h2>
             {#if workspace.tree.length === 0}
               <p class="hint">{t('sidebar.noFiles')}</p>
             {:else}
@@ -462,6 +487,7 @@
         <Welcome
           {mac}
           {recentFolders}
+          {cloudFolders}
           onnew={() => workspace.newFile()}
           onopenfile={() => workspace.openFile()}
           onopenfolder={() => workspace.openFolder()}
@@ -476,6 +502,9 @@
       <span class="state" class:unsaved={workspace.dirty} data-testid="doc-state">
         {workspace.dirty ? t('status.unsaved') : t('status.saved')}
       </span>
+      {#if workspace.conflict}
+        <span class="conflict" data-testid="doc-conflict">{t('status.conflict')}</span>
+      {/if}
       <span data-testid="doc-stats">{stats}</span>
       {#if !workspace.doc.lossless}
         <span title={t('status.mixedTip')}>{t('status.mixed')}</span>
@@ -492,6 +521,7 @@
     {/if}
     <select
       class="language"
+      data-testid="language"
       aria-label={t('language.label')}
       title={t('language.label')}
       bind:value={i18n.language}
@@ -698,7 +728,7 @@
   .sidebar {
     overflow: auto;
     padding: 0.5rem 0.4rem;
-    border-right: 1px solid var(--border);
+    border-inline-end: 1px solid var(--border);
     background: var(--chrome);
   }
   .sidebar h2 {
@@ -768,6 +798,14 @@
   }
   .language:hover {
     color: var(--text);
+  }
+  .conflict {
+    color: var(--danger, #b3261e);
+  }
+  .cloud {
+    display: inline-flex;
+    vertical-align: -2px;
+    margin-inline-end: 0.25rem;
   }
   .notice {
     color: var(--text);

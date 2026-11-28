@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { cloudName, type CloudFolder } from '$lib/core/cloud';
   import { basename } from '$lib/core/paths';
   import type { MessageKey } from '$lib/core/i18n';
   import { shortcutLabel } from '$lib/core/shortcuts';
@@ -8,13 +9,14 @@
   interface Props {
     mac: boolean;
     recentFolders: string[];
+    cloudFolders: CloudFolder[];
     onopenfolder: () => void;
     onopenfile: () => void;
     onnew: () => void;
     onrecent: (folder: string) => void;
   }
 
-  let { mac, recentFolders, onopenfolder, onopenfile, onnew, onrecent }: Props = $props();
+  let { mac, recentFolders, cloudFolders, onopenfolder, onopenfile, onnew, onrecent }: Props = $props();
 
   const actions: { label: MessageKey; icon: IconName; shortcut: string; run: () => void }[] =
     $derived([
@@ -38,6 +40,28 @@
         </button>
       {/each}
     </div>
+
+    {#if cloudFolders.length > 0}
+      <section aria-labelledby="cloud-title">
+        <h2 id="cloud-title">{t('welcome.cloud')}</h2>
+        <ul>
+          {#each cloudFolders as folder (folder.path)}
+            <li>
+              <button
+                type="button"
+                class="recent"
+                title={folder.path}
+                onclick={() => onrecent(folder.path)}
+              >
+                <Icon name="cloud" size={16} />
+                <span class="label">{cloudName(folder.provider)}</span>
+                <span class="path" dir="ltr">{folder.account ?? ''}</span>
+              </button>
+            </li>
+          {/each}
+        </ul>
+      </section>
+    {/if}
 
     {#if recentFolders.length > 0}
       <section aria-labelledby="recent-title">
@@ -93,7 +117,7 @@
     background: var(--surface);
     color: var(--text);
     font: inherit;
-    text-align: left;
+    text-align: start;
     cursor: pointer;
   }
   button:hover {

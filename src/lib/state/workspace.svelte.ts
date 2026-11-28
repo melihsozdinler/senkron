@@ -22,11 +22,15 @@ export class Workspace {
   tree = $state<FileEntry[]>([]);
   doc = $state<Doc | null>(null);
   error = $state<string | null>(null);
+  /** Set when the open file changed on disk while it has unsaved changes here. */
+  conflict = $state(false);
 
   readonly dirty = $derived(this.doc !== null && isDirty(this.doc));
   readonly title = $derived(windowTitle(this.doc));
 
   private readonly platform: Platform;
+  /** The open file exactly as it was last read from or written to disk. */
+  private onDisk: string | null = null;
 
   constructor(platform: Platform) {
     this.platform = platform;
@@ -75,14 +79,14 @@ export class Workspace {
       if (!(await this.confirmDiscard())) return;
       const target = path ?? (await this.platform.pickFile());
       if (target === null) return;
-      this.doc = openDoc(target, await this.platform.readTextFile(target));
+      await this.load(target);
     });
   }
 
   /** Reopens the file from the last session; a file that is gone is ignored. */
   async restoreFile(path: string): Promise<boolean> {
     try {
-      this.doc = openDoc(path, await this.platform.readTextFile(path));
+      await this.load(path);
       return true;
     } catch {
       return false;
@@ -91,7 +95,10 @@ export class Workspace {
 
   async newFile(): Promise<void> {
     await this.run(async () => {
-      if (await this.confirmDiscard()) this.doc = newDoc();
+      if (!(await this.confirmDiscard())) return;
+      this.doc = newDoc();
+      this.onDisk = null;
+      this.conflict = false;
     });
   }
 
@@ -104,7 +111,70 @@ export class Workspace {
     const doc = this.doc;
     if (!doc) return false;
     if (doc.path === null) return this.saveAs();
+    if (!(await this.mayOverwrite(doc.path))) return false;
     return this.write(doc, doc.path);
+  }
+
+  /**
+   * Saves without ever asking: when the file changed on disk in the meantime
+   * the save is skipped and the conflict is left for the user to settle.
+   */
+  async autoSave(): Promise<boolean> {
+    const doc = this.doc;
+    if (!doc || doc.path === null || this.conflict) return false;
+    if ((await this.diskChange(doc.path)) !== null) {
+      this.conflict = true;
+      return false;
+    }
+    return this.write(doc, doc.path);
+  }
+
+  /**
+   * Looks for a change another program (such as a cloud sync) made to the open
+   * file. Without unsaved changes here the new contents are loaded; with them
+   * nothing is touched and `conflict` is set.
+   */
+  async syncWithDisk(): Promise<'unchanged' | 'reloaded' | 'conflict'> {
+    const doc = this.doc;
+    if (!doc || doc.path === null) return 'unchanged';
+    const path = doc.path;
+    const contents = await this.diskChange(path);
+    // The user may have moved on while the file was being read.
+    if (contents === null || this.doc !== doc || doc.path !== path) return 'unchanged';
+    if (isDirty(doc)) {
+      this.conflict = true;
+      return 'conflict';
+    }
+    this.doc = openDoc(path, contents);
+    this.onDisk = contents;
+    this.conflict = false;
+    return 'reloaded';
+  }
+
+  /** The file's contents when they differ from what was last read or written, else null. */
+  private async diskChange(path: string): Promise<string | null> {
+    if (this.onDisk === null) return null;
+    try {
+      const contents = await this.platform.readTextFile(path);
+      return contents === this.onDisk ? null : contents;
+    } catch {
+      // A file that is gone or unreadable is simply written again on save.
+      return null;
+    }
+  }
+
+  /** Asks before replacing a file that changed on disk since it was opened. */
+  private async mayOverwrite(path: string): Promise<boolean> {
+    if ((await this.diskChange(path)) === null) return true;
+    this.conflict = true;
+    return this.platform.confirm(t('confirm.overwrite'));
+  }
+
+  private async load(path: string): Promise<void> {
+    const contents = await this.platform.readTextFile(path);
+    this.doc = openDoc(path, contents);
+    this.onDisk = contents;
+    this.conflict = false;
   }
 
   async saveAs(): Promise<boolean> {
@@ -142,8 +212,9 @@ export class Workspace {
   private async write(doc: Doc, path: string): Promise<boolean> {
     // Capture the text first: the user may keep typing while the write runs.
     const text = doc.text;
+    const contents = serializeDoc(doc, text);
     try {
-      await this.platform.writeTextFile(path, serializeDoc(doc, text));
+      await this.platform.writeTextFile(path, contents);
     } catch (error) {
       this.error = messageOf(error);
       return false;
@@ -151,6 +222,8 @@ export class Workspace {
     doc.path = path;
     doc.savedText = text;
     doc.lossless = true;
+    this.onDisk = contents;
+    this.conflict = false;
     this.error = null;
     return true;
   }

@@ -105,6 +105,9 @@ describe('TauriPlatform', () => {
     });
     expect(await platform.searchFolder('/w', 'needle')).toEqual([]);
     expect(mocks.invoke).toHaveBeenLastCalledWith('search_folder', { root: '/w', query: 'needle' });
+    mocks.invoke.mockResolvedValueOnce([]);
+    expect(await platform.cloudFolders()).toEqual([]);
+    expect(mocks.invoke).toHaveBeenLastCalledWith('cloud_folders');
   });
 
   it('converts file paths to asset URLs', () => {

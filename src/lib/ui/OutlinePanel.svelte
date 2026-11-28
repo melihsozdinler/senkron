@@ -20,7 +20,7 @@
         type="button"
         class:current={index === current}
         aria-current={index === current ? 'location' : undefined}
-        style:padding-left="{0.6 + (item.level - topLevel) * 0.8}rem"
+        style:padding-inline-start="{0.6 + (item.level - topLevel) * 0.8}rem"
         title={item.title}
         onclick={() => onselect(item)}
       >
@@ -42,12 +42,12 @@
     box-sizing: border-box;
     padding: 0.26rem 0.6rem;
     border: 0;
-    border-left: 2px solid transparent;
+    border-inline-start: 2px solid transparent;
     border-radius: 0 6px 6px 0;
     background: none;
     color: var(--text-muted);
     font: inherit;
-    text-align: left;
+    text-align: start;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -58,7 +58,7 @@
     color: var(--text);
   }
   button.current {
-    border-left-color: var(--accent);
+    border-inline-start-color: var(--accent);
     color: var(--text-strong);
     font-weight: 600;
   }

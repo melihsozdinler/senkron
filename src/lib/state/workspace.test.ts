@@ -230,8 +230,12 @@ describe('save', () => {
     const { platform, workspace } = setup();
     await workspace.openFile('/w/a.md');
     workspace.setText('edited');
-    platform.failNext = 'disk full';
+    const write = platform.writeTextFile;
+    platform.writeTextFile = async () => {
+      throw new Error('disk full');
+    };
     expect(await workspace.save()).toBe(false);
+    platform.writeTextFile = write;
     expect(workspace.error).toBe('disk full');
     expect(workspace.dirty).toBe(true);
     expect(platform.files.get('/w/a.md')).toBe('# A\n');
@@ -314,5 +318,123 @@ describe('saveAs', () => {
     };
     expect(await workspace.saveAs()).toBe(false);
     expect(workspace.error).toBe('dialog unavailable');
+  });
+});
+
+describe('changes made outside the app', () => {
+  async function opened(options: MemoryOptions = {}) {
+    const context = setup(options);
+    await context.workspace.openFile('/w/a.md');
+    return context;
+  }
+
+  it('reports nothing when the file is as it was left', async () => {
+    const { workspace } = await opened();
+    const doc = workspace.doc;
+    expect(await workspace.syncWithDisk()).toBe('unchanged');
+    expect(workspace.doc).toBe(doc);
+    expect(workspace.conflict).toBe(false);
+  });
+
+  it('does nothing without a file on disk', async () => {
+    const { workspace } = setup();
+    expect(await workspace.syncWithDisk()).toBe('unchanged');
+    await workspace.newFile();
+    expect(await workspace.syncWithDisk()).toBe('unchanged');
+    expect(await workspace.autoSave()).toBe(false);
+  });
+
+  it('loads the new contents when nothing was edited here', async () => {
+    const { platform, workspace } = await opened();
+    platform.files.set('/w/a.md', '# Synced\r\n');
+    expect(await workspace.syncWithDisk()).toBe('reloaded');
+    expect(workspace.doc?.text).toBe('# Synced\n');
+    expect(workspace.doc?.format.eol).toBe('\r\n');
+    expect(workspace.dirty).toBe(false);
+    expect(await workspace.syncWithDisk()).toBe('unchanged');
+  });
+
+  it('keeps unsaved edits and flags the conflict', async () => {
+    const { platform, workspace } = await opened();
+    workspace.setText('# Mine\n');
+    platform.files.set('/w/a.md', '# Theirs\n');
+    expect(await workspace.syncWithDisk()).toBe('conflict');
+    expect(workspace.doc?.text).toBe('# Mine\n');
+    expect(workspace.conflict).toBe(true);
+  });
+
+  it('asks before saving over the other change and keeps both when refused', async () => {
+    const { platform, workspace } = await opened({ confirm: () => false });
+    workspace.setText('# Mine\n');
+    platform.files.set('/w/a.md', '# Theirs\n');
+    expect(await workspace.save()).toBe(false);
+    expect(platform.confirmations).toHaveLength(1);
+    expect(platform.files.get('/w/a.md')).toBe('# Theirs\n');
+    expect(workspace.conflict).toBe(true);
+    expect(workspace.dirty).toBe(true);
+  });
+
+  it('overwrites when the user agrees, which settles the conflict', async () => {
+    const { platform, workspace } = await opened();
+    workspace.setText('# Mine\n');
+    platform.files.set('/w/a.md', '# Theirs\n');
+    expect(await workspace.save()).toBe(true);
+    expect(platform.files.get('/w/a.md')).toBe('# Mine\n');
+    expect(workspace.conflict).toBe(false);
+    workspace.setText('# Mine again\n');
+    expect(await workspace.save()).toBe(true);
+    expect(platform.confirmations).toHaveLength(1);
+  });
+
+  it('never asks or overwrites from an automatic save', async () => {
+    const { platform, workspace } = await opened({ confirm: () => true });
+    workspace.setText('# Mine\n');
+    expect(await workspace.autoSave()).toBe(true);
+    workspace.setText('# Mine 2\n');
+    platform.files.set('/w/a.md', '# Theirs\n');
+    expect(await workspace.autoSave()).toBe(false);
+    expect(workspace.conflict).toBe(true);
+    // Once flagged, the file is not even read again.
+    platform.failNext = 'must not be read';
+    expect(await workspace.autoSave()).toBe(false);
+    expect(platform.confirmations).toEqual([]);
+    expect(platform.files.get('/w/a.md')).toBe('# Theirs\n');
+  });
+
+  it('saves a file that disappeared without asking', async () => {
+    const { platform, workspace } = await opened({ confirm: () => false });
+    workspace.setText('# Mine\n');
+    platform.files.delete('/w/a.md');
+    expect(await workspace.syncWithDisk()).toBe('unchanged');
+    expect(await workspace.save()).toBe(true);
+    expect(platform.files.get('/w/a.md')).toBe('# Mine\n');
+  });
+
+  it('ignores an answer that arrives after another file was opened', async () => {
+    const { platform, workspace } = await opened();
+    platform.files.set('/w/a.md', '# Synced\n');
+    // Hold back the answer for a.md until b.md is open.
+    const read = platform.readTextFile.bind(platform);
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    platform.readTextFile = async (path) => {
+      if (path === '/w/a.md') await held;
+      return read(path);
+    };
+    const pending = workspace.syncWithDisk();
+    await workspace.openFile('/w/notes/b.md');
+    release();
+    expect(await pending).toBe('unchanged');
+    expect(workspace.doc?.path).toBe('/w/notes/b.md');
+  });
+
+  it('starts afresh for a new or newly opened document', async () => {
+    const { platform, workspace } = await opened();
+    workspace.setText('# Mine\n');
+    platform.files.set('/w/a.md', '# Theirs\n');
+    await workspace.syncWithDisk();
+    expect(workspace.conflict).toBe(true);
+    await workspace.newFile();
+    expect(workspace.conflict).toBe(false);
   });
 });

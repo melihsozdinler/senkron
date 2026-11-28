@@ -1,9 +1,11 @@
 //! Tauri shell. Commands here only translate between the webview and
 //! `senkron-core`; logic and its tests live in that crate.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
+use senkron_core::cloud::CloudFolder;
 use senkron_core::search::FileMatches;
+use tauri::Manager;
 use senkron_core::tree::{FileEntry, TreeLimits};
 
 #[tauri::command(async)]
@@ -50,6 +52,24 @@ fn search_folder(root: String, query: String) -> Result<Vec<FileMatches>, String
     senkron_core::search::search_folder(Path::new(&root), &query).map_err(|e| e.to_string())
 }
 
+/// Drive roots where Google Drive may be mounted.
+fn cloud_volumes() -> Vec<PathBuf> {
+    if cfg!(windows) {
+        ('D'..='Z')
+            .map(|letter| PathBuf::from(format!("{letter}:\\")))
+            .collect()
+    } else {
+        vec![PathBuf::from("/Volumes/GoogleDrive")]
+    }
+}
+
+/// The iCloud Drive, Google Drive, Dropbox and OneDrive folders on this computer.
+#[tauri::command(async)]
+fn cloud_folders(app: tauri::AppHandle) -> Result<Vec<CloudFolder>, String> {
+    let home = app.path().home_dir().map_err(|e| e.to_string())?;
+    Ok(senkron_core::cloud::detect(&home, &cloud_volumes()))
+}
+
 /// Opens the system print dialog for the window, which can also save a PDF.
 #[tauri::command]
 fn print_page(window: tauri::WebviewWindow) -> Result<(), String> {
@@ -68,6 +88,7 @@ pub fn run() {
             read_binary_file,
             save_asset,
             search_folder,
+            cloud_folders,
             print_page
         ])
         .run(tauri::generate_context!())

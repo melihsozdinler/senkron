@@ -167,3 +167,27 @@ test('adding an image to an unsaved document asks to save first', async ({ page 
   });
   await expect(page.getByRole('alert')).toHaveText(/Save the document before adding images\./);
 });
+
+test('a file changed by another program is reloaded when the window comes back', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Open File', exact: true }).click();
+  const editor = page.getByRole('textbox', { name: 'Markdown editor' });
+  await expect(editor).toContainText('Welcome to Senkron');
+
+  await page.evaluate(() => {
+    window.__senkronFake!.files.set('/demo/Welcome.md', '# Synced from another device\n');
+    window.dispatchEvent(new Event('focus'));
+  });
+  await expect(editor).toContainText('Synced from another device');
+  await expect(page.getByRole('status')).toHaveText('Reloaded: the file changed on disk');
+
+  // With unsaved text here, nothing is replaced and the conflict is shown.
+  await editor.click();
+  await page.keyboard.type('mine ');
+  await page.evaluate(() => {
+    window.__senkronFake!.files.set('/demo/Welcome.md', '# Changed again\n');
+    window.dispatchEvent(new Event('focus'));
+  });
+  await expect(page.getByTestId('doc-conflict')).toHaveText('Changed on disk');
+  await expect(editor).toContainText('mine');
+});

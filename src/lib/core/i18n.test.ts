@@ -4,36 +4,28 @@ import {
   editorPhrases,
   isLanguage,
   LANGUAGES,
-  MESSAGES,
+  textDirection,
   translate,
-  translateCount,
-  type MessageKey
+  translateCount
 } from './i18n';
 
-const placeholders = (text: string) => (text.match(/\{\w+\}/g) ?? []).sort();
-
-describe('messages', () => {
-  const keys = Object.keys(MESSAGES.en) as MessageKey[];
-
-  it.each(LANGUAGES.map((language) => language.code))('%s has every message, none empty', (code) => {
-    expect(Object.keys(MESSAGES[code]).sort()).toEqual([...keys].sort());
-    for (const key of keys) expect(MESSAGES[code][key].trim()).not.toBe('');
+describe('languages', () => {
+  it('offers forty, each named once', () => {
+    expect(LANGUAGES).toHaveLength(40);
+    expect(new Set(LANGUAGES.map((language) => language.name)).size).toBe(40);
+    expect(LANGUAGES[0]).toEqual({ code: 'en', name: 'English' });
   });
 
-  it('uses the same placeholders in every language', () => {
-    for (const { code } of LANGUAGES) {
-      for (const key of keys) {
-        expect([code, key, placeholders(MESSAGES[code][key])]).toEqual([
-          code,
-          key,
-          placeholders(MESSAGES.en[key])
-        ]);
-      }
-    }
+  it('includes every locale file', () => {
+    const files = Object.keys(import.meta.glob('./locales/*.ts'))
+      .map((file) => file.slice('./locales/'.length, -'.ts'.length))
+      .filter((name) => !['index', 'types'].includes(name) && !name.includes('.test'));
+    expect(LANGUAGES.map((language) => language.code.toLowerCase()).sort()).toEqual(files.sort());
   });
 
-  it('lists every language in the picker', () => {
-    expect(LANGUAGES.map((language) => language.code).sort()).toEqual(Object.keys(MESSAGES).sort());
+  it.each(LANGUAGES.map((language) => language.code))('%s is a code the runtime knows', (code) => {
+    expect(Intl.PluralRules.supportedLocalesOf(code)).toEqual([code]);
+    expect(Intl.NumberFormat.supportedLocalesOf(code)).toEqual([code]);
   });
 });
 
@@ -41,6 +33,8 @@ describe('translate', () => {
   it('returns the message in the given language', () => {
     expect(translate('en', 'toolbar.save')).toBe('Save');
     expect(translate('tr', 'toolbar.save')).toBe('Kaydet');
+    expect(translate('de', 'toolbar.save')).toBe('Speichern');
+    expect(translate('ja', 'toolbar.save')).toBe('保存');
   });
 
   it('fills in parameters and leaves unknown placeholders visible', () => {
@@ -58,15 +52,50 @@ describe('translateCount', () => {
     expect(translateCount('tr', 'stats.words', 1)).toBe('1 kelime');
     expect(translateCount('tr', 'stats.characters', 12345)).toBe('12.345 karakter');
   });
+
+  it('uses the extra plural forms a language has', () => {
+    const words = (count: number) => translateCount('ru', 'stats.words', count);
+    expect(words(1)).toBe('1 слово');
+    expect(words(3)).toBe('3 слова');
+    expect(words(5)).toBe('5 слов');
+    expect(words(21)).toBe('21 слово');
+    expect(
+      new Set([0, 1, 2, 3, 11, 100].map((n) => translateCount('ar', 'stats.words', n))).size
+    ).toBe(6);
+  });
+
+  it.each(LANGUAGES.map((language) => language.code))(
+    '%s shows the number for any count',
+    (code) => {
+      for (const count of [0, 1, 2, 3, 5, 11, 21, 100, 1000000]) {
+        const text = translateCount(code, 'status.files', count);
+        // Arabic and Hebrew spell out one and two.
+      if (count > 2) expect(text).toContain(count.toLocaleString(code));
+        expect(text).not.toMatch(/[{}]/);
+      }
+    }
+  );
 });
 
 describe('detectLanguage', () => {
   it.each([
     [['tr-TR', 'en-US'], 'tr'],
     [['TR'], 'tr'],
-    [['de-DE', 'tr'], 'tr'],
+    [['de-DE', 'tr'], 'de'],
     [['en-GB'], 'en'],
-    [['de-DE', 'fr'], 'en'],
+    [['xx-XX', 'fr'], 'fr'],
+    [['pt'], 'pt-BR'],
+    [['pt-br'], 'pt-BR'],
+    [['pt-PT'], 'pt-PT'],
+    [['pt-AO'], 'pt-PT'],
+    [['zh'], 'zh-CN'],
+    [['zh-Hans-SG'], 'zh-CN'],
+    [['zh-TW'], 'zh-TW'],
+    [['zh-HK'], 'zh-TW'],
+    [['zh-Hant'], 'zh-TW'],
+    [['no'], 'nb'],
+    [['nn-NO'], 'nb'],
+    [['sw-KE', 'eo'], 'en'],
     [[], 'en']
   ] as const)('%j -> %s', (preferred, expected) => {
     expect(detectLanguage(preferred)).toBe(expected);
@@ -76,22 +105,29 @@ describe('detectLanguage', () => {
 describe('isLanguage', () => {
   it('accepts only supported codes', () => {
     expect(isLanguage('tr')).toBe(true);
-    expect(isLanguage('de')).toBe(false);
+    expect(isLanguage('zh-TW')).toBe(true);
+    expect(isLanguage('zh')).toBe(false);
+    expect(isLanguage('eo')).toBe(false);
     expect(isLanguage(null)).toBe(false);
     expect(isLanguage('toString')).toBe(false);
   });
 });
 
+describe('textDirection', () => {
+  it('is right to left for Arabic, Hebrew, Persian and Urdu only', () => {
+    const rtl = LANGUAGES.filter(({ code }) => textDirection(code) === 'rtl').map(
+      ({ code }) => code
+    );
+    expect(rtl.sort()).toEqual(['ar', 'fa', 'he', 'ur']);
+    expect(textDirection('en')).toBe('ltr');
+  });
+});
+
 describe('editorPhrases', () => {
-  it('translates the find panel for Turkish and leaves English as it is', () => {
-    expect(editorPhrases('en')).toEqual({});
+  it('translates the find panel and leaves English as it is', () => {
+    expect(editorPhrases('en').Find).toBe('Find');
     expect(editorPhrases('tr').Find).toBe('Bul');
     expect(editorPhrases('tr')['replace all']).toBe('tümünü değiştir');
-  });
-
-  it('keeps the number placeholder in counted phrases', () => {
-    for (const [phrase, translation] of Object.entries(editorPhrases('tr'))) {
-      expect([phrase, translation.includes('$')]).toEqual([phrase, phrase.includes('$')]);
-    }
+    expect(editorPhrases('de').Find).not.toBe('Find');
   });
 });
