@@ -1,3 +1,4 @@
+import type { FileMatches } from '$lib/core/search';
 import type { FileEntry } from '$lib/core/tree';
 
 /**
@@ -26,6 +27,13 @@ export interface Platform {
   readTextFile(path: string): Promise<string>;
   writeTextFile(path: string, contents: string): Promise<void>;
   readBinaryFile(path: string): Promise<Uint8Array>;
+  /**
+   * Stores a file in `folder` (created if needed) without overwriting
+   * anything; resolves to the path it ended up at.
+   */
+  saveAsset(folder: string, name: string, bytes: Uint8Array): Promise<string>;
+  /** Finds `query` in every Markdown file under `root`. */
+  searchFolder(root: string, query: string): Promise<FileMatches[]>;
 
   /** Opens the print dialog for the page (which can also save a PDF). */
   print(): Promise<void>;

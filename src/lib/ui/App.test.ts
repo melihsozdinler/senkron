@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 import { describe, expect, it, vi } from 'vitest';
 import { SETTINGS_KEY } from '$lib/core/settings';
 import { MemoryPlatform, type MemoryOptions } from '$lib/platform/memory';
@@ -171,14 +171,312 @@ describe('App', () => {
     await click('Source');
     await click('Toggle sidebar');
     await waitFor(() =>
-      expect(savedSettings(platform)).toEqual({
+      expect(savedSettings(platform)).toMatchObject({
         mode: 'source',
         sidebar: false,
         language: null,
         lastFolder: '/w',
+        lastFile: null,
         recentFolders: ['/w']
       })
     );
+  });
+
+  describe('sidebar tabs', () => {
+    const FILES = {
+      '/w/a.md': '# Alpha\n\nintro\n\n## Beta\n\nneedle here\n',
+      '/w/notes/b.md': 'second NEEDLE\n'
+    };
+    const tabButton = (name: string) => screen.getByRole('tab', { name });
+
+    it('shows the outline of the open document and jumps to a heading', async () => {
+      setup({}, FILES);
+      await fireEvent.click(tabButton('Outline'));
+      expect(screen.getByText('Open a document to see its outline.')).toBeInTheDocument();
+
+      await click('Open File');
+      const beta = await screen.findByRole('button', { name: 'Beta' });
+      expect(screen.getByRole('button', { name: 'Alpha' })).toHaveAttribute('aria-current', 'location');
+      await fireEvent.click(beta);
+      expect(editor().dataset.went).toBe(String(FILES['/w/a.md'].indexOf('## Beta')));
+      expect(beta).toHaveAttribute('aria-current', 'location');
+      expect(screen.getByRole('button', { name: 'Alpha' })).not.toHaveAttribute('aria-current');
+    });
+
+    it('says when a document has no headings', async () => {
+      setup({}, { '/w/a.md': 'plain' });
+      await click('Open File');
+      await fireEvent.click(tabButton('Outline'));
+      expect(await screen.findByText('No headings in this document.')).toBeInTheDocument();
+    });
+
+    it('searches the folder and opens a result at the match', async () => {
+      setup({}, FILES);
+      await fireEvent.click(tabButton('Search'));
+      expect(screen.getByText('Open a folder to search it.')).toBeInTheDocument();
+
+      await click('Open Folder');
+      const box = await screen.findByRole('searchbox', { name: 'Search in folder' });
+      await fireEvent.input(box, { target: { value: 'needle' } });
+      expect(await screen.findByText('2 matches')).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: 'b.md' })).toBeInTheDocument();
+
+      await fireEvent.click(screen.getByTitle('a.md:7'));
+      await waitFor(() => expect(screen.getByTestId('doc-name')).toHaveTextContent('a.md'));
+      await waitFor(() =>
+        expect(editor().dataset.went).toBe(String(FILES['/w/a.md'].indexOf('needle')))
+      );
+    });
+
+    it('reports a search without results and clears with the query', async () => {
+      setup({}, FILES);
+      await click('Open Folder');
+      await fireEvent.click(tabButton('Search'));
+      const box = await screen.findByRole('searchbox', { name: 'Search in folder' });
+      await fireEvent.input(box, { target: { value: 'zzz' } });
+      expect(await screen.findByText('No results for “zzz”.')).toBeInTheDocument();
+      await fireEvent.input(box, { target: { value: '' } });
+      await waitFor(() => expect(screen.queryByText('No results for “zzz”.')).toBeNull());
+    });
+
+    it('opens the search tab with its shortcut, even when the sidebar is hidden', async () => {
+      setup({}, FILES);
+      await click('Open Folder');
+      await click('Toggle sidebar');
+      await shortcut('F', { shiftKey: true });
+      const box = await screen.findByRole('searchbox', { name: 'Search in folder' });
+      await waitFor(() => expect(box).toHaveFocus());
+      expect(tabButton('Search')).toHaveAttribute('aria-selected', 'true');
+      await fireEvent.click(tabButton('Files'));
+      expect(screen.getByRole('searchbox', { name: 'Filter files' })).toBeInTheDocument();
+    });
+  });
+
+  describe('quick open', () => {
+    const FILES = { '/w/Welcome.md': 'w', '/w/notes/Ideas.md': 'i', '/w/notes/Todo.md': 't' };
+    const box = () => screen.getByRole('combobox', { name: 'Go to file' });
+    const items = () => within(screen.getByRole('listbox')).getAllByRole('option');
+    const options = () => items().map((option) => option.textContent?.trim());
+
+    it('asks for a folder first', async () => {
+      setup({}, FILES);
+      await shortcut('p');
+      expect(screen.getByText('Open a folder first.')).toBeInTheDocument();
+      await fireEvent.keyDown(box(), { key: 'Escape' });
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+
+    it('filters files as you type and opens the chosen one', async () => {
+      setup({}, FILES);
+      await click('Open Folder');
+      await screen.findByRole('heading', { name: 'w' });
+      await shortcut('p');
+      await waitFor(() => expect(box()).toHaveFocus());
+      expect(options()).toHaveLength(3);
+
+      await fireEvent.input(box(), { target: { value: 'ide' } });
+      expect(options()).toEqual(['Ideas.md notes']);
+      await fireEvent.keyDown(box(), { key: 'Enter' });
+      await waitFor(() => expect(screen.getByTestId('doc-name')).toHaveTextContent('Ideas.md'));
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+
+    it('moves through the list with the arrow keys and lists recent files first', async () => {
+      setup({}, FILES);
+      await click('Open Folder');
+      await click('Todo.md');
+      await waitFor(() => expect(screen.getByTestId('doc-name')).toHaveTextContent('Todo.md'));
+      await shortcut('p');
+      expect(options()[0]).toBe('Todo.md notes');
+
+      await fireEvent.keyDown(box(), { key: 'ArrowDown' });
+      expect(items()[1]).toHaveAttribute('aria-selected', 'true');
+      await fireEvent.keyDown(box(), { key: 'ArrowUp' });
+      await fireEvent.keyDown(box(), { key: 'ArrowUp' });
+      expect(items()[2]).toHaveAttribute('aria-selected', 'true');
+      await fireEvent.keyDown(box(), { key: 'Enter' });
+      await waitFor(() => expect(screen.getByTestId('doc-name')).toHaveTextContent('Welcome.md'));
+    });
+
+    it('says when nothing matches, and closes on a click outside or a second shortcut', async () => {
+      setup({}, FILES);
+      await click('Open Folder');
+      await shortcut('p');
+      await fireEvent.input(box(), { target: { value: 'zzz' } });
+      expect(screen.getByText('No matching files.')).toBeInTheDocument();
+      await fireEvent.keyDown(box(), { key: 'ArrowDown' });
+      await fireEvent.keyDown(box(), { key: 'Enter' });
+      expect(screen.getByRole('dialog')).toBeInTheDocument();
+
+      await shortcut('p');
+      expect(screen.queryByRole('dialog')).toBeNull();
+      await shortcut('p');
+      await fireEvent.click(screen.getByRole('dialog').parentElement as HTMLElement);
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+
+    it('opens the file that is clicked', async () => {
+      setup({}, FILES);
+      await click('Open Folder');
+      await shortcut('p');
+      const option = items()[1];
+      await fireEvent.mouseMove(option);
+      expect(option).toHaveAttribute('aria-selected', 'true');
+      await fireEvent.click(option);
+      await waitFor(() => expect(screen.getByTestId('doc-name')).toHaveTextContent('Todo.md'));
+    });
+  });
+
+  describe('view options', () => {
+    const toggle = async (name: RegExp) => {
+      await click('View');
+      await fireEvent.click(screen.getByRole('menuitemcheckbox', { name }));
+    };
+
+    it('turns focus and typewriter mode on and off and remembers them', async () => {
+      const platform = setup();
+      await click('Open File');
+      await waitFor(() => expect(editor().dataset.focus).toBe('false'));
+
+      await toggle(/Focus mode/);
+      expect(editor().dataset.focus).toBe('true');
+      expect(screen.getByRole('menuitemcheckbox', { name: /Focus mode/ })).toHaveAttribute(
+        'aria-checked',
+        'true'
+      );
+      await fireEvent.click(screen.getByRole('menuitemcheckbox', { name: /Typewriter mode/ }));
+      expect(editor().dataset.typewriter).toBe('true');
+      await waitFor(() =>
+        expect(savedSettings(platform)).toMatchObject({ focusMode: true, typewriter: true })
+      );
+
+      await fireEvent.keyDown(window, { key: 'Escape' });
+      expect(screen.queryByRole('menu')).toBeNull();
+      await toggle(/Focus mode/);
+      expect(editor().dataset.focus).toBe('false');
+      await fireEvent.click(document.body);
+      expect(screen.queryByRole('menu')).toBeNull();
+    });
+
+    it('does not save by itself unless auto-save is on', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      try {
+        const platform = setup();
+        await click('Open File');
+        await waitFor(() => expect(editor().value).toBe('# A\n'));
+        await fireEvent.input(editor(), { target: { value: 'changed' } });
+        await vi.advanceTimersByTimeAsync(5000);
+        expect(platform.writes).toEqual([]);
+        expect(screen.getByTestId('doc-state')).toHaveTextContent('Unsaved changes');
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('saves a short while after the last change when auto-save is on', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      try {
+        const platform = setup({}, undefined, { autoSave: true });
+        await click('Open File');
+        await waitFor(() => expect(editor().value).toBe('# A\n'));
+
+        await fireEvent.input(editor(), { target: { value: 'one' } });
+        await vi.advanceTimersByTimeAsync(1000);
+        await fireEvent.input(editor(), { target: { value: 'one two' } });
+        await vi.advanceTimersByTimeAsync(1000);
+        // Still typing: the countdown restarted, so nothing has been written.
+        expect(platform.writes).toEqual([]);
+
+        await vi.advanceTimersByTimeAsync(600);
+        await waitFor(() => expect(platform.files.get('/w/a.md')).toBe('one two'));
+        expect(platform.writes).toHaveLength(1);
+        expect(screen.getByTestId('doc-state')).toHaveTextContent('Saved');
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('never auto-saves a document that has no file yet', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      try {
+        const platform = setup({}, undefined, { autoSave: true });
+        await click('New');
+        await waitFor(() => expect(editor()).toBeInTheDocument());
+        await fireEvent.input(editor(), { target: { value: 'draft' } });
+        await vi.advanceTimersByTimeAsync(5000);
+        expect(platform.saveDialogs).toEqual([]);
+        expect(platform.writes).toEqual([]);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+  });
+
+  describe('session', () => {
+    it('reopens the last file at the remembered position', async () => {
+      setup({}, undefined, {
+        lastFolder: '/w',
+        lastFile: '/w/notes/b.md',
+        positions: { '/w/notes/b.md': 3 }
+      });
+      await waitFor(() => expect(screen.getByTestId('doc-name')).toHaveTextContent('b.md'));
+      expect(editor().dataset.cursor).toBe('3');
+      expect(screen.getByRole('heading', { name: 'w' })).toBeInTheDocument();
+    });
+
+    it('starts empty when the last file is gone', async () => {
+      const platform = setup({}, undefined, { lastFile: '/w/deleted.md' });
+      await waitFor(() => expect(savedSettings(platform).lastFile).toBeNull());
+      expect(screen.queryByRole('alert')).toBeNull();
+      expect(screen.getByText('No document')).toBeInTheDocument();
+    });
+
+    it('remembers the file, the recent files and where the cursor rested', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      try {
+        const platform = setup();
+        await click('Open File');
+        await waitFor(() => expect(editor().value).toBe('# A\n'));
+        editor().setSelectionRange(2, 2);
+        await fireEvent.select(editor());
+        await vi.advanceTimersByTimeAsync(500);
+        await waitFor(() =>
+          expect(savedSettings(platform)).toMatchObject({
+            lastFile: '/w/a.md',
+            recentFiles: ['/w/a.md'],
+            positions: { '/w/a.md': 2 }
+          })
+        );
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+  });
+
+  describe('images', () => {
+    const drop = (target: HTMLElement, files: File[]) =>
+      fireEvent.drop(target, { dataTransfer: { files } });
+    const image = () => new File([new Uint8Array([1, 2, 3])], 'My Photo.png', { type: 'image/png' });
+
+    it('stores a dropped image next to the document and inserts a reference', async () => {
+      const platform = setup();
+      await click('Open File');
+      await waitFor(() => expect(editor().value).toBe('# A\n'));
+      await drop(editor(), [image()]);
+      await waitFor(() => expect(editor().dataset.inserted).toBe('![My-Photo](assets/My-Photo.png)'));
+      expect(platform.binaries.get('/w/assets/My-Photo.png')).toEqual(new Uint8Array([1, 2, 3]));
+    });
+
+    it('asks to save first when the document has no file', async () => {
+      const platform = setup();
+      await click('New');
+      await waitFor(() => expect(editor()).toBeInTheDocument());
+      await drop(editor(), [image()]);
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'Save the document before adding images.'
+      );
+      expect(platform.binaries.size).toBe(0);
+    });
   });
 
   describe('language', () => {

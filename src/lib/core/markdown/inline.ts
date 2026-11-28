@@ -1,5 +1,5 @@
 import type { SyntaxNode } from '@lezer/common';
-import { markdownParser } from './language';
+import { markdownParser } from './syntax';
 
 export type InlineNode =
   | { type: 'text'; text: string }

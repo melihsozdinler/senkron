@@ -3,6 +3,7 @@
 
 use std::path::Path;
 
+use senkron_core::search::FileMatches;
 use senkron_core::tree::{FileEntry, TreeLimits};
 
 #[tauri::command(async)]
@@ -31,6 +32,24 @@ fn read_binary_file(path: String) -> Result<tauri::ipc::Response, String> {
         .map_err(|e| e.to_string())
 }
 
+/// Stores a pasted or dropped file in `dir` without overwriting anything and
+/// returns the path it was given. The data arrives base64-encoded.
+#[tauri::command(async)]
+fn save_asset(dir: String, name: String, data: String) -> Result<String, String> {
+    use base64::Engine;
+    let bytes = base64::engine::general_purpose::STANDARD
+        .decode(data)
+        .map_err(|e| e.to_string())?;
+    senkron_core::assets::save_unique(Path::new(&dir), &name, &bytes)
+        .map(|path| path.to_string_lossy().into_owned())
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command(async)]
+fn search_folder(root: String, query: String) -> Result<Vec<FileMatches>, String> {
+    senkron_core::search::search_folder(Path::new(&root), &query).map_err(|e| e.to_string())
+}
+
 /// Opens the system print dialog for the window, which can also save a PDF.
 #[tauri::command]
 fn print_page(window: tauri::WebviewWindow) -> Result<(), String> {
@@ -47,6 +66,8 @@ pub fn run() {
             read_text_file,
             write_text_file,
             read_binary_file,
+            save_asset,
+            search_folder,
             print_page
         ])
         .run(tauri::generate_context!())

@@ -79,6 +79,16 @@ export class Workspace {
     });
   }
 
+  /** Reopens the file from the last session; a file that is gone is ignored. */
+  async restoreFile(path: string): Promise<boolean> {
+    try {
+      this.doc = openDoc(path, await this.platform.readTextFile(path));
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   async newFile(): Promise<void> {
     await this.run(async () => {
       if (await this.confirmDiscard()) this.doc = newDoc();

@@ -2,7 +2,9 @@ import { convertFileSrc, invoke } from '@tauri-apps/api/core';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { writeHtml } from '@tauri-apps/plugin-clipboard-manager';
 import { ask, open, save } from '@tauri-apps/plugin-dialog';
+import { toBase64 } from '$lib/core/export/assets';
 import { joinPath } from '$lib/core/paths';
+import type { FileMatches } from '$lib/core/search';
 import type { FileEntry } from '$lib/core/tree';
 import type { FileKind, Platform } from './port';
 
@@ -54,6 +56,14 @@ export class TauriPlatform implements Platform {
 
   async readBinaryFile(path: string): Promise<Uint8Array> {
     return new Uint8Array(await invoke<ArrayBuffer>('read_binary_file', { path }));
+  }
+
+  async saveAsset(folder: string, name: string, bytes: Uint8Array): Promise<string> {
+    return invoke<string>('save_asset', { dir: folder, name, data: toBase64(bytes) });
+  }
+
+  async searchFolder(root: string, query: string): Promise<FileMatches[]> {
+    return invoke<FileMatches[]>('search_folder', { root, query });
   }
 
   async print(): Promise<void> {

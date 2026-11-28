@@ -4,7 +4,9 @@
 //! with plain `cargo test`. The Tauri commands in `src-tauri/src` are thin
 //! wrappers around these functions.
 
+pub mod assets;
 pub mod files;
+pub mod search;
 pub mod tree;
 
 use std::path::PathBuf;
@@ -21,6 +23,8 @@ pub enum CoreError {
     NotUtf8(PathBuf),
     #[error("{path} is too large ({size} bytes; the limit is {max})")]
     TooLarge { path: PathBuf, size: u64, max: u64 },
+    #[error("\"{0}\" is not a valid file name")]
+    InvalidName(String),
     #[error("{0} is not a folder")]
     NotADirectory(PathBuf),
     #[error("{0} has no parent folder")]

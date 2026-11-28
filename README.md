@@ -2,7 +2,22 @@
 
 A free, open-source, local-first Markdown editor for the desktop. No accounts, no telemetry, no paid tier.
 
-**Status:** early. Opening folders, editing with live preview, saving and export work today. Image tools and import are planned (see the roadmap).
+**Status:** early, but usable for writing. Image editing tools and import are planned (see the roadmap).
+
+## Features
+
+- **Live preview** of headings, emphasis, links, images, lists, task checkboxes, quotes, tables, KaTeX math and Mermaid diagrams, with a source mode one shortcut away.
+- **Files are never rewritten.** Only what you edit changes; line endings and byte-order mark are kept.
+- **Find and replace**, with matches inside hidden markup revealed.
+- **Quick open** (`Cmd/Ctrl+P`): jump to any file in the folder by typing a few letters.
+- **Outline** of the document's headings that follows the cursor.
+- **Search across the folder** (`Cmd/Ctrl+Shift+F`), case-insensitive, including Turkish letters.
+- **Editing helpers:** paste an address over selected text to make a link, `Tab` to nest list items, automatic closing brackets, formatting shortcuts.
+- **Images:** paste or drop an image and it is stored in an `assets` folder next to the document.
+- **Focus mode and typewriter mode.**
+- **Auto-save** (off by default) and **session restore**: the last folder, file and cursor position come back on launch.
+- **Export** to a single self-contained HTML file, PDF through the print dialog, plain text, or the clipboard as rich text.
+- **English and Turkish** interface.
 
 ## Develop
 

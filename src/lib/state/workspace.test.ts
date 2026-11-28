@@ -73,6 +73,17 @@ describe('openFolderPath and restoreFolder', () => {
   });
 });
 
+describe('restoreFile', () => {
+  it('reopens a file quietly and ignores one that is gone', async () => {
+    const { workspace } = setup();
+    expect(await workspace.restoreFile('/w/a.md')).toBe(true);
+    expect(workspace.doc?.path).toBe('/w/a.md');
+    expect(await workspace.restoreFile('/w/gone.md')).toBe(false);
+    expect(workspace.doc?.path).toBe('/w/a.md');
+    expect(workspace.error).toBeNull();
+  });
+});
+
 describe('refreshTree', () => {
   it('does nothing without a folder and picks up new files with one', async () => {
     const { platform, workspace } = setup();

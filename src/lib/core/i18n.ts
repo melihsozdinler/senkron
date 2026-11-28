@@ -59,7 +59,29 @@ const en = {
   'preview.diagramLoading': 'Rendering diagram…',
   'preview.diagramError': 'Diagram error: {message}',
   'preview.taskDone': 'Task done',
-  'language.label': 'Language'
+  'language.label': 'Language',
+  'sidebar.tabFiles': 'Files',
+  'sidebar.tabOutline': 'Outline',
+  'sidebar.tabSearch': 'Search',
+  'outline.empty': 'No headings in this document.',
+  'outline.noDocument': 'Open a document to see its outline.',
+  'search.placeholder': 'Search in folder',
+  'search.noFolder': 'Open a folder to search it.',
+  'search.noResults': 'No results for “{query}”.',
+  'search.summary.one': '{count} match',
+  'search.summary.other': '{count} matches',
+  'quickOpen.label': 'Go to file',
+  'quickOpen.placeholder': 'Go to file…',
+  'quickOpen.noFolder': 'Open a folder first.',
+  'quickOpen.noMatch': 'No matching files.',
+  'view.button': 'View',
+  'view.autoSave': 'Auto-save',
+  'view.autoSaveHint': 'Save shortly after each change',
+  'view.focus': 'Focus mode',
+  'view.focusHint': 'Dim everything but the current line',
+  'view.typewriter': 'Typewriter mode',
+  'view.typewriterHint': 'Keep the current line centred',
+  'image.needsSave': 'Save the document before adding images.'
 } as const;
 
 export type MessageKey = keyof typeof en;
@@ -121,7 +143,29 @@ const tr: Messages = {
   'preview.diagramLoading': 'Diyagram çiziliyor…',
   'preview.diagramError': 'Diyagram hatası: {message}',
   'preview.taskDone': 'Görev tamamlandı',
-  'language.label': 'Dil'
+  'language.label': 'Dil',
+  'sidebar.tabFiles': 'Dosyalar',
+  'sidebar.tabOutline': 'Ana hatlar',
+  'sidebar.tabSearch': 'Ara',
+  'outline.empty': 'Bu belgede başlık yok.',
+  'outline.noDocument': 'Ana hatları görmek için bir belge açın.',
+  'search.placeholder': 'Klasörde ara',
+  'search.noFolder': 'Aramak için bir klasör açın.',
+  'search.noResults': '“{query}” için sonuç yok.',
+  'search.summary.one': '{count} eşleşme',
+  'search.summary.other': '{count} eşleşme',
+  'quickOpen.label': 'Dosyaya git',
+  'quickOpen.placeholder': 'Dosyaya git…',
+  'quickOpen.noFolder': 'Önce bir klasör açın.',
+  'quickOpen.noMatch': 'Eşleşen dosya yok.',
+  'view.button': 'Görünüm',
+  'view.autoSave': 'Otomatik kaydet',
+  'view.autoSaveHint': 'Her değişiklikten kısa süre sonra kaydeder',
+  'view.focus': 'Odak modu',
+  'view.focusHint': 'Geçerli satır dışındakileri soluklaştırır',
+  'view.typewriter': 'Daktilo modu',
+  'view.typewriterHint': 'Geçerli satırı ortada tutar',
+  'image.needsSave': 'Görsel eklemeden önce belgeyi kaydedin.'
 };
 
 export const MESSAGES = { en, tr } satisfies Record<string, Messages>;

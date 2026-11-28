@@ -93,6 +93,20 @@ describe('TauriPlatform', () => {
     expect(mocks.writeHtml).toHaveBeenCalledWith('<b>x</b>', 'x');
   });
 
+  it('stores assets and searches through the shell', async () => {
+    mocks.invoke.mockResolvedValueOnce('/w/assets/p.png').mockResolvedValueOnce([]);
+    expect(await platform.saveAsset('/w/assets', 'p.png', new Uint8Array([1, 2, 3]))).toBe(
+      '/w/assets/p.png'
+    );
+    expect(mocks.invoke).toHaveBeenLastCalledWith('save_asset', {
+      dir: '/w/assets',
+      name: 'p.png',
+      data: 'AQID'
+    });
+    expect(await platform.searchFolder('/w', 'needle')).toEqual([]);
+    expect(mocks.invoke).toHaveBeenLastCalledWith('search_folder', { root: '/w', query: 'needle' });
+  });
+
   it('converts file paths to asset URLs', () => {
     mocks.convertFileSrc.mockReturnValue('asset://localhost/w/a.png');
     expect(platform.assetUrl('/w/a.png')).toBe('asset://localhost/w/a.png');

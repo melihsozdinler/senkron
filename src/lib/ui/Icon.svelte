@@ -5,7 +5,10 @@
     file: 'M5 2.5h6.5L15 6v11.5H5zM11.5 2.5V6H15',
     plus: 'M10 4v12M4 10h12',
     search: 'M8.5 14a5.5 5.5 0 1 1 0-11 5.5 5.5 0 0 1 0 11zM12.5 12.5l4.5 4.5',
-    close: 'M5 5l10 10M15 5L5 15'
+    close: 'M5 5l10 10M15 5L5 15',
+    outline: 'M4 5h12M4 10h8M7 15h9',
+    files: 'M3.5 4.5h5l1.5 2h6.5v9h-13z',
+    eye: 'M2 10s3-5.5 8-5.5S18 10 18 10s-3 5.5-8 5.5S2 10 2 10zM10 12.2a2.2 2.2 0 1 0 0-4.4 2.2 2.2 0 0 0 0 4.4z'
   } as const;
 
   export type IconName = keyof typeof PATHS;

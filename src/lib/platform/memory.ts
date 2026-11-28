@@ -1,4 +1,6 @@
-import { joinPath } from '$lib/core/paths';
+import { imageMimeType } from '$lib/core/export/assets';
+import { basename, isInside, isMarkdownPath, joinPath } from '$lib/core/paths';
+import { searchText, type FileMatches } from '$lib/core/search';
 import { buildTree, type FileEntry } from '$lib/core/tree';
 import type { FileKind, Platform } from './port';
 
@@ -31,6 +33,7 @@ export class MemoryPlatform implements Platform {
   options: MemoryOptions;
   /** When set, the next read or write rejects with this message. */
   failNext: string | null = null;
+  private readonly objectUrls = new Map<string, string>();
   private closeHandler: (() => Promise<boolean>) | null = null;
 
   constructor(files: Record<string, string> = {}, options: MemoryOptions = {}) {
@@ -87,6 +90,29 @@ export class MemoryPlatform implements Platform {
     return new TextEncoder().encode(text);
   }
 
+  async saveAsset(folder: string, name: string, bytes: Uint8Array): Promise<string> {
+    this.throwIfFailing();
+    const dot = name.lastIndexOf('.');
+    const [stem, extension] = dot > 0 ? [name.slice(0, dot), name.slice(dot)] : [name, ''];
+    let path = joinPath(folder, name);
+    for (let attempt = 2; this.binaries.has(path) || this.files.has(path); attempt++) {
+      path = joinPath(folder, `${stem}-${attempt}${extension}`);
+    }
+    this.binaries.set(path, bytes);
+    return path;
+  }
+
+  async searchFolder(root: string, query: string): Promise<FileMatches[]> {
+    this.throwIfFailing();
+    const results: FileMatches[] = [];
+    for (const [path, text] of [...this.files].sort(([a], [b]) => a.localeCompare(b))) {
+      if (!isInside(root, path) || !isMarkdownPath(path)) continue;
+      const matches = searchText(text, query);
+      if (matches.length > 0) results.push({ path, name: basename(path), matches });
+    }
+    return results;
+  }
+
   async print(): Promise<void> {
     this.printed += 1;
     await this.options.print?.();
@@ -98,6 +124,18 @@ export class MemoryPlatform implements Platform {
   }
 
   assetUrl(path: string): string {
+    // In a browser, stored images can be shown through an object URL.
+    const bytes = this.binaries.get(path);
+    if (bytes && typeof URL.createObjectURL === 'function') {
+      let url = this.objectUrls.get(path);
+      if (!url) {
+        // Without a type the browser will not draw an SVG.
+        const type = imageMimeType(path) ?? '';
+        url = URL.createObjectURL(new Blob([bytes as BlobPart], { type }));
+        this.objectUrls.set(path, url);
+      }
+      return url;
+    }
     return `asset://localhost${path}`;
   }
 

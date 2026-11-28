@@ -82,6 +82,55 @@ describe('MemoryPlatform', () => {
     expect(plain.saveDialogs.map((d) => d.kind)).toEqual(['html', 'markdown']);
   });
 
+  it('stores assets without overwriting', async () => {
+    const platform = new MemoryPlatform({ '/w/assets/notes.md': '' });
+    expect(await platform.saveAsset('/w/assets', 'p.png', new Uint8Array([1]))).toBe('/w/assets/p.png');
+    expect(await platform.saveAsset('/w/assets', 'p.png', new Uint8Array([2]))).toBe('/w/assets/p-2.png');
+    expect(await platform.saveAsset('/w/assets', 'p.png', new Uint8Array([3]))).toBe('/w/assets/p-3.png');
+    expect(await platform.saveAsset('/w/assets', 'notes.md', new Uint8Array([4]))).toBe(
+      '/w/assets/notes-2.md'
+    );
+    expect(await platform.saveAsset('/w/assets', 'raw', new Uint8Array([5]))).toBe('/w/assets/raw');
+    expect(platform.binaries.get('/w/assets/p-2.png')).toEqual(new Uint8Array([2]));
+    platform.failNext = 'disk full';
+    await expect(platform.saveAsset('/w', 'x.png', new Uint8Array())).rejects.toThrow('disk full');
+  });
+
+  it('searches the Markdown files of a folder', async () => {
+    const platform = new MemoryPlatform({
+      '/w/b.md': 'find me\nnot this',
+      '/w/a/a.md': 'nothing',
+      '/w/n/c.md': 'please FIND ME',
+      '/w/x.txt': 'find me',
+      '/other/d.md': 'find me'
+    });
+    const results = await platform.searchFolder('/w', 'find me');
+    expect(results.map((file) => [file.name, file.matches.length])).toEqual([
+      ['b.md', 1],
+      ['c.md', 1]
+    ]);
+    expect(await platform.searchFolder('/w', '')).toEqual([]);
+  });
+
+  it('shows stored images through an object URL where the browser allows', async () => {
+    const platform = new MemoryPlatform();
+    await platform.saveAsset('/w/assets', 'p.png', new Uint8Array([1]));
+    const original = URL.createObjectURL;
+    const types: string[] = [];
+    URL.createObjectURL = (blob) => {
+      types.push((blob as Blob).type);
+      return 'blob:stored';
+    };
+    try {
+      expect(platform.assetUrl('/w/assets/p.png')).toBe('blob:stored');
+      expect(types).toEqual(['image/png']);
+      URL.createObjectURL = () => 'blob:other';
+      expect(platform.assetUrl('/w/assets/p.png')).toBe('blob:stored');
+    } finally {
+      URL.createObjectURL = original;
+    }
+  });
+
   it('gives local files an asset URL', () => {
     expect(new MemoryPlatform().assetUrl('/w/a.png')).toBe('asset://localhost/w/a.png');
   });

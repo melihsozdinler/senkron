@@ -1,7 +1,7 @@
 import { EditorView, WidgetType } from '@codemirror/view';
 import { t } from '$lib/state/i18n.svelte';
 import { toggleTaskMarker } from './compute';
-import { parseInline, type InlineNode } from './inline';
+import { parseInline, type InlineNode } from '$lib/core/markdown/inline';
 import type { TableData } from './table';
 
 /** DOM for the live-preview widgets. Needs a browser; covered by Playwright. */

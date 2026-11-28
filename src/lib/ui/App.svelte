@@ -1,11 +1,21 @@
 <script lang="ts">
-  import { onMount, tick } from 'svelte';
+  import { onMount, tick, untrack } from 'svelte';
   import { docName } from '$lib/core/document';
   import { detectLanguage, LANGUAGES } from '$lib/core/i18n';
   import { DOCUMENT_CSS } from '$lib/core/export/theme';
+  import { flattenTree } from '$lib/core/fuzzy';
   import { imageUrl } from '$lib/core/images';
+  import { currentHeading, outline, type OutlineItem } from '$lib/core/markdown/outline';
   import { basename } from '$lib/core/paths';
-  import { addRecent, parseSettings, SETTINGS_KEY, type Settings } from '$lib/core/settings';
+  import { positionOf, type LineMatch } from '$lib/core/search';
+  import {
+    addRecent,
+    MAX_RECENT_FILES,
+    parseSettings,
+    rememberPosition,
+    SETTINGS_KEY,
+    type Settings
+  } from '$lib/core/settings';
   import { hasModifier, isMacPlatform, shortcutLabel } from '$lib/core/shortcuts';
   import { describeStats, textStats } from '$lib/core/stats';
   import { describeFormat } from '$lib/core/text-format';
@@ -21,10 +31,15 @@
     type ExportContext
   } from '$lib/state/exporter';
   import { i18n, t, tCount } from '$lib/state/i18n.svelte';
+  import { storeImages } from '$lib/state/images';
   import { Workspace } from '$lib/state/workspace.svelte';
   import ExportMenu, { type ExportAction } from './ExportMenu.svelte';
   import FileTree from './FileTree.svelte';
-  import Icon from './Icon.svelte';
+  import Icon, { type IconName } from './Icon.svelte';
+  import OutlinePanel from './OutlinePanel.svelte';
+  import QuickOpen from './QuickOpen.svelte';
+  import SearchPanel from './SearchPanel.svelte';
+  import ViewMenu, { type ViewOption } from './ViewMenu.svelte';
   import Welcome from './Welcome.svelte';
 
   let { platform }: { platform: Platform } = $props();
@@ -45,13 +60,39 @@
   let mode = $state(stored.mode);
   let sidebar = $state(stored.sidebar);
   let recentFolders = $state(stored.recentFolders);
+  let recentFiles = $state(stored.recentFiles);
+  let positions = $state(stored.positions);
+  let view = $state({
+    autoSave: stored.autoSave,
+    focus: stored.focusMode,
+    typewriter: stored.typewriter
+  });
   let filter = $state('');
+
+  type SidebarTab = 'files' | 'outline' | 'search';
+  const TABS: { id: SidebarTab; icon: IconName; label: 'sidebar.tabFiles' | 'sidebar.tabOutline' | 'sidebar.tabSearch' }[] = [
+    { id: 'files', icon: 'files', label: 'sidebar.tabFiles' },
+    { id: 'outline', icon: 'outline', label: 'sidebar.tabOutline' },
+    { id: 'search', icon: 'search', label: 'sidebar.tabSearch' }
+  ];
+  let tab = $state<SidebarTab>('files');
+  let searchFocus = $state(0);
+  let quickOpen = $state(false);
+
+  let editor = $state<Editor>();
+  let cursor = $state(0);
   /** Settings are not written back until the last session has been restored. */
   let restored = $state(false);
 
   const visibleTree = $derived(filterTree(workspace.tree, filter));
   const stats = $derived(
     workspace.doc ? describeStats(textStats(workspace.doc.text), i18n.language) : ''
+  );
+
+  const headings = $derived(workspace.doc ? outline(workspace.doc.text) : []);
+  const section = $derived(currentHeading(headings, cursor));
+  const files = $derived(
+    workspace.root === null ? null : flattenTree(workspace.tree, workspace.root)
   );
 
   const resolveImage = (target: string) =>
@@ -61,6 +102,7 @@
     void platform.onBeforeClose(() => workspace.confirmDiscard());
     void (async () => {
       if (stored.lastFolder !== null) await workspace.restoreFolder(stored.lastFolder);
+      if (stored.lastFile !== null) await workspace.restoreFile(stored.lastFile);
       restored = true;
     })();
   });
@@ -79,8 +121,14 @@
       mode,
       sidebar,
       language: chosenLanguage,
+      autoSave: view.autoSave,
+      focusMode: view.focus,
+      typewriter: view.typewriter,
       lastFolder: workspace.root,
-      recentFolders
+      lastFile: workspace.doc?.path ?? null,
+      recentFolders,
+      recentFiles,
+      positions
     };
     if (restored) platform.writeSetting(SETTINGS_KEY, JSON.stringify(settings));
   });
@@ -88,6 +136,75 @@
   $effect(() => {
     document.documentElement.lang = i18n.language;
   });
+
+  $effect(() => {
+    const path = workspace.doc?.path;
+    if (path && untrack(() => recentFiles[0]) !== path) {
+      recentFiles = addRecent(untrack(() => recentFiles), path, MAX_RECENT_FILES);
+    }
+  });
+
+  $effect(() => {
+    // A newly loaded document starts at its remembered position.
+    void workspace.doc?.id;
+    cursor = untrack(() => startPosition());
+  });
+
+  /** Where the cursor was the last time the open file was edited. */
+  const startPosition = () => positions[workspace.doc?.path ?? ''] ?? 0;
+
+  $effect(() => {
+    // Remember the cursor once it has rested for a moment.
+    const path = workspace.doc?.path;
+    const position = cursor;
+    if (!path) return;
+    const timer = setTimeout(() => {
+      if (positions[path] !== position) positions = rememberPosition(positions, path, position);
+    }, 400);
+    return () => clearTimeout(timer);
+  });
+
+  const AUTO_SAVE_DELAY = 1500;
+
+  $effect(() => {
+    const doc = workspace.doc;
+    if (!view.autoSave || !doc || doc.path === null || !workspace.dirty) return;
+    // Reading the text restarts the countdown on every change.
+    void doc.text;
+    const timer = setTimeout(() => void workspace.save(), AUTO_SAVE_DELAY);
+    return () => clearTimeout(timer);
+  });
+
+  function showSearch() {
+    sidebar = true;
+    tab = 'search';
+    searchFocus += 1;
+  }
+
+  async function openMatch(path: string, match: LineMatch) {
+    await workspace.openFile(path);
+    const doc = workspace.doc;
+    if (doc?.path !== path) return;
+    await tick();
+    editor?.goTo(positionOf(doc.text, match.line, match.column));
+  }
+
+  function openHeading(item: OutlineItem) {
+    editor?.goTo(item.from);
+  }
+
+  async function addImages(images: File[]): Promise<string[]> {
+    const doc = workspace.doc;
+    if (!doc) return [];
+    try {
+      const snippets = await storeImages(doc, images, platform);
+      workspace.dismissError();
+      return snippets;
+    } catch (error) {
+      workspace.report(error);
+      return [];
+    }
+  }
 
   $effect(() => {
     // A new folder starts with the whole tree visible.
@@ -150,6 +267,8 @@
       'shift+o': () => workspace.openFolder(),
       n: () => workspace.newFile(),
       e: () => (mode = mode === 'live' ? 'source' : 'live'),
+      p: () => (quickOpen = !quickOpen),
+      'shift+f': showSearch,
       '\\': () => (sidebar = !sidebar)
     };
     const action = actions[shortcut];
@@ -230,6 +349,7 @@
           {t('mode.source')}
         </button>
       </div>
+      <ViewMenu values={view} ontoggle={(option: ViewOption) => (view[option] = !view[option])} />
       <ExportMenu disabled={!workspace.doc} busy={exporting} onexport={runExport} />
       <button
         type="button"
@@ -256,44 +376,87 @@
   <div class="body">
     {#if sidebar}
       <nav class="sidebar" aria-label={t('sidebar.label')}>
-        {#if workspace.root === null}
-          <p class="hint">{t('sidebar.empty')}</p>
-        {:else}
-          <h2 title={workspace.root}>{basename(workspace.root)}</h2>
-          {#if workspace.tree.length === 0}
-            <p class="hint">{t('sidebar.noFiles')}</p>
-          {:else}
-            <label class="filter">
-              <Icon name="search" size={14} />
-              <input
-                type="search"
-                placeholder={t('sidebar.filter')}
-                aria-label={t('sidebar.filter')}
-                bind:value={filter}
-              />
-            </label>
-            {#if visibleTree.length === 0}
-              <p class="hint">{t('sidebar.noMatch', { query: filter.trim() })}</p>
+        <div class="tabs" role="tablist">
+          {#each TABS as item (item.id)}
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab === item.id}
+              aria-label={t(item.label)}
+              title={item.id === 'search' ? tip(t(item.label), 'Mod+Shift+F') : t(item.label)}
+              onclick={() => (item.id === 'search' ? showSearch() : (tab = item.id))}
+            >
+              <Icon name={item.icon} size={16} />
+            </button>
+          {/each}
+        </div>
+
+        <div class="panel" role="tabpanel">
+          {#if tab === 'outline'}
+            {#if !workspace.doc}
+              <p class="hint">{t('outline.noDocument')}</p>
+            {:else if headings.length === 0}
+              <p class="hint">{t('outline.empty')}</p>
             {:else}
-              <FileTree
-                entries={visibleTree}
-                activePath={workspace.doc?.path ?? null}
-                onopen={(path) => workspace.openFile(path)}
-              />
+              <OutlinePanel items={headings} current={section} onselect={openHeading} />
+            {/if}
+          {:else if tab === 'search'}
+            {#if workspace.root === null}
+              <p class="hint">{t('search.noFolder')}</p>
+            {:else}
+              {#key workspace.root}
+                <SearchPanel
+                  focusRequest={searchFocus}
+                  onsearch={(query) => platform.searchFolder(workspace.root ?? '', query)}
+                  onopen={openMatch}
+                />
+              {/key}
+            {/if}
+          {:else if workspace.root === null}
+            <p class="hint">{t('sidebar.empty')}</p>
+          {:else}
+            <h2 title={workspace.root}>{basename(workspace.root)}</h2>
+            {#if workspace.tree.length === 0}
+              <p class="hint">{t('sidebar.noFiles')}</p>
+            {:else}
+              <label class="filter">
+                <Icon name="search" size={14} />
+                <input
+                  type="search"
+                  placeholder={t('sidebar.filter')}
+                  aria-label={t('sidebar.filter')}
+                  bind:value={filter}
+                />
+              </label>
+              {#if visibleTree.length === 0}
+                <p class="hint">{t('sidebar.noMatch', { query: filter.trim() })}</p>
+              {:else}
+                <FileTree
+                  entries={visibleTree}
+                  activePath={workspace.doc?.path ?? null}
+                  onopen={(path) => workspace.openFile(path)}
+                />
+              {/if}
             {/if}
           {/if}
-        {/if}
+        </div>
       </nav>
     {/if}
 
     <main>
       {#if workspace.doc}
         <Editor
+          bind:this={editor}
           docId={workspace.doc.id}
           text={workspace.doc.text}
           {mode}
+          cursor={startPosition()}
+          focusMode={view.focus}
+          typewriter={view.typewriter}
           {resolveImage}
           onchange={(text) => workspace.setText(text)}
+          oncursor={(position) => (cursor = position)}
+          onimages={addImages}
         />
       {:else}
         <Welcome
@@ -340,6 +503,15 @@
     </select>
   </footer>
 </div>
+
+{#if quickOpen}
+  <QuickOpen
+    {files}
+    recent={recentFiles}
+    onopen={(path) => workspace.openFile(path)}
+    onclose={() => (quickOpen = false)}
+  />
+{/if}
 
 <!-- Hidden on screen; the print stylesheet shows this instead of the app. -->
 <div id="print-root" class="senkron-doc">
@@ -500,9 +672,32 @@
   .no-sidebar .body {
     grid-template-columns: 1fr;
   }
+  .tabs {
+    display: flex;
+    gap: 0.15rem;
+    margin: 0 0.2rem 0.6rem;
+    padding: 2px;
+    border-radius: 7px;
+    background: var(--hover);
+  }
+  .tabs button {
+    flex: 1;
+    display: grid;
+    place-items: center;
+    padding: 0.25rem;
+    border: 0;
+    border-radius: 5px;
+    background: none;
+    color: var(--text-muted);
+  }
+  .tabs button[aria-selected='true'] {
+    background: var(--surface);
+    color: var(--text-strong);
+    box-shadow: 0 0 0 1px var(--border);
+  }
   .sidebar {
     overflow: auto;
-    padding: 0.6rem 0.4rem;
+    padding: 0.5rem 0.4rem;
     border-right: 1px solid var(--border);
     background: var(--chrome);
   }
