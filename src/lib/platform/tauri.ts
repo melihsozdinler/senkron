@@ -1,4 +1,4 @@
-import { invoke } from '@tauri-apps/api/core';
+import { convertFileSrc, invoke } from '@tauri-apps/api/core';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { ask, open, save } from '@tauri-apps/plugin-dialog';
 import { joinPath } from '$lib/core/paths';
@@ -40,6 +40,10 @@ export class TauriPlatform implements Platform {
 
   async writeTextFile(path: string, contents: string): Promise<void> {
     await invoke('write_text_file', { path, contents });
+  }
+
+  assetUrl(path: string): string {
+    return convertFileSrc(path);
   }
 
   async setTitle(title: string): Promise<void> {

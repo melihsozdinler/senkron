@@ -52,6 +52,10 @@ describe('MemoryPlatform', () => {
     expect(await no.confirm('sure?')).toBe(false);
   });
 
+  it('gives local files an asset URL', () => {
+    expect(new MemoryPlatform().assetUrl('/w/a.png')).toBe('asset://localhost/w/a.png');
+  });
+
   it('stores the title and runs the close handler', async () => {
     const platform = new MemoryPlatform();
     await platform.setTitle('Hello');

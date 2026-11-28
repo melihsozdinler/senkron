@@ -9,6 +9,8 @@ export const DEMO_FOLDER = '/demo';
 export const DEMO_FILES: Record<string, string> = {
   '/demo/Welcome.md':
     '# Welcome to Senkron\n\nThis is the browser preview. Files live in memory and are lost on reload.\n\n- Open a file from the sidebar\n- Edit it and press Cmd/Ctrl+S\n',
+  '/demo/Preview.md':
+    '# Live preview\n\nSome *italic*, **bold** and `code` with a [link](https://example.com).\n\n- [ ] First task\n- [x] Finished task\n- A plain bullet\n\n> A quote\n\n---\n\n![Blue box](data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMjAiIGhlaWdodD0iNDAiPjxyZWN0IHdpZHRoPSIxMjAiIGhlaWdodD0iNDAiIHJ4PSI4IiBmaWxsPSIjMmY1ZmQwIi8+PC9zdmc+)\n',
   '/demo/notes/Ideas.md': '# Ideas\n\n1. Export to PDF\n2. Image tools\n',
   '/demo/notes/Windows.md': '# CRLF file\r\n\r\nThis file uses Windows line endings.\r\n'
 };

@@ -21,7 +21,7 @@ test('opens a folder and shows a file in the editor', async ({ page }) => {
 
   await page.getByRole('button', { name: 'Open Folder' }).click();
   await expect(page.getByRole('heading', { name: 'demo' })).toBeVisible();
-  await expect(page.getByText('3 Markdown files')).toBeVisible();
+  await expect(page.getByText('4 Markdown files')).toBeVisible();
 
   await page.getByRole('button', { name: 'Welcome.md' }).click();
   await expect(editor(page)).toContainText('Welcome to Senkron');

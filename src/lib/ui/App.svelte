@@ -1,10 +1,11 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { docName } from '$lib/core/document';
+  import { imageUrl } from '$lib/core/images';
   import { basename } from '$lib/core/paths';
   import { describeFormat } from '$lib/core/text-format';
   import { countFiles } from '$lib/core/tree';
-  import Editor from '$lib/editor/Editor.svelte';
+  import Editor, { type EditorMode } from '$lib/editor/Editor.svelte';
   import type { Platform } from '$lib/platform/port';
   import { Workspace } from '$lib/state/workspace.svelte';
   import FileTree from './FileTree.svelte';
@@ -14,6 +15,12 @@
   // The platform is fixed for the lifetime of the app.
   // svelte-ignore state_referenced_locally
   const workspace = new Workspace(platform);
+
+  let mode = $state<EditorMode>('live');
+
+  const toggleMode = () => (mode = mode === 'live' ? 'source' : 'live');
+  const resolveImage = (target: string) =>
+    imageUrl(target, workspace.doc?.path ?? null, (path) => platform.assetUrl(path));
 
   onMount(() => {
     void platform.onBeforeClose(() => workspace.confirmDiscard());
@@ -35,6 +42,9 @@
     } else if (key === 'n' && !event.shiftKey) {
       event.preventDefault();
       void workspace.newFile();
+    } else if (key === 'e' && !event.shiftKey) {
+      event.preventDefault();
+      toggleMode();
     }
   }
 </script>
@@ -46,6 +56,15 @@
     <button type="button" onclick={() => workspace.openFolder()}>Open Folder</button>
     <button type="button" onclick={() => workspace.openFile()}>Open File</button>
     <button type="button" onclick={() => workspace.newFile()}>New</button>
+    <button
+      type="button"
+      class="toggle"
+      aria-pressed={mode === 'source'}
+      title="Show the Markdown source (Cmd/Ctrl+E)"
+      onclick={toggleMode}
+    >
+      Source
+    </button>
     <button type="button" class="primary" disabled={!workspace.doc} onclick={() => workspace.save()}>
       Save
     </button>
@@ -83,6 +102,8 @@
         <Editor
           docId={workspace.doc.id}
           text={workspace.doc.text}
+          {mode}
+          {resolveImage}
           onchange={(text) => workspace.setText(text)}
         />
       {:else}
@@ -147,8 +168,14 @@
     opacity: 0.5;
     cursor: default;
   }
-  .toolbar button.primary {
+  .toolbar button.toggle {
     margin-left: auto;
+  }
+  .toolbar button.toggle[aria-pressed='true'] {
+    background: var(--selection);
+    border-color: var(--accent);
+  }
+  .toolbar button.primary {
     border-color: var(--accent);
     background: var(--accent);
     color: var(--on-accent);

@@ -64,6 +64,10 @@ export class MemoryPlatform implements Platform {
     this.writes.push({ path, contents });
   }
 
+  assetUrl(path: string): string {
+    return `asset://localhost${path}`;
+  }
+
   async setTitle(title: string): Promise<void> {
     this.title = title;
     // In the browser preview the tab title stands in for the window title.

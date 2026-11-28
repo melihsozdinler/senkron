@@ -30,15 +30,18 @@ export default defineConfig({
       include: ['src/lib/**/*.{ts,svelte}'],
       exclude: [
         'src/lib/**/*.test.ts',
-        // CodeMirror needs a real browser layout engine; covered by Playwright.
-        'src/lib/editor/**'
+        // These need a real browser layout engine; covered by Playwright.
+        'src/lib/editor/Editor.svelte',
+        'src/lib/editor/theme.ts',
+        'src/lib/editor/preview/widgets.ts'
       ],
       thresholds: {
         lines: 80,
         functions: 80,
         branches: 80,
         statements: 80,
-        'src/lib/core/**': { lines: 90, functions: 90, branches: 90, statements: 90 }
+        'src/lib/core/**': { lines: 90, functions: 90, branches: 90, statements: 90 },
+        'src/lib/editor/preview/compute.ts': { lines: 90, functions: 90, branches: 85, statements: 90 }
       }
     }
   }

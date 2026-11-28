@@ -1,0 +1,315 @@
+import { markdown, markdownLanguage } from '@codemirror/lang-markdown';
+import { EditorState } from '@codemirror/state';
+import { describe, expect, it } from 'vitest';
+import { computePreview, toggleTaskMarker, type PreviewItem } from './compute';
+
+/**
+ * Builds a state from `source`, where `|` marks the cursor (or two of them
+ * mark a selection). Without a `|` the cursor sits on an extra last line,
+ * away from everything.
+ */
+function preview(source: string) {
+  let doc = source;
+  let anchor: number;
+  let head: number;
+  const first = source.indexOf('|');
+  if (first < 0) {
+    doc = `${source}\n\nend`;
+    anchor = head = doc.length;
+  } else {
+    const second = source.indexOf('|', first + 1);
+    doc = source.replaceAll('|', '');
+    anchor = first;
+    head = second < 0 ? first : second - 1;
+  }
+  const state = EditorState.create({
+    doc,
+    selection: { anchor, head },
+    extensions: [markdown({ base: markdownLanguage })]
+  });
+  const items = computePreview(state);
+  const text = (item: { from: number; to: number }) => doc.slice(item.from, item.to);
+  return {
+    items,
+    hidden: items.filter((i) => i.type === 'hide').map(text),
+    marks: items
+      .filter((i): i is Extract<PreviewItem, { type: 'mark' }> => i.type === 'mark')
+      .map((i) => [i.class, text(i)]),
+    lines: items
+      .filter((i): i is Extract<PreviewItem, { type: 'line' }> => i.type === 'line')
+      .map((i) => [i.class, doc.slice(i.pos, doc.indexOf('\n', i.pos) < 0 ? undefined : doc.indexOf('\n', i.pos))]),
+    widgets: items
+      .filter((i): i is Extract<PreviewItem, { type: 'widget' }> => i.type === 'widget')
+      .map((i) => ({ ...i.widget, replaces: text(i) }))
+  };
+}
+
+describe('headings', () => {
+  it('styles the line and hides the marker with its space', () => {
+    const result = preview('## Title');
+    expect(result.lines).toEqual([['cm-md-h2', '## Title']]);
+    expect(result.hidden).toEqual(['## ']);
+  });
+
+  it('shows the marker while the cursor is on the line', () => {
+    const result = preview('## Tit|le');
+    expect(result.lines).toEqual([['cm-md-h2', '## Title']]);
+    expect(result.hidden).toEqual([]);
+  });
+
+  it('hides a closing marker too', () => {
+    expect(preview('# Title #').hidden).toEqual(['# ', '#']);
+  });
+
+  it.each([1, 2, 3, 4, 5, 6])('recognises level %i', (level) => {
+    expect(preview(`${'#'.repeat(level)} T`).lines).toEqual([
+      [`cm-md-h${level}`, `${'#'.repeat(level)} T`]
+    ]);
+  });
+
+  it('handles underlined headings', () => {
+    const result = preview('Title\n=====');
+    expect(result.lines).toEqual([['cm-md-h1', 'Title']]);
+    expect(result.hidden).toEqual(['=====']);
+    expect(preview('Ti|tle\n-----').hidden).toEqual([]);
+  });
+});
+
+describe('inline formatting', () => {
+  it('hides emphasis, strong and strikethrough markers', () => {
+    expect(preview('a *b* **c** ~~d~~').hidden).toEqual(['*', '*', '**', '**', '~~', '~~']);
+  });
+
+  it('shows only the markers of the element under the cursor', () => {
+    expect(preview('a *b|* **c**').hidden).toEqual(['**', '**']);
+  });
+
+  it('treats the edge of an element as inside it', () => {
+    expect(preview('a |*b* c').hidden).toEqual([]);
+    expect(preview('a *b*| c').hidden).toEqual([]);
+    expect(preview('a *b* |c').hidden).toEqual(['*', '*']);
+  });
+
+  it('shows markers of everything a selection covers', () => {
+    expect(preview('|*a* **b**| *c*').hidden).toEqual(['*', '*']);
+  });
+
+  it('shows nested markers together', () => {
+    expect(preview('**a *b* c**').hidden).toEqual(['**', '*', '*', '**']);
+    expect(preview('**a *b|* c**').hidden).toEqual([]);
+    expect(preview('**a| *b* c**').hidden).toEqual(['*', '*']);
+  });
+
+  it('styles inline code and hides its backticks', () => {
+    const result = preview('use `npm test` now');
+    expect(result.marks).toEqual([['cm-md-code', '`npm test`']]);
+    expect(result.hidden).toEqual(['`', '`']);
+    expect(preview('use `npm| test` now').hidden).toEqual([]);
+  });
+});
+
+describe('links', () => {
+  it('shows only the link text', () => {
+    const result = preview('see [the docs](https://x.dev "Docs") here');
+    expect(result.marks).toEqual([['cm-md-link', 'the docs']]);
+    expect(result.hidden).toEqual(['[', '](https://x.dev "Docs")']);
+  });
+
+  it('shows the full source under the cursor but keeps the styling', () => {
+    const result = preview('see [the| docs](https://x.dev) here');
+    expect(result.hidden).toEqual([]);
+    expect(result.marks).toEqual([['cm-md-link', 'the docs']]);
+  });
+
+  it('handles reference links', () => {
+    expect(preview('[text][ref]\n\n[ref]: https://x.dev').hidden).toEqual(['[', '][ref]']);
+  });
+
+  it('handles formatting inside the link text', () => {
+    expect(preview('[**bold**](u)').hidden.sort()).toEqual(['**', '**', '[', '](u)']);
+  });
+
+  it('handles links with empty text', () => {
+    const result = preview('[](u)');
+    expect(result.marks).toEqual([]);
+    expect(result.hidden).toEqual(['[', '](u)']);
+  });
+
+  it('hides the angle brackets of an autolink', () => {
+    const result = preview('<https://x.dev>');
+    expect(result.marks).toEqual([['cm-md-link', 'https://x.dev']]);
+    expect(result.hidden).toEqual(['<', '>']);
+    expect(preview('<https://x|.dev>').hidden).toEqual([]);
+  });
+});
+
+describe('images', () => {
+  it('replaces the source with the image', () => {
+    const result = preview('![A *cat*](img/cat.png "Cat")');
+    expect(result.widgets).toEqual([
+      { kind: 'image', target: 'img/cat.png', alt: 'A *cat*', replaces: '![A *cat*](img/cat.png "Cat")' }
+    ]);
+    // Nothing inside the replaced image is decorated separately.
+    expect(result.hidden).toEqual([]);
+  });
+
+  it('keeps the source visible with the image after it while editing', () => {
+    expect(preview('![cat](c|at.png)').widgets).toEqual([
+      { kind: 'image', target: 'cat.png', alt: 'cat', replaces: '' }
+    ]);
+  });
+
+  it('shows an image inside a link', () => {
+    const result = preview('[![logo](l.png)](https://x.dev)');
+    expect(result.widgets).toHaveLength(1);
+    expect(result.hidden).toEqual(['[', '](https://x.dev)']);
+  });
+
+  it('leaves reference-style images as text', () => {
+    expect(preview('![cat][ref]\n\n[ref]: cat.png').widgets).toEqual([]);
+  });
+});
+
+describe('block quotes', () => {
+  it('styles every line and hides the markers', () => {
+    const result = preview('> one\n> two');
+    expect(result.lines).toEqual([
+      ['cm-md-quote', '> one'],
+      ['cm-md-quote', '> two']
+    ]);
+    expect(result.hidden).toEqual(['> ', '> ']);
+  });
+
+  it('shows the marker on the line being edited only', () => {
+    expect(preview('> on|e\n> two').hidden).toEqual(['> ']);
+  });
+
+  it('styles a nested quote line once', () => {
+    const result = preview('> > deep');
+    expect(result.lines).toEqual([['cm-md-quote', '> > deep']]);
+    expect(result.hidden).toEqual(['> ', '> ']);
+  });
+
+  it('hides a marker that has no space after it', () => {
+    expect(preview('>tight').hidden).toEqual(['>']);
+  });
+});
+
+describe('lists', () => {
+  it('draws bullets for unordered lists', () => {
+    const result = preview('- one\n* two\n+ three');
+    expect(result.widgets.map((w) => [w.kind, w.replaces])).toEqual([
+      ['bullet', '-'],
+      ['bullet', '*'],
+      ['bullet', '+']
+    ]);
+  });
+
+  it('keeps the marker on the line being edited', () => {
+    expect(preview('- on|e\n- two').widgets).toHaveLength(1);
+  });
+
+  it('keeps the numbers of ordered lists', () => {
+    const result = preview('1. one\n2. two');
+    expect(result.widgets).toEqual([]);
+    expect(result.marks).toEqual([
+      ['cm-md-list-mark', '1.'],
+      ['cm-md-list-mark', '2.']
+    ]);
+  });
+
+  it('draws nested bullets', () => {
+    expect(preview('- a\n  - b').widgets).toHaveLength(2);
+  });
+});
+
+describe('task lists', () => {
+  it('shows a checkbox in place of the bullet and marker', () => {
+    const result = preview('- [ ] todo\n- [x] done');
+    expect(result.widgets).toEqual([
+      { kind: 'checkbox', checked: false, replaces: '[ ]' },
+      { kind: 'checkbox', checked: true, replaces: '[x]' }
+    ]);
+    expect(result.hidden).toEqual(['- ', '- ']);
+    expect(result.marks).toEqual([['cm-md-task-done', 'done']]);
+  });
+
+  it('accepts an upper-case X', () => {
+    expect(preview('- [X] done').widgets[0]).toMatchObject({ kind: 'checkbox', checked: true });
+  });
+
+  it('keeps the checkbox while editing the task text', () => {
+    const result = preview('- [ ] to|do');
+    expect(result.widgets).toEqual([{ kind: 'checkbox', checked: false, replaces: '[ ]' }]);
+    expect(result.hidden).toEqual([]);
+  });
+
+  it('shows the marker source when the cursor is on it', () => {
+    expect(preview('- [|x] done').widgets).toEqual([]);
+  });
+
+  it('works in ordered lists', () => {
+    const result = preview('1. [ ] todo');
+    expect(result.widgets).toHaveLength(1);
+    expect(result.hidden).toEqual(['1. ']);
+  });
+});
+
+describe('rules and code blocks', () => {
+  it('draws a horizontal rule', () => {
+    expect(preview('a\n\n---\n\nb').widgets).toEqual([{ kind: 'rule', replaces: '---' }]);
+    expect(preview('a\n\n--|-\n\nb').widgets).toEqual([]);
+  });
+
+  it('styles every line of a fenced code block and hides nothing in it', () => {
+    const result = preview('```js\nconst a = `x`;\n```');
+    expect(result.lines).toEqual([
+      ['cm-md-codeblock', '```js'],
+      ['cm-md-codeblock', 'const a = `x`;'],
+      ['cm-md-codeblock', '```']
+    ]);
+    expect(result.hidden).toEqual([]);
+  });
+
+  it('leaves Markdown inside code alone', () => {
+    const result = preview('```\n# not a heading *x*\n```');
+    expect(result.hidden).toEqual([]);
+    expect(result.widgets).toEqual([]);
+  });
+
+  it('styles indented code blocks', () => {
+    expect(preview('text\n\n    code').lines).toEqual([['cm-md-codeblock', '    code']]);
+  });
+});
+
+describe('whole documents', () => {
+  it('returns nothing for plain text or an empty document', () => {
+    expect(preview('just words').items).toEqual([]);
+    expect(preview('|').items).toEqual([]);
+  });
+
+  it('never produces an empty or backwards range', () => {
+    const { items } = preview(
+      '# H\n\n> q *e*\n\n- [x] t\n- b\n\n---\n\n[l](u) ![i](p.png) `c` <https://a.b>\n\n```\nx\n```'
+    );
+    for (const item of items) {
+      if (item.type === 'hide' || item.type === 'mark') expect(item.to).toBeGreaterThan(item.from);
+      if (item.type === 'widget') expect(item.to).toBeGreaterThanOrEqual(item.from);
+    }
+    expect(items.length).toBeGreaterThan(15);
+  });
+});
+
+describe('toggleTaskMarker', () => {
+  it('flips a marker', () => {
+    expect(toggleTaskMarker('[ ]')).toBe('[x]');
+    expect(toggleTaskMarker('[x]')).toBe('[ ]');
+    expect(toggleTaskMarker('[X]')).toBe('[ ]');
+  });
+
+  it('refuses anything else', () => {
+    expect(toggleTaskMarker('[y]')).toBeNull();
+    expect(toggleTaskMarker('abc')).toBeNull();
+    expect(toggleTaskMarker('[]')).toBeNull();
+  });
+});

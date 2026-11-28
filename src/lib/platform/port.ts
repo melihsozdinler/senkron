@@ -19,6 +19,9 @@ export interface Platform {
   readTextFile(path: string): Promise<string>;
   writeTextFile(path: string, contents: string): Promise<void>;
 
+  /** A URL the webview can load the local file at `path` from. */
+  assetUrl(path: string): string;
+
   setTitle(title: string): Promise<void>;
   /** `handler` resolves to true when the window may close. */
   onBeforeClose(handler: () => Promise<boolean>): Promise<void>;

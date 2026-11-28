@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   invoke: vi.fn(),
+  convertFileSrc: vi.fn(),
   open: vi.fn(),
   save: vi.fn(),
   ask: vi.fn(),
@@ -9,7 +10,10 @@ const mocks = vi.hoisted(() => ({
   onCloseRequested: vi.fn()
 }));
 
-vi.mock('@tauri-apps/api/core', () => ({ invoke: mocks.invoke }));
+vi.mock('@tauri-apps/api/core', () => ({
+  invoke: mocks.invoke,
+  convertFileSrc: mocks.convertFileSrc
+}));
 vi.mock('@tauri-apps/plugin-dialog', () => ({
   open: mocks.open,
   save: mocks.save,
@@ -64,6 +68,12 @@ describe('TauriPlatform', () => {
       path: '/w/a.md',
       contents: 'new'
     });
+  });
+
+  it('converts file paths to asset URLs', () => {
+    mocks.convertFileSrc.mockReturnValue('asset://localhost/w/a.png');
+    expect(platform.assetUrl('/w/a.png')).toBe('asset://localhost/w/a.png');
+    expect(mocks.convertFileSrc).toHaveBeenCalledWith('/w/a.png');
   });
 
   it('sets the window title', async () => {

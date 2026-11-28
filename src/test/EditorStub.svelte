@@ -3,15 +3,19 @@
   interface Props {
     docId: number;
     text: string;
+    mode: string;
+    resolveImage: (target: string) => string | null;
     onchange: (text: string) => void;
   }
 
-  let { docId, text, onchange }: Props = $props();
+  let { docId, text, mode, resolveImage, onchange }: Props = $props();
 </script>
 
 <textarea
   aria-label="Markdown editor"
   data-doc-id={docId}
+  data-mode={mode}
+  data-image={resolveImage('pic.png') ?? ''}
   value={text}
   oninput={(event) => onchange(event.currentTarget.value)}
 ></textarea>

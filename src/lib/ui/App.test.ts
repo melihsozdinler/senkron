@@ -84,6 +84,29 @@ describe('App', () => {
     expect(await screen.findByRole('heading', { name: 'w' })).toBeInTheDocument();
   });
 
+  it('switches between live preview and source', async () => {
+    setup();
+    await click('Open File');
+    await waitFor(() => expect(editor().dataset.mode).toBe('live'));
+    const toggle = screen.getByRole('button', { name: 'Source' });
+    expect(toggle).toHaveAttribute('aria-pressed', 'false');
+
+    await fireEvent.click(toggle);
+    expect(editor().dataset.mode).toBe('source');
+    expect(toggle).toHaveAttribute('aria-pressed', 'true');
+
+    await shortcut('e');
+    expect(editor().dataset.mode).toBe('live');
+  });
+
+  it('resolves images relative to the open document', async () => {
+    setup();
+    await click('Open File');
+    await waitFor(() => expect(editor().dataset.image).toBe('asset://localhost/w/pic.png'));
+    await click('New');
+    await waitFor(() => expect(editor().dataset.image).toBe(''));
+  });
+
   it('ignores unrelated keys', async () => {
     const platform = setup();
     await fireEvent.keyDown(window, { key: 's' });

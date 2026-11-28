@@ -6,6 +6,8 @@
   --surface: #ffffff;
   --chrome: #f5f5f4;
   --border: #e2e1de;
+  --border-strong: #c9c7c2;
+  --code-bg: #f1f0ee;
   --hover: #ebeae7;
   --selection: #d9e6ff;
   --text: #2b2a28;
@@ -23,6 +25,8 @@
     --surface: #1c1c1b;
     --chrome: #232322;
     --border: #353533;
+    --border-strong: #4d4c49;
+    --code-bg: #2a2a28;
     --hover: #2e2e2c;
     --selection: #2b3f6b;
     --text: #dddbd6;

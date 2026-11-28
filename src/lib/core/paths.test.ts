@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { basename, dirname, isInside, isMarkdownPath, joinPath } from './paths';
+import {
+  basename,
+  dirname,
+  isAbsolutePath,
+  isInside,
+  isMarkdownPath,
+  joinPath,
+  resolvePath
+} from './paths';
 
 describe('basename', () => {
   it.each([
@@ -59,5 +67,28 @@ describe('isMarkdownPath', () => {
 
   it.each(['a.txt', 'md', '.md', '/x/readme', 'a.md.bak'])('rejects %s', (path) => {
     expect(isMarkdownPath(path)).toBe(false);
+  });
+});
+
+describe('isAbsolutePath', () => {
+  it.each(['/a', '\\a', 'C:\\a', 'c:/a'])('accepts %s', (path) => {
+    expect(isAbsolutePath(path)).toBe(true);
+  });
+  it.each(['a', './a', '../a', 'C:a', ''])('rejects %s', (path) => {
+    expect(isAbsolutePath(path)).toBe(false);
+  });
+});
+
+describe('resolvePath', () => {
+  it.each([
+    ['/a/b', 'c.png', '/a/b/c.png'],
+    ['/a/b', './c/../d.png', '/a/b/d.png'],
+    ['/a/b', '../../c.png', '/c.png'],
+    ['/a', '../../../c.png', '/c.png'],
+    ['/a/b/', 'c//d.png', '/a/b/c/d.png'],
+    ['C:\\a\\b', '..\\c.png', 'C:\\a\\c.png'],
+    ['C:\\a', 'img/c.png', 'C:\\a\\img\\c.png']
+  ])('%s + %s -> %s', (dir, relative, expected) => {
+    expect(resolvePath(dir, relative)).toBe(expected);
   });
 });

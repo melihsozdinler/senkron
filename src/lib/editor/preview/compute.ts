@@ -1,0 +1,215 @@
+import { ensureSyntaxTree, syntaxTree } from '@codemirror/language';
+import type { EditorState } from '@codemirror/state';
+import type { SyntaxNode } from '@lezer/common';
+
+/**
+ * Live preview as plain data. `computePreview` reads the Markdown syntax
+ * tree and the selection and says what to hide, style or replace. It builds
+ * no DOM, so it is unit tested without a browser; `extension.ts` turns the
+ * result into CodeMirror decorations.
+ *
+ * Markup is hidden only while the selection is away from it, so moving the
+ * cursor onto an element always shows its source again. The document text
+ * itself is never changed.
+ */
+
+export type PreviewWidget =
+  | { kind: 'image'; target: string; alt: string }
+  | { kind: 'bullet' }
+  | { kind: 'checkbox'; checked: boolean }
+  | { kind: 'rule' };
+
+export type PreviewItem =
+  /** Hide the source text in this range. */
+  | { type: 'hide'; from: number; to: number }
+  /** Add a CSS class to the line starting at `pos`. */
+  | { type: 'line'; pos: number; class: string }
+  /** Add a CSS class to the text in this range. */
+  | { type: 'mark'; from: number; to: number; class: string }
+  /** Show a widget in place of this range (after it when `from === to`). */
+  | { type: 'widget'; from: number; to: number; widget: PreviewWidget };
+
+/** How long to wait for the parser before working with a partial tree. */
+const PARSE_BUDGET_MS = 50;
+
+export function computePreview(state: EditorState): PreviewItem[] {
+  const tree = ensureSyntaxTree(state, state.doc.length, PARSE_BUDGET_MS) ?? syntaxTree(state);
+  const doc = state.doc;
+  const items: PreviewItem[] = [];
+  const lineClasses = new Set<string>();
+
+  /** True when any selection range touches [from, to]. */
+  const touches = (from: number, to: number) =>
+    state.selection.ranges.some((range) => range.from <= to && range.to >= from);
+  const lineActive = (pos: number) => {
+    const line = doc.lineAt(pos);
+    return touches(line.from, line.to);
+  };
+  const nodeActive = (node: SyntaxNode) => touches(node.from, node.to);
+
+  const hide = (from: number, to: number) => {
+    if (to > from) items.push({ type: 'hide', from, to });
+  };
+  const mark = (from: number, to: number, cls: string) => {
+    if (to > from) items.push({ type: 'mark', from, to, class: cls });
+  };
+  const classLines = (from: number, to: number, cls: string) => {
+    for (let pos = from; pos <= to; ) {
+      const line = doc.lineAt(pos);
+      const key = `${line.from}:${cls}`;
+      if (!lineClasses.has(key)) {
+        lineClasses.add(key);
+        items.push({ type: 'line', pos: line.from, class: cls });
+      }
+      pos = line.to + 1;
+    }
+  };
+  /** End of the run of spaces and tabs that starts at `pos`, within its line. */
+  const skipSpaces = (pos: number, limit = Infinity) => {
+    const lineEnd = doc.lineAt(pos).to;
+    let end = pos;
+    while (end < lineEnd && end - pos < limit && /[ \t]/.test(doc.sliceString(end, end + 1))) end++;
+    return end;
+  };
+
+  tree.iterate({
+    enter(ref) {
+      const name = ref.name;
+
+      if (name.startsWith('ATXHeading')) {
+        classLines(ref.from, ref.from, `cm-md-h${name.slice(-1)}`);
+        return;
+      }
+      if (name.startsWith('SetextHeading')) {
+        classLines(ref.from, ref.from, `cm-md-h${name.slice(-1)}`);
+        return;
+      }
+
+      switch (name) {
+        case 'HeaderMark': {
+          const heading = ref.node.parent;
+          if (!heading) return;
+          if (heading.name.startsWith('Setext')) {
+            if (!nodeActive(heading)) hide(ref.from, ref.to);
+          } else if (!lineActive(ref.from)) {
+            hide(ref.from, skipSpaces(ref.to));
+          }
+          return;
+        }
+
+        case 'EmphasisMark':
+        case 'StrikethroughMark': {
+          const parent = ref.node.parent;
+          if (parent && !nodeActive(parent)) hide(ref.from, ref.to);
+          return;
+        }
+
+        case 'InlineCode':
+          mark(ref.from, ref.to, 'cm-md-code');
+          return;
+
+        case 'CodeMark': {
+          const parent = ref.node.parent;
+          if (parent?.name === 'InlineCode' && !nodeActive(parent)) hide(ref.from, ref.to);
+          return;
+        }
+
+        case 'Link': {
+          const marks = ref.node.getChildren('LinkMark');
+          if (marks.length < 2) return;
+          mark(marks[0].to, marks[1].from, 'cm-md-link');
+          if (!nodeActive(ref.node)) {
+            hide(marks[0].from, marks[0].to);
+            // Everything after the link text: `](url "title")` or `][label]`.
+            hide(marks[1].from, ref.to);
+          }
+          return;
+        }
+
+        case 'Autolink': {
+          const url = ref.node.getChild('URL');
+          if (!url) return;
+          mark(url.from, url.to, 'cm-md-link');
+          if (!nodeActive(ref.node)) {
+            hide(ref.from, url.from);
+            hide(url.to, ref.to);
+          }
+          return;
+        }
+
+        case 'Image': {
+          const url = ref.node.getChild('URL');
+          const marks = ref.node.getChildren('LinkMark');
+          if (!url || marks.length < 2) return;
+          const widget: PreviewWidget = {
+            kind: 'image',
+            target: doc.sliceString(url.from, url.to),
+            alt: doc.sliceString(marks[0].to, marks[1].from)
+          };
+          // While being edited the source stays visible with the image after it.
+          const from = nodeActive(ref.node) ? ref.to : ref.from;
+          items.push({ type: 'widget', from, to: ref.to, widget });
+          return false;
+        }
+
+        case 'Blockquote':
+          classLines(ref.from, ref.to, 'cm-md-quote');
+          return;
+
+        case 'QuoteMark':
+          if (!lineActive(ref.from)) hide(ref.from, skipSpaces(ref.to, 1));
+          return;
+
+        case 'ListMark': {
+          if (lineActive(ref.from)) return;
+          const item = ref.node.parent;
+          const task = item?.getChild('Task');
+          if (task) {
+            // The checkbox stands in for the bullet.
+            hide(ref.from, task.from);
+          } else if (item?.parent?.name === 'BulletList') {
+            items.push({ type: 'widget', from: ref.from, to: ref.to, widget: { kind: 'bullet' } });
+          } else {
+            mark(ref.from, ref.to, 'cm-md-list-mark');
+          }
+          return;
+        }
+
+        case 'TaskMarker': {
+          const checked = /x/i.test(doc.sliceString(ref.from, ref.to));
+          const task = ref.node.parent;
+          if (checked && task) mark(skipSpaces(ref.to), task.to, 'cm-md-task-done');
+          if (!touches(ref.from, ref.to)) {
+            items.push({
+              type: 'widget',
+              from: ref.from,
+              to: ref.to,
+              widget: { kind: 'checkbox', checked }
+            });
+          }
+          return;
+        }
+
+        case 'HorizontalRule':
+          if (!lineActive(ref.from)) {
+            items.push({ type: 'widget', from: ref.from, to: ref.to, widget: { kind: 'rule' } });
+          }
+          return;
+
+        case 'FencedCode':
+        case 'CodeBlock':
+          classLines(ref.from, ref.to, 'cm-md-codeblock');
+          return;
+      }
+    }
+  });
+
+  return items;
+}
+
+/** The task marker with its state flipped, or null when `text` is not one. */
+export function toggleTaskMarker(text: string): string | null {
+  if (text === '[ ]') return '[x]';
+  if (/^\[x\]$/i.test(text)) return '[ ]';
+  return null;
+}

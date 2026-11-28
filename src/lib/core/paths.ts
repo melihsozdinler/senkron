@@ -41,3 +41,20 @@ export function isMarkdownPath(path: string): boolean {
   if (dot <= 0) return false;
   return MARKDOWN_EXTENSIONS.includes(name.slice(dot + 1).toLowerCase());
 }
+
+export function isAbsolutePath(path: string): boolean {
+  return /^([\\/]|[A-Za-z]:[\\/])/.test(path);
+}
+
+/** Resolves `relative` (which may contain `.` and `..`) against the absolute folder `dir`. */
+export function resolvePath(dir: string, relative: string): string {
+  const separator = dir.includes('\\') && !dir.includes('/') ? '\\' : '/';
+  const [root, ...rest] = dir.split(SEPARATORS);
+  const stack = rest.filter((segment) => segment !== '');
+  for (const segment of relative.split(SEPARATORS)) {
+    if (segment === '' || segment === '.') continue;
+    if (segment === '..') stack.pop();
+    else stack.push(segment);
+  }
+  return root + separator + stack.join(separator);
+}
