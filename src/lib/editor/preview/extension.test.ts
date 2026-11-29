@@ -1,7 +1,10 @@
-import { EditorState } from '@codemirror/state';
+import { EditorSelection, EditorState } from '@codemirror/state';
+import { ensureSyntaxTree } from '@codemirror/language';
 import { EditorView, type DecorationSet } from '@codemirror/view';
 import { markdownSupport } from './language';
+import fc from 'fast-check';
 import { describe, expect, it, vi } from 'vitest';
+import { refreshPreview } from './refresh';
 import { buildDecorations, livePreview } from './extension';
 import {
   BulletWidget,
@@ -122,5 +125,144 @@ describe('widget equality', () => {
     const table = { header: ['a'], align: [null], rows: [['1']] };
     expect(new TableWidget(table).eq(new TableWidget({ ...table }))).toBe(true);
     expect(new TableWidget(table).eq(new TableWidget({ ...table, rows: [] }))).toBe(false);
+  });
+});
+
+describe('moving the selection', () => {
+  const context = { resolveImage: (target: string) => `asset://${target}` };
+  const field = (state: EditorState) => state.facet(EditorView.decorations);
+  /** The decorations a state shows, in a form two states can be compared by. */
+  function shown(state: EditorState) {
+    const sets = field(state).map((set) => (typeof set === 'function' ? null : set));
+    return sets.flatMap((set) =>
+      set
+        ? describeSet(set).map((item) => ({
+            from: item.from,
+            to: item.to,
+            class: item.class,
+            widget: (item.widget as object | undefined)?.constructor.name
+          }))
+        : []
+    );
+  }
+  const create = (doc: string, anchor: number, head = anchor) =>
+    EditorState.create({
+      doc,
+      selection: { anchor, head },
+      extensions: [markdownSupport(), livePreview(context)]
+    });
+
+  it('shows the same as drawing everything again, wherever the selection goes', () => {
+    const blocks = [
+      '# Title',
+      'Plain *emphasis* and **strong** with `code`.',
+      'A [link](https://example.com) and ![pic](a.png)',
+      '- one\n- [ ] two\n  - nested *item*',
+      '> quoted *text*\n> more',
+      '---',
+      'Setext\n======',
+      '```js\nconst a = 1;\n```',
+      '```mermaid\ngraph TD\n```',
+      '| a | b |\n|---|---|\n| 1 | 2 |',
+      '$$\nx^2\n$$',
+      'Inline $x$ math',
+      '1. first\n2. second',
+      ''
+    ];
+    const document = fc.array(fc.constantFrom(...blocks), { minLength: 1, maxLength: 8 });
+    const places = fc.array(
+      fc.tuple(
+        fc.double({ min: 0, max: 1, noNaN: true }),
+        fc.double({ min: 0, max: 1, noNaN: true })
+      ),
+      {
+        minLength: 1,
+        maxLength: 6
+      }
+    );
+    fc.assert(
+      fc.property(document, fc.constantFrom('\n\n', '\n'), places, (parts, joint, moves) => {
+        const doc = parts.join(joint);
+        let state = create(doc, 0);
+        for (const [a, b] of moves) {
+          const anchor = Math.round(a * doc.length);
+          const head = Math.round(b * doc.length);
+          state = state.update({ selection: { anchor, head } }).state;
+          expect(shown(state)).toEqual(shown(create(doc, anchor, head)));
+        }
+      }),
+      { numRuns: 300 }
+    );
+  });
+
+  it('handles several cursors', () => {
+    const doc = '# One\n\n*two*\n\n- three\n\n**four**';
+    const ranges = [doc.indexOf('two'), doc.indexOf('four')];
+    const moved = create(doc, 0).update({ selection: { anchor: ranges[0] } }).state;
+    const multi = EditorState.create({
+      doc,
+      extensions: [
+        markdownSupport(),
+        livePreview(context),
+        EditorState.allowMultipleSelections.of(true)
+      ]
+    });
+    const both = multi.update({
+      selection: EditorSelection.create([
+        EditorSelection.cursor(ranges[0]),
+        EditorSelection.cursor(ranges[1])
+      ])
+    }).state;
+    const fresh = EditorState.create({
+      doc,
+      selection: both.selection,
+      extensions: [
+        markdownSupport(),
+        livePreview(context),
+        EditorState.allowMultipleSelections.of(true)
+      ]
+    });
+    expect(shown(both)).toEqual(shown(fresh));
+    expect(shown(moved).length).toBeGreaterThan(0);
+  });
+
+  it('leaves the decorations alone when nothing relevant changed, and redraws on request', () => {
+    const state = create('# A\n\n![p](https://example.com/a.png)\n\nend', 0);
+    const set = field(state)[0];
+    expect(field(state.update({}).state)[0]).toBe(set);
+    const refreshed = state.update({ effects: refreshPreview.of(null) }).state;
+    expect(field(refreshed)[0]).not.toBe(set);
+    expect(shown(refreshed)).toEqual(shown(state));
+  });
+
+  it('works out only the blocks around the selection in a long document', () => {
+    const doc = Array.from({ length: 2000 }, (_, i) => `Paragraph ${i} with *emphasis*.`).join(
+      '\n\n'
+    );
+    // Let the parser finish first: on a slow run it would otherwise stop
+    // part-way, and the two sides would be working from different trees.
+    const parsed = (state: EditorState) => {
+      ensureSyntaxTree(state, doc.length, 30_000);
+      return state;
+    };
+    let state = parsed(create(doc, 0));
+    const positions = Array.from({ length: 200 }, (_, i) => (i * 997) % doc.length);
+
+    let started = performance.now();
+    for (const anchor of positions) state = state.update({ selection: { anchor } }).state;
+    const moving = performance.now() - started;
+
+    started = performance.now();
+    for (const anchor of positions.slice(0, 20)) {
+      buildDecorations(state.update({ selection: { anchor } }).state, context);
+    }
+    const redrawing = ((performance.now() - started) / 20) * positions.length;
+
+    // Compared with each other, so a busy machine slows both alike.
+    expect(moving).toBeLessThan(redrawing / 5);
+    const fresh = parsed(create(doc, state.selection.main.head));
+    expect(describeSet(field(state)[0] as DecorationSet)).toHaveLength(
+      describeSet(buildDecorations(fresh, context)).length
+    );
   });
 });

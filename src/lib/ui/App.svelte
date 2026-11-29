@@ -139,7 +139,10 @@
     workspace.doc ? describeStats(textStats(workspace.doc.text), i18n.language) : ''
   );
 
-  const headings = $derived(workspace.doc ? outline(workspace.doc.text) : []);
+  // Parsing the whole document for its headings is only worth it while they are on show.
+  const headings = $derived(
+    workspace.doc && sidebar && tab === 'outline' ? outline(workspace.doc.text) : []
+  );
   const section = $derived(currentHeading(headings, cursor));
   const files = $derived(
     workspace.root === null ? null : flattenTree(workspace.tree, workspace.root)

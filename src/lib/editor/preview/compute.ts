@@ -36,8 +36,55 @@ export type PreviewItem =
 /** How long to wait for the parser before working with a partial tree. */
 const PARSE_BUDGET_MS = 50;
 
-export function computePreview(state: EditorState): PreviewItem[] {
-  const tree = ensureSyntaxTree(state, state.doc.length, PARSE_BUDGET_MS) ?? syntaxTree(state);
+/** The syntax tree the preview works from: complete when parsing is quick enough. */
+export function previewTree(state: EditorState) {
+  return ensureSyntaxTree(state, state.doc.length, PARSE_BUDGET_MS) ?? syntaxTree(state);
+}
+
+/**
+ * The stretches of the document whose preview depends on where the selection
+ * is. Markup is shown or hidden by block (a paragraph, a list, a table…) and
+ * by line, so each stretch is the selected lines widened to whole blocks.
+ */
+export function selectionRegions(state: EditorState): { from: number; to: number }[] {
+  const tree = previewTree(state);
+  const doc = state.doc;
+  /** The top-level block around `pos`, looked for on one side of it. */
+  const blockAt = (pos: number, side: -1 | 1) => {
+    let node = tree.resolveInner(pos, side);
+    while (node.parent?.parent) node = node.parent;
+    return node.parent ? node : null;
+  };
+  const regions = state.selection.ranges.map((range) => {
+    let from = doc.lineAt(range.from).from;
+    let to = doc.lineAt(range.to).to;
+    for (const block of [blockAt(from, 1), blockAt(from, -1), blockAt(to, 1), blockAt(to, -1)]) {
+      // Only blocks the lines actually reach into.
+      if (!block || block.to < from || block.from > to) continue;
+      from = Math.min(from, block.from);
+      to = Math.max(to, block.to);
+    }
+    return { from, to };
+  });
+  regions.sort((a, b) => a.from - b.from);
+  const merged: { from: number; to: number }[] = [];
+  for (const region of regions) {
+    const last = merged[merged.length - 1];
+    if (last && region.from <= last.to) last.to = Math.max(last.to, region.to);
+    else merged.push(region);
+  }
+  return merged;
+}
+
+/**
+ * What to hide, style or replace. With `within`, only for that stretch of the
+ * document, which must be one given by `selectionRegions`.
+ */
+export function computePreview(
+  state: EditorState,
+  within?: { from: number; to: number }
+): PreviewItem[] {
+  const tree = previewTree(state);
   const doc = state.doc;
   const items: PreviewItem[] = [];
   const lineClasses = new Set<string>();
@@ -58,7 +105,7 @@ export function computePreview(state: EditorState): PreviewItem[] {
     if (to > from) items.push({ type: 'mark', from, to, class: cls });
   };
   const classLines = (from: number, to: number, cls: string) => {
-    for (let pos = from; pos <= to; ) {
+    for (let pos = from; pos <= to;) {
       const line = doc.lineAt(pos);
       const key = `${line.from}:${cls}`;
       if (!lineClasses.has(key)) {
@@ -80,6 +127,8 @@ export function computePreview(state: EditorState): PreviewItem[] {
   };
 
   tree.iterate({
+    from: within?.from,
+    to: within?.to,
     enter(ref) {
       const name = ref.name;
 
@@ -262,7 +311,13 @@ export function computePreview(state: EditorState): PreviewItem[] {
     }
   });
 
-  return items;
+  if (!within) return items;
+  // Walking a stretch also meets the blocks that merely touch its ends.
+  return items.filter((item) => {
+    const from = item.type === 'line' ? item.pos : item.from;
+    const to = item.type === 'line' ? item.pos : item.to;
+    return from >= within.from && to <= within.to;
+  });
 }
 
 /** The task marker with its state flipped, or null when `text` is not one. */

@@ -1,4 +1,5 @@
 import { remoteHost } from '$lib/core/images';
+import { refreshPreview } from './refresh';
 import { EditorView, WidgetType } from '@codemirror/view';
 import { t } from '$lib/state/i18n.svelte';
 import { toggleTaskMarker } from './compute';
@@ -54,9 +55,8 @@ export class ImageWidget extends WidgetType {
       event.preventDefault();
       // One answer covers the server for the rest of the session.
       allowedHosts.add(host);
-      // Restating the selection makes the preview draw its widgets again,
-      // which the editor must do itself: its DOM is not ours to change.
-      view.dispatch({ selection: view.state.selection });
+      // The editor draws the widgets again itself: its DOM is not ours to change.
+      view.dispatch({ effects: refreshPreview.of(null) });
     });
     return button;
   }

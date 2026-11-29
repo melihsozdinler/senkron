@@ -1,7 +1,8 @@
 import { syntaxTree } from '@codemirror/language';
 import { StateField, type EditorState, type Extension, type Range } from '@codemirror/state';
 import { Decoration, EditorView, type DecorationSet, type WidgetType } from '@codemirror/view';
-import { computePreview, type PreviewItem, type PreviewWidget } from './compute';
+import { computePreview, selectionRegions, type PreviewItem, type PreviewWidget } from './compute';
+import { refreshPreview } from './refresh';
 import {
   BulletWidget,
   CheckboxWidget,
@@ -62,16 +63,43 @@ export function buildDecorations(state: EditorState, context: PreviewContext): D
   );
 }
 
+/**
+ * Updates the decorations after the selection alone moved. Only the blocks the
+ * selection left and the ones it entered can look different, so only those are
+ * worked out again; in a long document that is a small part of it.
+ */
+function moveSelection(
+  decorations: DecorationSet,
+  before: EditorState,
+  after: EditorState,
+  context: PreviewContext
+): DecorationSet {
+  // The text is the same in both states, so positions mean the same in each.
+  const regions = [...selectionRegions(before), ...selectionRegions(after)];
+  for (const region of regions) {
+    decorations = decorations.update({
+      filterFrom: region.from,
+      filterTo: region.to,
+      filter: (from, to) => from < region.from || to > region.to,
+      add: computePreview(after, region).map((item) => toDecoration(item, context)),
+      sort: true
+    });
+  }
+  return decorations;
+}
+
 /** Renders Markdown in place while leaving the document text untouched. */
 export function livePreview(context: PreviewContext): Extension {
   return StateField.define<DecorationSet>({
     create: (state) => buildDecorations(state, context),
     update(decorations, transaction) {
-      const changed =
+      const everything =
         transaction.docChanged ||
-        transaction.selection !== undefined ||
-        syntaxTree(transaction.startState) !== syntaxTree(transaction.state);
-      return changed ? buildDecorations(transaction.state, context) : decorations;
+        syntaxTree(transaction.startState) !== syntaxTree(transaction.state) ||
+        transaction.effects.some((effect) => effect.is(refreshPreview));
+      if (everything) return buildDecorations(transaction.state, context);
+      if (transaction.selection === undefined) return decorations;
+      return moveSelection(decorations, transaction.startState, transaction.state, context);
     },
     provide: (field) => EditorView.decorations.from(field)
   });
