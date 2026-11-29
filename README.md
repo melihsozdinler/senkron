@@ -4,7 +4,7 @@
 
 A free, open-source, local-first Markdown editor for the desktop. No accounts, no telemetry, no paid tier.
 
-**Status:** early, but usable for writing. There are no ready-made installers yet; build it from source (see [Develop](#develop)). Image editing tools and import are planned (see the [roadmap](#roadmap)).
+**Status:** early, but usable for writing. There are no ready-made installers yet; build it from source (see [Develop](#develop)). Import is planned (see the [roadmap](#roadmap)).
 
 ## Features
 
@@ -14,6 +14,7 @@ A free, open-source, local-first Markdown editor for the desktop. No accounts, n
 - **Files are never rewritten.** Only what you edit changes; line endings and the byte-order mark are kept, and saving replaces the file in one step so a crash cannot leave half a file.
 - **Editing helpers.** Paste an address over selected text to make a link, press `Tab` to nest list items, brackets close themselves, and bold, italic and link have shortcuts (`Cmd/Ctrl+B`, `I`, `K`).
 - **Images.** Paste or drop an image and it is stored in an `assets` folder next to the document.
+- **Image tools.** Hover over an image in the document and press "Edit image" to crop it (drag the frame or type numbers), resize it, convert it between PNG, JPEG and WebP, and lower the quality to make the file smaller; the new size is shown before you save. The result is saved as a copy next to the original and the document is pointed at it, so the original file is never changed and one undo brings it back. Location and camera details are not carried over into the copy.
 - **Find and replace**, with matches inside hidden markup revealed.
 - **Focus mode and typewriter mode** for long writing sessions.
 - **Word and character count** in the status bar.
@@ -75,6 +76,7 @@ A free, open-source, local-first Markdown editor for the desktop. No accounts, n
 ### Known limits
 
 - The file browser cannot create, rename or delete files yet.
+- The image tools work on PNG, JPEG, WebP, BMP and AVIF files stored on the computer; not on SVG, GIF, web images or images written into the document as data. WebP can only be written where the system's web view can encode it, which the macOS one currently cannot, so there the choice is PNG or JPEG. The original image stays in the folder after editing; nothing removes it for you.
 - Documents larger than about 1 MB are previewed only in part; source mode shows all of them.
 - The rendered comparison works block by block, not word by word.
 - Opening a single file gives the app access to that file's whole folder.
@@ -86,7 +88,7 @@ A free, open-source, local-first Markdown editor for the desktop. No accounts, n
 
 Masaüstü için ücretsiz, açık kaynaklı, dosyalarınızı kendi bilgisayarınızda tutan bir Markdown editörü. Hesap yok, veri toplama yok, ücretli sürüm yok.
 
-**Durum:** erken aşamada, ama yazı yazmak için kullanılabilir. Henüz hazır kurulum paketi yok; kaynaktan derlemeniz gerekir ([Develop](#develop) bölümüne bakın). Görsel düzenleme araçları ve içe aktarma planlanıyor ([yol haritası](#roadmap)).
+**Durum:** erken aşamada, ama yazı yazmak için kullanılabilir. Henüz hazır kurulum paketi yok; kaynaktan derlemeniz gerekir ([Develop](#develop) bölümüne bakın). İçe aktarma planlanıyor ([yol haritası](#roadmap)).
 
 ### Yazma
 
@@ -94,6 +96,7 @@ Masaüstü için ücretsiz, açık kaynaklı, dosyalarınızı kendi bilgisayar�
 - **Dosyalar baştan yazılmaz.** Yalnızca düzenlediğiniz yer değişir; satır sonları ve bayt sıra işareti (BOM) korunur. Kaydetme dosyayı tek adımda değiştirir, bu yüzden bir çökme yarım dosya bırakamaz.
 - **Düzenleme yardımcıları.** Seçili metnin üzerine bir adres yapıştırınca bağlantı olur, `Tab` liste maddesini içeri alır, parantezler kendiliğinden kapanır; kalın, italik ve bağlantı için kısayollar vardır (`Cmd/Ctrl+B`, `I`, `K`).
 - **Görseller.** Yapıştırdığınız ya da sürükleyip bıraktığınız görsel, belgenin yanındaki `assets` klasörüne kaydedilir.
+- **Görsel araçları.** Belgedeki bir görselin üzerine gelip "Görseli düzenle"ye basın: kırpın (çerçeveyi sürükleyerek ya da sayı yazarak), yeniden boyutlandırın, PNG, JPEG ve WebP arasında dönüştürün, dosyayı küçültmek için kaliteyi düşürün; yeni boyut kaydetmeden önce gösterilir. Sonuç, özgün dosyanın yanına kopya olarak kaydedilir ve belge ona yönlendirilir; özgün dosya hiç değişmez ve tek bir geri al onu geri getirir. Konum ve kamera bilgileri kopyaya taşınmaz.
 - **Bul ve değiştir.** Gizlenmiş işaretlemenin içindeki eşleşmeler de gösterilir.
 - **Odak modu ve daktilo modu**, uzun yazı oturumları için.
 - **Sözcük ve karakter sayısı** durum çubuğunda.
@@ -155,6 +158,7 @@ macOS'te `Cmd`, Windows ve Linux'ta `Ctrl`.
 ### Bilinen sınırlar
 
 - Dosya gezgini henüz dosya oluşturamaz, yeniden adlandıramaz ya da silemez.
+- Görsel araçları bilgisayarda duran PNG, JPEG, WebP, BMP ve AVIF dosyalarında çalışır; SVG, GIF, web görselleri ve belgenin içine veri olarak yazılmış görsellerde çalışmaz. WebP yalnızca sistemin web görünümü kodlayabiliyorsa yazılabilir; macOS'teki şu an kodlayamıyor, orada seçenek PNG ya da JPEG'dir. Düzenlemeden sonra özgün görsel klasörde kalır; onu sizin yerinize hiçbir şey silmez.
 - Yaklaşık 1 MB'den büyük belgelerin önizlemesi kısmen yapılır; kaynak modu tamamını gösterir.
 - Görüntülenmiş karşılaştırma sözcük sözcük değil, blok blok çalışır.
 - Tek bir dosyayı açmak, uygulamaya o dosyanın bütün klasörüne erişim verir.
@@ -225,7 +229,7 @@ Interface text lives in `src/lib/core/locales/`, one file per language. English 
 1. Scaffold, open/save, folder sidebar, test architecture — **done**
 2. Live preview: headings, emphasis, links, images, code, lists and task lists, quotes, tables, KaTeX math, Mermaid diagrams — **done**
 3. Export: single-file HTML, PDF through the print dialog, plain text, copy as rich text — **done**; DOCX and a Typst PDF engine still to come
-4. Image tools: paste and drag-drop, resize, crop, convert, compress
+4. Image tools: paste and drag-drop, resize, crop, convert, compress — **done**
 5. AI enhance through any local HTTP endpoint (request templates, presets, ComfyUI adapter)
 6. Import: HTML and paste, DOCX, CSV/XLSX, URL, basic PDF
 7. Optional pandoc formats, slides, local-model text tools, signed releases

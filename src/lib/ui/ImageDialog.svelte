@@ -208,6 +208,7 @@
         <div class="stage" bind:this={stage}>
           <img src={image.url} alt={image.name} draggable="false" />
           {#if decoded}
+            <div class="shade"><div style={frame}></div></div>
             <!-- svelte-ignore a11y_no_static_element_interactions -->
             <div
               class="frame"
@@ -428,7 +429,7 @@
     display: grid;
     place-items: center;
     min-height: 8rem;
-    padding: 0.5rem;
+    padding: 0.75rem;
     border: 1px solid var(--border-strong);
     border-radius: 8px;
   }
@@ -436,7 +437,6 @@
   .stage {
     position: relative;
     display: inline-block;
-    overflow: hidden;
     direction: ltr;
     line-height: 0;
     touch-action: none;
@@ -453,8 +453,19 @@
     border: 1px solid #fff;
     outline: 1px dashed rgb(0 0 0 / 70%);
     outline-offset: -1px;
-    box-shadow: 0 0 0 9999px rgb(0 0 0 / 45%);
     cursor: move;
+  }
+  /* Darkens what the crop leaves out. Clipped to the image, unlike the
+     frame, whose handles reach over the edge. */
+  .shade {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+  }
+  .shade div {
+    position: absolute;
+    box-shadow: 0 0 0 9999px rgb(0 0 0 / 45%);
   }
   .handle {
     position: absolute;
