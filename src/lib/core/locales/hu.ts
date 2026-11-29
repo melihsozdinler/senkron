@@ -87,6 +87,7 @@ export const locale: Locale = {
     'zoom.reset': 'Valódi méret',
     'zoom.label': 'Nagyítás mértéke',
     'view.interfaceScale': 'Felület mérete',
+    'preview.imageRemote': 'Kép betöltése innen: {host}',
     'language.label': 'Nyelv',
     'sidebar.tabFiles': 'Fájlok',
     'sidebar.tabOutline': 'Vázlat',

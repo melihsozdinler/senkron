@@ -91,6 +91,7 @@ export const locale: Locale = {
     'zoom.reset': 'Dimensiune reală',
     'zoom.label': 'Zoom',
     'view.interfaceScale': 'Dimensiunea interfeței',
+    'preview.imageRemote': 'Încarcă imaginea de la {host}',
     'language.label': 'Limbă',
     'sidebar.tabFiles': 'Fișiere',
     'sidebar.tabOutline': 'Structură',

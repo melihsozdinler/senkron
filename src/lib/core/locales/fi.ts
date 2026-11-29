@@ -87,6 +87,7 @@ export const locale: Locale = {
     'zoom.reset': 'Todellinen koko',
     'zoom.label': 'Zoomaus',
     'view.interfaceScale': 'Käyttöliittymän koko',
+    'preview.imageRemote': 'Lataa kuva kohteesta {host}',
     'language.label': 'Kieli',
     'sidebar.tabFiles': 'Tiedostot',
     'sidebar.tabOutline': 'Jäsennys',

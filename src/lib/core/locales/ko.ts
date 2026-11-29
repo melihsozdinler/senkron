@@ -87,6 +87,7 @@ export const locale: Locale = {
     'zoom.reset': '실제 크기',
     'zoom.label': '확대/축소',
     'view.interfaceScale': '인터페이스 크기',
+    'preview.imageRemote': '{host}에서 이미지 불러오기',
     'language.label': '언어',
     'sidebar.tabFiles': '파일',
     'sidebar.tabOutline': '개요',

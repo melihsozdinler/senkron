@@ -212,3 +212,24 @@ describe('link addresses', () => {
     expect(isSafeLink('')).toBe(true);
   });
 });
+
+describe('web images', () => {
+  const markdown =
+    '![A chart](https://example.com/c.png) ![](http://t.example.org/p.gif?id=1) ![in](data:image/png;base64,AAAA)';
+
+  it('are kept when exporting', async () => {
+    const { html } = await renderDocument(markdown, 'T');
+    expect(html).toContain('src="https://example.com/c.png"');
+    expect(html).toContain('src="http://t.example.org/p.gif?id=1"');
+  });
+
+  it('are replaced by their description when they must not be fetched', async () => {
+    const { html } = await renderDocument(markdown, 'T', { remoteImages: false });
+    expect(html).not.toContain('example.com/c.png');
+    expect(html).not.toContain('p.gif');
+    expect(html).toContain('<span class="remote-image" title="example.com">A chart</span>');
+    expect(html).toContain('<span class="remote-image" title="t.example.org">t.example.org</span>');
+    // An image inside the document needs no network.
+    expect(html).toContain('src="data:image/png;base64,AAAA"');
+  });
+});

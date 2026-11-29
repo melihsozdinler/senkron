@@ -84,6 +84,7 @@ export const messages = {
   'zoom.reset': 'Actual size',
   'zoom.label': 'Zoom',
   'view.interfaceScale': 'Interface size',
+  'preview.imageRemote': 'Load image from {host}',
   'language.label': 'Language',
   'sidebar.tabFiles': 'Files',
   'sidebar.tabOutline': 'Outline',

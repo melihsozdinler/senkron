@@ -99,6 +99,7 @@ export const locale: Locale = {
     'zoom.reset': 'الحجم الفعلي',
     'zoom.label': 'التكبير',
     'view.interfaceScale': 'حجم الواجهة',
+    'preview.imageRemote': 'تحميل الصورة من {host}',
     'language.label': 'اللغة',
     'sidebar.tabFiles': 'الملفات',
     'sidebar.tabOutline': 'العناوين',

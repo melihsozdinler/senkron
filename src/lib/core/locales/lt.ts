@@ -90,6 +90,7 @@ export const locale: Locale = {
     'zoom.reset': 'Tikrasis dydis',
     'zoom.label': 'Mastelis',
     'view.interfaceScale': 'Sąsajos dydis',
+    'preview.imageRemote': 'Įkelti paveikslėlį iš {host}',
     'language.label': 'Kalba',
     'sidebar.tabFiles': 'Failai',
     'sidebar.tabOutline': 'Struktūra',

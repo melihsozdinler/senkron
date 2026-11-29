@@ -151,6 +151,17 @@ export const editorTheme = EditorView.theme({
     textAlign: 'left'
   },
   '.cm-md-table th': { backgroundColor: 'var(--code-bg)', fontWeight: '600' },
+  '.cm-md-image-remote': {
+    padding: '0.1em 0.6em',
+    border: '1px dashed var(--border-strong)',
+    borderRadius: '6px',
+    background: 'none',
+    color: 'var(--text-muted)',
+    font: 'inherit',
+    fontSize: '0.9em',
+    cursor: 'pointer'
+  },
+  '.cm-md-image-remote:hover': { color: 'var(--text)', borderColor: 'var(--accent)' },
   '.cm-md-image-missing': {
     padding: '0.1em 0.5em',
     border: '1px dashed var(--border-strong)',

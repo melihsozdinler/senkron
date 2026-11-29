@@ -87,6 +87,7 @@ export const locale: Locale = {
     'zoom.reset': 'Saiz sebenar',
     'zoom.label': 'Zum',
     'view.interfaceScale': 'Saiz antara muka',
+    'preview.imageRemote': 'Muatkan imej daripada {host}',
     'language.label': 'Bahasa',
     'sidebar.tabFiles': 'Fail',
     'sidebar.tabOutline': 'Rangka',

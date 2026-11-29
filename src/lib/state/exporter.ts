@@ -46,7 +46,9 @@ export async function renderFragment(
   context: ExportContext
 ): Promise<string> {
   const { renderDocument } = await loadRenderer();
-  return (await renderDocument(markdown, '', renderOptions(doc, context))).html;
+  // Shown inside the app, so nothing is fetched from the web for it.
+  const options = { ...renderOptions(doc, context), remoteImages: false };
+  return (await renderDocument(markdown, '', options)).html;
 }
 
 async function saveAs(

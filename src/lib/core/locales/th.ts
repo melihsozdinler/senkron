@@ -86,6 +86,7 @@ export const locale: Locale = {
     'zoom.reset': 'ขนาดจริง',
     'zoom.label': 'ซูม',
     'view.interfaceScale': 'ขนาดส่วนติดต่อ',
+    'preview.imageRemote': 'โหลดรูปภาพจาก {host}',
     'language.label': 'ภาษา',
     'sidebar.tabFiles': 'ไฟล์',
     'sidebar.tabOutline': 'เค้าร่าง',

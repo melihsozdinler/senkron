@@ -90,6 +90,7 @@ export const locale: Locale = {
     'zoom.reset': 'Skutočná veľkosť',
     'zoom.label': 'Lupa',
     'view.interfaceScale': 'Veľkosť rozhrania',
+    'preview.imageRemote': 'Načítať obrázok z {host}',
     'language.label': 'Jazyk',
     'sidebar.tabFiles': 'Súbory',
     'sidebar.tabOutline': 'Osnova',

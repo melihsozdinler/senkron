@@ -1,9 +1,7 @@
 import { dirname, isAbsolutePath, resolvePath } from './paths';
 
 export type ImageSource =
-  | { kind: 'url'; url: string }
-  | { kind: 'file'; path: string }
-  | { kind: 'unresolved' };
+  { kind: 'url'; url: string } | { kind: 'file'; path: string } | { kind: 'unresolved' };
 
 function decode(value: string): string {
   try {
@@ -38,6 +36,18 @@ export function resolveImageSource(target: string, docPath: string | null): Imag
   if (isAbsolutePath(path)) return { kind: 'file', path };
   if (docPath === null) return { kind: 'unresolved' };
   return { kind: 'file', path: resolvePath(dirname(docPath), path) };
+}
+
+/**
+ * The server an image would be fetched from, or null for an image that is on
+ * this computer or inside the document. Fetching tells that server who is
+ * reading and when, so it only happens when the reader asks for it.
+ */
+export function remoteHost(url: string): string | null {
+  const match = /^https?:\/\/([^/?#]+)/i.exec(url.trim());
+  if (!match) return null;
+  // Without any sign-in part and port: the name a reader recognises.
+  return match[1].replace(/^.*@/, '').replace(/:\d+$/, '').toLowerCase();
 }
 
 /** The URL an `<img>` can load for `target`, or null when there is none. */

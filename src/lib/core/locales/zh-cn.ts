@@ -86,6 +86,7 @@ export const locale: Locale = {
     'zoom.reset': '实际大小',
     'zoom.label': '缩放',
     'view.interfaceScale': '界面大小',
+    'preview.imageRemote': '加载来自 {host} 的图片',
     'language.label': '语言',
     'sidebar.tabFiles': '文件',
     'sidebar.tabOutline': '大纲',

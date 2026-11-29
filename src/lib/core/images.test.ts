@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { imageUrl, resolveImageSource } from './images';
+import { imageUrl, remoteHost, resolveImageSource } from './images';
 
 const DOC = '/w/notes/doc.md';
 
@@ -58,5 +58,20 @@ describe('imageUrl', () => {
     expect(imageUrl('https://x/a.png', DOC, assetUrl)).toBe('https://x/a.png');
     expect(imageUrl('a.png', DOC, assetUrl)).toBe('asset:///w/notes/a.png');
     expect(imageUrl('javascript:x', DOC, assetUrl)).toBeNull();
+  });
+});
+
+describe('remoteHost', () => {
+  it('names the server of a web image', () => {
+    expect(remoteHost('https://example.com/a.png')).toBe('example.com');
+    expect(remoteHost(' HTTP://Img.Example.COM:8080/a.png?x=1')).toBe('img.example.com');
+    expect(remoteHost('https://user:secret@example.com/a.png')).toBe('example.com');
+    expect(remoteHost('https://example.com')).toBe('example.com');
+  });
+
+  it('is null for anything that is not fetched from the web', () => {
+    for (const url of ['data:image/png;base64,AAAA', 'asset://localhost/a.png', 'blob:http://x/1', '/a.png', '']) {
+      expect([url, remoteHost(url)]).toEqual([url, null]);
+    }
   });
 });

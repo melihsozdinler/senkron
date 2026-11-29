@@ -1,3 +1,4 @@
+import { remoteHost } from '$lib/core/images';
 import { EditorView, WidgetType } from '@codemirror/view';
 import { t } from '$lib/state/i18n.svelte';
 import { toggleTaskMarker } from './compute';
@@ -6,20 +7,31 @@ import type { TableData } from './table';
 
 /** DOM for the live-preview widgets. Needs a browser; covered by Playwright. */
 
+/** Servers the reader agreed to load images from, until the app is closed. */
+const allowedHosts = new Set<string>();
+
 export class ImageWidget extends WidgetType {
+  /** The server a web image comes from, while the reader has not agreed to load from it. */
+  private readonly blockedHost: string | null;
+
   constructor(
     readonly url: string | null,
     readonly alt: string
   ) {
     super();
+    const host = url === null ? null : remoteHost(url);
+    this.blockedHost = host !== null && !allowedHosts.has(host) ? host : null;
   }
 
   eq(other: ImageWidget): boolean {
-    return other.url === this.url && other.alt === this.alt;
+    return (
+      other.url === this.url && other.alt === this.alt && other.blockedHost === this.blockedHost
+    );
   }
 
-  toDOM(): HTMLElement {
+  toDOM(view: EditorView): HTMLElement {
     if (this.url === null) return placeholder(this.alt);
+    if (this.blockedHost !== null) return this.askFirst(this.blockedHost, view);
     const image = document.createElement('img');
     image.className = 'cm-md-image';
     image.src = this.url;
@@ -28,6 +40,29 @@ export class ImageWidget extends WidgetType {
     image.draggable = false;
     image.addEventListener('error', () => image.replaceWith(placeholder(this.alt)), { once: true });
     return image;
+  }
+
+  /** A button in place of a web image: nothing is fetched until it is pressed. */
+  private askFirst(host: string, view: EditorView): HTMLElement {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'cm-md-image-remote';
+    button.textContent = t('preview.imageRemote', { host });
+    button.title = this.url ?? '';
+    button.addEventListener('mousedown', (event) => event.preventDefault());
+    button.addEventListener('click', (event) => {
+      event.preventDefault();
+      // One answer covers the server for the rest of the session.
+      allowedHosts.add(host);
+      // Restating the selection makes the preview draw its widgets again,
+      // which the editor must do itself: its DOM is not ours to change.
+      view.dispatch({ selection: view.state.selection });
+    });
+    return button;
+  }
+
+  ignoreEvent(): boolean {
+    return true;
   }
 }
 

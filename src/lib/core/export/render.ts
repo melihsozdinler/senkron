@@ -12,6 +12,7 @@ import remarkParse from 'remark-parse';
 import remarkRehype from 'remark-rehype';
 import { unified } from 'unified';
 import { visit } from 'unist-util-visit';
+import { remoteHost } from '../images';
 import { escapeStrayDollars } from '../markdown/syntax';
 import { DOCUMENT_CSS, PAGE_CSS } from './theme';
 
@@ -21,6 +22,11 @@ export interface RenderOptions {
    * null to leave the reference as written.
    */
   loadImage?: (target: string) => Promise<string | null>;
+  /**
+   * False shows web images as their description instead of fetching them.
+   * Exporting keeps them, since the reader of the export asked for the document.
+   */
+  remoteImages?: boolean;
   /** Returns the SVG for a mermaid diagram, or null to keep it as a code block. */
   renderDiagram?: (code: string) => Promise<string | null>;
 }
@@ -46,6 +52,20 @@ async function embedAssets(tree: Root, options: RenderOptions): Promise<void> {
   const tasks: Promise<void>[] = [];
 
   visit(tree, 'element', (node, index, parent) => {
+    if (node.tagName === 'img' && options.remoteImages === false) {
+      const source = node.properties.src;
+      const host = typeof source === 'string' ? remoteHost(source) : null;
+      if (host !== null) {
+        const alt = node.properties.alt;
+        node.tagName = 'span';
+        node.properties = { className: ['remote-image'], title: host };
+        node.children = [
+          { type: 'text', value: typeof alt === 'string' && alt !== '' ? alt : host }
+        ];
+        return;
+      }
+    }
+
     if (node.tagName === 'img' && options.loadImage) {
       const source = node.properties.src;
       if (typeof source !== 'string' || source.startsWith('data:')) return;

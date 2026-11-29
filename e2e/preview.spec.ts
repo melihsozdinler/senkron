@@ -107,3 +107,47 @@ test('typing Markdown renders it once the cursor leaves', async ({ page }) => {
   const text = await page.evaluate(() => document.querySelector('.cm-content')?.textContent);
   expect(text).not.toContain('##');
 });
+
+test('web images are fetched only when asked for', async ({ page }) => {
+  const requests: string[] = [];
+  const picture =
+    '<svg xmlns="http://www.w3.org/2000/svg" width="60" height="20"><rect width="60" height="20" fill="#2f5fd0"/></svg>';
+  await page.route(/https:\/\/(images\.example\.com|other\.example\.net)\//, (route) => {
+    requests.push(route.request().url());
+    return route.fulfill({ contentType: 'image/svg+xml', body: picture });
+  });
+
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Blank document' }).click();
+  await editor(page).click();
+  await page.keyboard.type('![One](https://images.example.com/one.svg)');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('![Two](https://images.example.com/two.svg)');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('end');
+
+  const ask = editor(page).getByRole('button', { name: 'Load image from images.example.com' });
+  await expect(ask).toHaveCount(2);
+  await expect(editor(page).locator('img.cm-md-image')).toHaveCount(0);
+  expect(requests).toEqual([]);
+
+  // One answer covers every image from that server.
+  await ask.first().click();
+  await expect(editor(page).locator('img.cm-md-image')).toHaveCount(2);
+  await expect(ask).toHaveCount(0);
+  expect(requests.sort()).toEqual([
+    'https://images.example.com/one.svg',
+    'https://images.example.com/two.svg'
+  ]);
+
+  // The comparison view shows the description and fetches nothing, whatever the server.
+  await page.keyboard.type(' ![Three](https://other.example.net/three.svg)');
+  await page.getByRole('button', { name: 'Compare', exact: true }).click();
+  const diff = page.getByRole('dialog', { name: 'Compare' });
+  await diff.getByRole('button', { name: 'With another file…' }).click();
+  await diff.getByRole('button', { name: 'Preview' }).click();
+  await expect(diff.locator('.remote-image')).toHaveText(['One', 'Two', 'Three']);
+  expect(requests).toHaveLength(2);
+});

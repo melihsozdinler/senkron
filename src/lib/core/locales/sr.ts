@@ -90,6 +90,7 @@ export const locale: Locale = {
     'zoom.reset': 'Стварна величина',
     'zoom.label': 'Зум',
     'view.interfaceScale': 'Величина интерфејса',
+    'preview.imageRemote': 'Учитај слику са {host}',
     'language.label': 'Језик',
     'sidebar.tabFiles': 'Датотеке',
     'sidebar.tabOutline': 'Структура',

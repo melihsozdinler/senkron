@@ -87,6 +87,7 @@ export const locale: Locale = {
     'zoom.reset': 'প্রকৃত আকার',
     'zoom.label': 'জুম',
     'view.interfaceScale': 'ইন্টারফেসের আকার',
+    'preview.imageRemote': '{host} থেকে ছবি লোড করুন',
     'language.label': 'ভাষা',
     'sidebar.tabFiles': 'ফাইল',
     'sidebar.tabOutline': 'রূপরেখা',
