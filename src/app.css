@@ -19,6 +19,10 @@
   --match: #ffe9a8;
   --match-current: #ffb84d;
   --danger: #8f1d1d;
+  --diff-added: #e3f6e5;
+  --diff-added-strong: #a9e3b1;
+  --diff-removed: #fdeaea;
+  --diff-removed-strong: #f6b5b5;
   --danger-bg: #fde8e8;
 }
 
@@ -40,6 +44,10 @@
     --match: #5c4a12;
     --match-current: #a06a00;
     --danger: #ffb4b4;
+    --diff-added: #1d3523;
+    --diff-added-strong: #2f6b3c;
+    --diff-removed: #3d2020;
+    --diff-removed-strong: #7a3333;
     --danger-bg: #4a1f1f;
   }
 }

@@ -1,0 +1,43 @@
+import { describe, expect, it } from 'vitest';
+import { diffStats } from '$lib/core/diff';
+import { newDoc, openDoc } from '$lib/core/document';
+import { MemoryPlatform } from '$lib/platform/memory';
+import { compare } from './compare';
+
+const FILES = { '/w/a.md': '# A\r\n\r\nold line\r\n', '/w/b.md': '# B\n' };
+
+describe('compare', () => {
+  it('sets the editor text against the saved file, ignoring its line endings', async () => {
+    const platform = new MemoryPlatform(FILES);
+    const doc = openDoc('/w/a.md', FILES['/w/a.md']);
+    const same = await compare(doc, 'saved', platform);
+    expect(same).toMatchObject({ source: 'saved', name: 'a.md', path: '/w/a.md' });
+    expect(diffStats(same!.lines)).toEqual({ added: 0, removed: 0 });
+
+    doc.text = '# A\n\nnew line\nmore\n';
+    const changed = await compare(doc, 'saved', platform);
+    expect(diffStats(changed!.lines)).toEqual({ added: 2, removed: 1 });
+    expect(changed!.lines.find((line) => line.kind === 'removed')?.text).toBe('old line');
+  });
+
+  it('has nothing to compare an unsaved document with', async () => {
+    expect(await compare(newDoc(), 'saved', new MemoryPlatform(FILES))).toBeNull();
+  });
+
+  it('compares with a picked file, the picked file being the old side', async () => {
+    const platform = new MemoryPlatform(FILES, { file: '/w/b.md' });
+    const result = await compare(openDoc('/w/a.md', '# A\n'), 'file', platform);
+    expect(result).toMatchObject({ source: 'file', name: 'b.md' });
+    expect(result!.lines.map((line) => [line.kind, line.text])).toEqual([
+      ['removed', '# B'],
+      ['added', '# A']
+    ]);
+  });
+
+  it('is null when the picker is cancelled and fails when the file cannot be read', async () => {
+    const doc = openDoc('/w/a.md', '# A\n');
+    expect(await compare(doc, 'file', new MemoryPlatform(FILES, { file: null }))).toBeNull();
+    const missing = new MemoryPlatform(FILES, { file: '/w/gone.md' });
+    await expect(compare(doc, 'file', missing)).rejects.toThrow('No such file');
+  });
+});

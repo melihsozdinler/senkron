@@ -191,3 +191,26 @@ test('a file changed by another program is reloaded when the window comes back',
   await expect(page.getByTestId('doc-conflict')).toHaveText('Changed on disk');
   await expect(editor).toContainText('mine');
 });
+
+test('comparing shows what changed since the file was saved', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Open File', exact: true }).click();
+  const editor = page.getByRole('textbox', { name: 'Markdown editor' });
+  await expect(editor).toContainText('Welcome to Senkron');
+
+  await page.getByRole('button', { name: 'Compare', exact: true }).click();
+  const diff = page.getByRole('dialog', { name: 'Compare' });
+  await expect(diff.getByText('No differences.')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(diff).toBeHidden();
+
+  await editor.click();
+  await page.keyboard.press('ControlOrMeta+ArrowDown');
+  await page.keyboard.type('- A brand new item');
+  await page.keyboard.press('ControlOrMeta+d');
+  await expect(diff.getByTestId('diff-stats')).toHaveText('+1 −0');
+  await expect(diff.locator('tr[data-kind="added"] .text')).toHaveText('- A brand new item');
+  // The view covers the editor without replacing it: closing brings the text back as typed.
+  await diff.getByRole('button', { name: 'Close comparison' }).click();
+  await expect(editor).toContainText('A brand new item');
+});

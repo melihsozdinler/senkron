@@ -570,6 +570,102 @@ describe('App', () => {
     expect(await screen.findByRole('heading', { name: 'w' })).toBeInTheDocument();
   });
 
+  describe('comparing', () => {
+    const FILES = { '/w/a.md': 'one\ntwo\nthree\n', '/w/b.md': 'one\n2\nthree\nfour\n' };
+    const compareButton = () => screen.getByRole('button', { name: 'Compare' });
+    const rows = (kind: string) =>
+      [...document.querySelectorAll(`tr[data-kind="${kind}"] .text`)].map((cell) => cell.textContent);
+
+    async function openA(options: MemoryOptions = {}) {
+      const platform = setup(options, FILES);
+      expect(compareButton()).toBeDisabled();
+      await click('Open File');
+      await waitFor(() => expect(editor()).toHaveValue(FILES['/w/a.md']));
+      return platform;
+    }
+
+    it('shows what was typed since the file was saved', async () => {
+      await openA();
+      await click('Compare');
+      expect(await screen.findByText('No differences.')).toBeInTheDocument();
+      expect(screen.getByTestId('diff-stats')).toHaveTextContent('+0 −0');
+      await click('Close comparison');
+      expect(screen.queryByRole('dialog', { name: 'Compare' })).toBeNull();
+
+      await fireEvent.input(editor(), { target: { value: 'one\ntwo words\nthree\nfour\n' } });
+      await shortcut('d');
+      expect(await screen.findByTestId('diff-other')).toHaveTextContent('a.md');
+      expect(screen.getByTestId('diff-stats')).toHaveTextContent('+2 −1');
+      expect(rows('removed')).toEqual(['two']);
+      expect(rows('added')).toEqual(['two words', 'four']);
+      expect(document.querySelector('tr[data-kind="added"] mark')).toHaveTextContent('words');
+      expect(compareButton()).toHaveAttribute('aria-pressed', 'true');
+
+      await fireEvent.keyDown(window, { key: 'Escape' });
+      expect(screen.queryByRole('dialog', { name: 'Compare' })).toBeNull();
+      await shortcut('d');
+      expect(await screen.findByRole('dialog', { name: 'Compare' })).toBeInTheDocument();
+      await shortcut('d');
+      expect(screen.queryByRole('dialog', { name: 'Compare' })).toBeNull();
+    });
+
+    it('compares with another file and leaves the document as it is', async () => {
+      const platform = await openA();
+      await click('Compare');
+      platform.options.file = '/w/b.md';
+      await click('With another file…');
+      await waitFor(() => expect(screen.getByTestId('diff-other')).toHaveTextContent('b.md'));
+      expect(rows('removed')).toEqual(['2', 'four']);
+      expect(rows('added')).toEqual(['two']);
+      expect(editor()).toHaveValue(FILES['/w/a.md']);
+      expect(screen.getByTestId('doc-name')).toHaveTextContent('a.md');
+
+      // Cancelling the picker keeps the comparison that is shown.
+      platform.options.file = null;
+      await click('With another file…');
+      await Promise.resolve();
+      expect(screen.getByTestId('diff-other')).toHaveTextContent('b.md');
+    });
+
+    it('asks for a file when the document was never saved', async () => {
+      const platform = setup({}, FILES);
+      await click('New');
+      await waitFor(() => expect(editor()).toBeInTheDocument());
+      await fireEvent.input(editor(), { target: { value: 'one\n' } });
+      platform.options.file = '/w/b.md';
+      await click('Compare');
+      expect(await screen.findByTestId('diff-other')).toHaveTextContent('b.md');
+      expect(screen.getByTestId('diff-stats')).toHaveTextContent('+0 −3');
+    });
+
+    it('hides long unchanged stretches', async () => {
+      const long = Array.from({ length: 30 }, (_, i) => `line ${i + 1}`).join('\n') + '\n';
+      setup({}, { '/w/a.md': long });
+      await click('Open File');
+      await waitFor(() => expect(editor()).toHaveValue(long));
+      await fireEvent.input(editor(), { target: { value: long.replace('line 15\n', 'changed\n') } });
+      await click('Compare');
+      expect(await screen.findByText('Unchanged lines: 11')).toBeInTheDocument();
+      expect(screen.getByText('Unchanged lines: 12')).toBeInTheDocument();
+      expect(rows('same')).toHaveLength(6);
+    });
+
+    it('reports a file that cannot be read and closes when another document opens', async () => {
+      const platform = await openA();
+      platform.files.delete('/w/a.md');
+      await click('Compare');
+      expect(await screen.findByRole('alert')).toHaveTextContent('No such file');
+      expect(screen.queryByRole('dialog', { name: 'Compare' })).toBeNull();
+
+      platform.files.set('/w/a.md', FILES['/w/a.md']);
+      await click('Compare');
+      expect(await screen.findByRole('dialog', { name: 'Compare' })).toBeInTheDocument();
+      expect(screen.queryByRole('alert')).toBeNull();
+      await click('New');
+      await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Compare' })).toBeNull());
+    });
+  });
+
   describe('cloud storage', () => {
     const cloud = [
       { provider: 'icloud' as const, account: null, path: '/w' },

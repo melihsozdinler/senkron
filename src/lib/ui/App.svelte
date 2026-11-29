@@ -32,8 +32,10 @@
     type ExportContext
   } from '$lib/state/exporter';
   import { i18n, t, tCount } from '$lib/state/i18n.svelte';
+  import { compare, type Comparison } from '$lib/state/compare';
   import { storeImages } from '$lib/state/images';
   import { Workspace } from '$lib/state/workspace.svelte';
+  import DiffView from './DiffView.svelte';
   import ExportMenu, { type ExportAction } from './ExportMenu.svelte';
   import FileTree from './FileTree.svelte';
   import Icon, { type IconName } from './Icon.svelte';
@@ -268,6 +270,28 @@
     if ((await workspace.syncWithDisk()) === 'reloaded') showNotice(t('notice.reloaded'));
   }
 
+  let comparison = $state<Comparison | null>(null);
+
+  /** Shows what differs between the editor and the saved file, or a file to pick. */
+  async function runCompare(source: Comparison['source']) {
+    const doc = workspace.doc;
+    if (!doc) return;
+    try {
+      // A document that was never saved can only be compared with another file.
+      const result = await compare(doc, doc.path === null ? 'file' : source, platform);
+      workspace.dismissError();
+      if (result !== null) comparison = result;
+    } catch (error) {
+      workspace.report(error);
+    }
+  }
+
+  $effect(() => {
+    // The comparison belongs to the document it was made for.
+    void workspace.doc?.id;
+    comparison = null;
+  });
+
   async function openRecent(folder: string) {
     if (!(await workspace.openFolderPath(folder))) {
       recentFolders = recentFolders.filter((item) => item !== folder);
@@ -286,6 +310,7 @@
       n: () => workspace.newFile(),
       e: () => (mode = mode === 'live' ? 'source' : 'live'),
       p: () => (quickOpen = !quickOpen),
+      d: () => (comparison ? (comparison = null) : runCompare('saved')),
       'shift+f': showSearch,
       '\\': () => (sidebar = !sidebar)
     };
@@ -367,6 +392,17 @@
           {t('mode.source')}
         </button>
       </div>
+      <button
+        type="button"
+        class="icon"
+        aria-label={t('compare.button')}
+        aria-pressed={comparison !== null}
+        disabled={!workspace.doc}
+        title={tip(t('compare.button'), 'Mod+D')}
+        onclick={() => (comparison ? (comparison = null) : runCompare('saved'))}
+      >
+        <Icon name="compare" />
+      </button>
       <ViewMenu values={view} ontoggle={(option: ViewOption) => (view[option] = !view[option])} />
       <ExportMenu disabled={!workspace.doc} busy={exporting} onexport={runExport} />
       <button
@@ -483,6 +519,14 @@
           oncursor={(position) => (cursor = position)}
           onimages={addImages}
         />
+        {#if comparison}
+          <DiffView
+            otherName={comparison.name}
+            lines={comparison.lines}
+            onpickfile={() => runCompare('file')}
+            onclose={() => (comparison = null)}
+          />
+        {/if}
       {:else}
         <Welcome
           {mac}
@@ -770,6 +814,7 @@
     color: var(--text-muted);
   }
   main {
+    position: relative;
     min-width: 0;
     min-height: 0;
   }
