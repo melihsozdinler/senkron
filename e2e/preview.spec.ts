@@ -67,7 +67,7 @@ test('shows images inline', async ({ page }) => {
 
 test('shows a placeholder for an image that cannot be loaded', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('button', { name: 'New' }).click();
+  await page.getByRole('button', { name: 'New', exact: true }).click();
   await editor(page).click();
   await page.keyboard.type('![Missing](nowhere.png)');
   await page.keyboard.press('Enter');
@@ -94,7 +94,7 @@ test('source mode shows the raw Markdown and the toggle switches back', async ({
 
 test('typing Markdown renders it once the cursor leaves', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('button', { name: 'New' }).click();
+  await page.getByRole('button', { name: 'New', exact: true }).click();
   await editor(page).click();
   await page.keyboard.type('## Heading');
   await expect(page.locator('.cm-line').first()).toHaveText('## Heading');

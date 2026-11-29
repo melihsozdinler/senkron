@@ -61,7 +61,7 @@ test('renders a mermaid diagram and shows its source when clicked', async ({ pag
 
 test('reports a diagram that cannot be drawn', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('button', { name: 'New' }).click();
+  await page.getByRole('button', { name: 'New', exact: true }).click();
   await editor(page).click();
   await page.keyboard.insertText('```mermaid\nthis is not a diagram\n```\n\nafter');
   await expect(page.getByText(/Diagram error/)).toBeVisible({ timeout: 20_000 });

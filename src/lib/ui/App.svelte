@@ -7,7 +7,14 @@
   import { flattenTree } from '$lib/core/fuzzy';
   import { imageUrl } from '$lib/core/images';
   import { currentHeading, outline, type OutlineItem } from '$lib/core/markdown/outline';
-  import { basename } from '$lib/core/paths';
+  import { basename, isInside, joinPath } from '$lib/core/paths';
+  import {
+    forgetVisit,
+    pruneTransitions,
+    recordTransition,
+    recordVisit,
+    suggest
+  } from '$lib/core/suggest';
   import { positionOf, type LineMatch } from '$lib/core/search';
   import {
     addRecent,
@@ -66,6 +73,9 @@
   let recentFolders = $state(stored.recentFolders);
   let recentFiles = $state(stored.recentFiles);
   let positions = $state(stored.positions);
+  let workspaceFiles = $state(stored.workspaceFiles);
+  let visits = $state(stored.visits);
+  let transitions = $state(stored.transitions);
   let view = $state({
     autoSave: stored.autoSave,
     focus: stored.focusMode,
@@ -143,7 +153,10 @@
       lastFile: workspace.doc?.path ?? null,
       recentFolders,
       recentFiles,
-      positions
+      positions,
+      workspaceFiles,
+      visits,
+      transitions
     };
     if (restored) platform.writeSetting(SETTINGS_KEY, JSON.stringify(settings));
   });
@@ -153,12 +166,44 @@
     document.documentElement.dir = textDirection(i18n.language);
   });
 
+  /** The document that was open before the current one. */
+  let previousPath: string | null = stored.lastFile;
+
   $effect(() => {
     const path = workspace.doc?.path;
-    if (path && untrack(() => recentFiles[0]) !== path) {
-      recentFiles = addRecent(untrack(() => recentFiles), path, MAX_RECENT_FILES);
-    }
+    if (!path) return;
+    untrack(() => {
+      if (recentFiles[0] !== path) recentFiles = addRecent(recentFiles, path, MAX_RECENT_FILES);
+      // The file brought back at launch was not chosen again, so it does not count.
+      if (restored && path !== previousPath) {
+        visits = recordVisit(visits, path, Date.now());
+        if (previousPath !== null) transitions = recordTransition(transitions, previousPath, path);
+        transitions = pruneTransitions(transitions, visits);
+      }
+      previousPath = path;
+      const root = workspace.root;
+      if (root !== null && isInside(root, path) && workspaceFiles[root] !== path) {
+        workspaceFiles = { ...workspaceFiles, [root]: path };
+      }
+    });
   });
+
+  /** Recent documents the user is likely to want next. */
+  const suggested = $derived(
+    suggest({
+      visits,
+      transitions,
+      after: workspace.doc?.path ?? recentFiles[0] ?? null,
+      exclude: workspace.doc?.path ?? null,
+      folder: workspace.root,
+      now: Date.now()
+    })
+  );
+  /** For the file picker: suggestions first, then the rest by recency. */
+  const quickOpenOrder = $derived([
+    ...suggested,
+    ...recentFiles.filter((path) => !suggested.includes(path))
+  ]);
 
   $effect(() => {
     // A newly loaded document starts at its remembered position.
@@ -293,9 +338,53 @@
     comparison = null;
   });
 
-  async function openRecent(folder: string) {
+  function removeWorkspace(folder: string) {
+    recentFolders = recentFolders.filter((item) => item !== folder);
+    workspaceFiles = Object.fromEntries(
+      Object.entries(workspaceFiles).filter(([key]) => key !== folder)
+    );
+  }
+
+  /** Switches to a workspace and, unless that would lose changes, to its last document. */
+  async function openWorkspace(folder: string) {
     if (!(await workspace.openFolderPath(folder))) {
-      recentFolders = recentFolders.filter((item) => item !== folder);
+      removeWorkspace(folder);
+      return;
+    }
+    const last = workspaceFiles[folder];
+    const current = workspace.doc?.path ?? null;
+    if (!last || workspace.dirty || (current !== null && isInside(folder, current))) return;
+    await workspace.restoreFile(last);
+  }
+
+  /** Opens a recent document, together with the workspace it belongs to. */
+  async function openDocument(path: string) {
+    const root = workspace.root;
+    if (root === null || !isInside(root, path)) {
+      const home = recentFolders
+        .filter((folder) => isInside(folder, path))
+        .sort((a, b) => b.length - a.length)[0];
+      if (home !== undefined) await workspace.restoreFolder(home);
+    }
+    await workspace.openFile(path);
+    if (workspace.doc?.path !== path && workspace.error !== null) {
+      // The document is gone: stop offering it.
+      recentFiles = recentFiles.filter((item) => item !== path);
+      visits = forgetVisit(visits, path);
+      transitions = pruneTransitions(transitions, visits);
+    }
+  }
+
+  /** Makes a new folder where the user chooses and starts a document in it. */
+  async function createWorkspace(name: string) {
+    try {
+      const location = await platform.pickFolder();
+      if (location === null) return;
+      const folder = joinPath(location, name);
+      await platform.createFolder(folder);
+      if (await workspace.openFolderPath(folder)) await workspace.newFile();
+    } catch (error) {
+      workspace.report(error);
     }
   }
 
@@ -336,6 +425,16 @@
         onclick={() => (sidebar = !sidebar)}
       >
         <Icon name="sidebar" />
+      </button>
+      <button
+        type="button"
+        class="icon"
+        aria-label={t('toolbar.home')}
+        title={t('toolbar.home')}
+        disabled={!workspace.doc}
+        onclick={() => workspace.closeFile()}
+      >
+        <Icon name="home" />
       </button>
       <span class="divider"></span>
       <button
@@ -470,6 +569,7 @@
           {:else if workspace.root === null}
             <p class="hint">{t('sidebar.empty')}</p>
           {:else}
+            <div class="root">
             <h2 title={workspace.root}>
               {#if rootCloud}
                 <span class="cloud" title={cloudName(rootCloud.provider)} data-testid="root-cloud">
@@ -478,6 +578,20 @@
               {/if}
               {basename(workspace.root)}
             </h2>
+            {#if recentFolders.length > 1}
+              <select
+                class="switcher"
+                aria-label={t('welcome.workspaces')}
+                title={t('welcome.workspaces')}
+                value={workspace.root}
+                onchange={(event) => openWorkspace(event.currentTarget.value)}
+              >
+                {#each recentFolders as folder (folder)}
+                  <option value={folder}>{basename(folder)}</option>
+                {/each}
+              </select>
+            {/if}
+            </div>
             {#if workspace.tree.length === 0}
               <p class="hint">{t('sidebar.noFiles')}</p>
             {:else}
@@ -533,12 +647,17 @@
       {:else}
         <Welcome
           {mac}
-          {recentFolders}
+          {suggested}
+          {recentFiles}
+          workspaces={recentFolders}
           {cloudFolders}
           onnew={() => workspace.newFile()}
           onopenfile={() => workspace.openFile()}
           onopenfolder={() => workspace.openFolder()}
-          onrecent={openRecent}
+          ondocument={openDocument}
+          onworkspace={openWorkspace}
+          onremoveworkspace={removeWorkspace}
+          oncreateworkspace={createWorkspace}
         />
       {/if}
     </main>
@@ -584,7 +703,7 @@
 {#if quickOpen}
   <QuickOpen
     {files}
-    recent={recentFiles}
+    recent={quickOpenOrder}
     onopen={(path) => workspace.openFile(path)}
     onclose={() => (quickOpen = false)}
   />
@@ -833,6 +952,29 @@
     color: var(--text-muted);
     font-size: 0.78rem;
     font-variant-numeric: tabular-nums;
+  }
+  .root {
+    display: flex;
+    align-items: center;
+  }
+  .root h2 {
+    flex: 1;
+    min-width: 0;
+  }
+  /* Only the arrow shows: the heading beside it already names the workspace. */
+  .switcher {
+    flex: 0 0 auto;
+    width: 1.6rem;
+    margin-inline-end: 0.5rem;
+    border: 0;
+    border-radius: 4px;
+    background: none;
+    color: var(--text-muted);
+    font: inherit;
+    cursor: pointer;
+  }
+  .switcher:hover {
+    background: var(--hover);
   }
   .language {
     margin: -0.15rem 0;

@@ -28,6 +28,8 @@ export interface Platform {
   readTextFile(path: string): Promise<string>;
   writeTextFile(path: string, contents: string): Promise<void>;
   readBinaryFile(path: string): Promise<Uint8Array>;
+  /** Creates a folder, with any missing parents. An existing folder is left as it is. */
+  createFolder(path: string): Promise<void>;
   /**
    * Stores a file in `folder` (created if needed) without overwriting
    * anything; resolves to the path it ended up at.

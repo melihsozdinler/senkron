@@ -6,7 +6,8 @@ import {
   isInside,
   isMarkdownPath,
   joinPath,
-  resolvePath
+  resolvePath,
+  isFolderName
 } from './paths';
 
 describe('basename', () => {
@@ -90,5 +91,37 @@ describe('resolvePath', () => {
     ['C:\\a', 'img/c.png', 'C:\\a\\img\\c.png']
   ])('%s + %s -> %s', (dir, relative, expected) => {
     expect(resolvePath(dir, relative)).toBe(expected);
+  });
+});
+
+describe('isFolderName', () => {
+  it('accepts ordinary names in any script', () => {
+    for (const name of ['Notes', 'Yazılar 2026', '日記', 'my-book_v2', '.drafts']) {
+      expect([name, isFolderName(name)]).toEqual([name, true]);
+    }
+  });
+
+  it('rejects names no system or only some systems allow', () => {
+    for (const name of [
+      '',
+      '  ',
+      ' Notes',
+      'Notes ',
+      '.',
+      '..',
+      'a/b',
+      'a\\b',
+      'a:b',
+      'what?',
+      'x*',
+      '"q"',
+      '<a>',
+      'a|b',
+      'dot.',
+      'tab\there',
+      'x'.repeat(101)
+    ]) {
+      expect([name, isFolderName(name)]).toEqual([name, false]);
+    }
   });
 });

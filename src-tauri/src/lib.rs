@@ -24,6 +24,11 @@ fn write_text_file(path: String, contents: String) -> Result<(), String> {
     senkron_core::files::write_text_atomic(Path::new(&path), &contents).map_err(|e| e.to_string())
 }
 
+#[tauri::command(async)]
+fn create_folder(path: String) -> Result<(), String> {
+    senkron_core::files::create_folder(Path::new(&path)).map_err(|e| e.to_string())
+}
+
 /// Largest file the webview may load in one piece (images embedded on export).
 const MAX_BINARY_BYTES: u64 = 50 * 1024 * 1024;
 
@@ -86,6 +91,7 @@ pub fn run() {
             read_text_file,
             write_text_file,
             read_binary_file,
+            create_folder,
             save_asset,
             search_folder,
             cloud_folders,

@@ -1,4 +1,5 @@
 import { isLanguage, type Language } from './i18n';
+import { MAX_VISITS, pruneTransitions, type Transitions, type Visits } from './suggest';
 
 export type EditorMode = 'live' | 'source';
 
@@ -15,16 +16,22 @@ export interface Settings {
   lastFolder: string | null;
   /** File to reopen on launch. */
   lastFile: string | null;
-  /** Most recently opened folders, newest first. */
+  /** The workspaces: folders that were opened, newest first. */
   recentFolders: string[];
   /** Most recently opened files, newest first. */
   recentFiles: string[];
   /** Where the cursor was in recently edited files. */
   positions: Record<string, number>;
+  /** The document each workspace was last showing. */
+  workspaceFiles: Record<string, string>;
+  /** How often and how lately documents were opened; feeds the suggestions. */
+  visits: Visits;
+  /** Which documents tend to be opened after which. */
+  transitions: Transitions;
 }
 
 export const SETTINGS_KEY = 'senkron.settings';
-export const MAX_RECENT = 5;
+export const MAX_RECENT = 8;
 export const MAX_RECENT_FILES = 20;
 export const MAX_POSITIONS = 50;
 
@@ -39,7 +46,10 @@ export const DEFAULT_SETTINGS: Settings = {
   lastFile: null,
   recentFolders: [],
   recentFiles: [],
-  positions: {}
+  positions: {},
+  workspaceFiles: {},
+  visits: {},
+  transitions: {}
 };
 
 /** Reads stored settings, falling back to defaults for anything missing or malformed. */
@@ -58,9 +68,36 @@ export function parseSettings(raw: string | null): Settings {
   const positions: Record<string, number> = {};
   if (data.positions !== null && typeof data.positions === 'object') {
     for (const [path, value] of Object.entries(data.positions).slice(0, MAX_POSITIONS)) {
-      if (typeof value === 'number' && Number.isInteger(value) && value >= 0) positions[path] = value;
+      if (typeof value === 'number' && Number.isInteger(value) && value >= 0)
+        positions[path] = value;
     }
   }
+  const entries = (value: unknown): [string, unknown][] =>
+    value !== null && typeof value === 'object' && !Array.isArray(value)
+      ? Object.entries(value)
+      : [];
+  const count = (value: unknown): value is number =>
+    typeof value === 'number' && Number.isFinite(value) && value >= 0;
+
+  const recentFolders = strings(data.recentFolders).slice(0, MAX_RECENT);
+  const workspaceFiles: Record<string, string> = {};
+  for (const [folder, file] of entries(data.workspaceFiles)) {
+    if (recentFolders.includes(folder) && typeof file === 'string') workspaceFiles[folder] = file;
+  }
+  const visits: Visits = {};
+  for (const [path, value] of entries(data.visits).slice(0, MAX_VISITS)) {
+    const visit = Object.fromEntries(entries(value));
+    if (count(visit.opens) && count(visit.last))
+      visits[path] = { opens: visit.opens, last: visit.last };
+  }
+  const transitions: Transitions = {};
+  for (const [from, followers] of entries(data.transitions)) {
+    const counted = entries(followers).filter((entry): entry is [string, number] =>
+      count(entry[1])
+    );
+    transitions[from] = Object.fromEntries(counted);
+  }
+
   return {
     mode: data.mode === 'source' ? 'source' : DEFAULT_SETTINGS.mode,
     sidebar: typeof data.sidebar === 'boolean' ? data.sidebar : DEFAULT_SETTINGS.sidebar,
@@ -70,9 +107,12 @@ export function parseSettings(raw: string | null): Settings {
     typewriter: data.typewriter === true,
     lastFolder: typeof data.lastFolder === 'string' ? data.lastFolder : null,
     lastFile: typeof data.lastFile === 'string' ? data.lastFile : null,
-    recentFolders: strings(data.recentFolders).slice(0, MAX_RECENT),
+    recentFolders,
     recentFiles: strings(data.recentFiles).slice(0, MAX_RECENT_FILES),
-    positions
+    positions,
+    workspaceFiles,
+    visits,
+    transitions: pruneTransitions(transitions, visits)
   };
 }
 

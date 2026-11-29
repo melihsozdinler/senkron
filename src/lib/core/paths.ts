@@ -58,3 +58,12 @@ export function resolvePath(dir: string, relative: string): string {
   }
   return root + separator + stack.join(separator);
 }
+
+/** Whether `name` can be the name of a new folder on every system. */
+export function isFolderName(name: string): boolean {
+  const trimmed = name.trim();
+  if (trimmed === '' || trimmed !== name || trimmed.length > 100) return false;
+  if (trimmed === '.' || trimmed === '..' || trimmed.endsWith('.')) return false;
+  // eslint-disable-next-line no-control-regex
+  return !/[\\/:*?"<>|\u0000-\u001f]/.test(trimmed);
+}

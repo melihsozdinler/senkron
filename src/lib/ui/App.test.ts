@@ -563,11 +563,202 @@ describe('App', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
-  it('lists recent folders on the welcome screen and opens them', async () => {
-    setup({ folder: null }, undefined, { recentFolders: ['/w', '/old'] });
-    expect(screen.getByRole('heading', { name: 'Recent folders' })).toBeInTheDocument();
-    await fireEvent.click(screen.getByTitle('/w'));
-    expect(await screen.findByRole('heading', { name: 'w' })).toBeInTheDocument();
+  describe('start page', () => {
+    const DAY = 24 * 60 * 60 * 1000;
+    const FILES = { '/w/a.md': '# A\n', '/w/notes/b.md': '# B\n', '/x/c.md': '# C\n', '/x/d.md': '# D\n' };
+    const section = (name: string) =>
+      screen.getByRole('heading', { name }).closest('section') as HTMLElement;
+    const names = (name: string) =>
+      within(section(name))
+        .getAllByRole('button')
+        .map((button) => button.querySelector('.label')?.textContent)
+        .filter(Boolean);
+
+    it('lists workspaces and opens them', async () => {
+      setup({ folder: null }, undefined, { recentFolders: ['/w', '/old'] });
+      expect(names('Workspaces')).toEqual(['w', 'old', 'New workspace…']);
+      await fireEvent.click(screen.getByTitle('/w'));
+      expect(await screen.findByRole('heading', { name: 'w' })).toBeInTheDocument();
+    });
+
+    it('shows no documents before any was opened', () => {
+      setup();
+      expect(screen.queryByRole('heading', { name: 'Suggested' })).toBeNull();
+      expect(screen.queryByRole('heading', { name: 'Recent documents' })).toBeNull();
+      expect(names('Workspaces')).toEqual(['New workspace…']);
+    });
+
+    it('suggests documents from the history and lists the other recent ones', async () => {
+      const now = Date.now();
+      setup({}, FILES, {
+        recentFolders: ['/w', '/x'],
+        recentFiles: ['/x/d.md', '/w/a.md', '/w/notes/b.md', '/x/c.md'],
+        visits: {
+          '/x/d.md': { opens: 1, last: now },
+          '/w/a.md': { opens: 30, last: now - DAY },
+          '/w/notes/b.md': { opens: 1, last: now - 40 * DAY },
+          '/x/c.md': { opens: 1, last: now - 30 * DAY }
+        },
+        // After d.md the user nearly always goes to c.md.
+        transitions: { '/x/d.md': { '/x/c.md': 9, '/w/a.md': 1 } }
+      });
+      await waitFor(() => expect(names('Suggested')).toEqual(['a.md', 'c.md', 'd.md']));
+      expect(names('Recent documents')).toEqual(['b.md']);
+
+      // Opening one also opens the workspace it belongs to.
+      await fireEvent.click(within(section('Suggested')).getByTitle('/x/c.md'));
+      await waitFor(() => expect(editor()).toHaveValue('# C\n'));
+      expect(await screen.findByRole('heading', { name: 'x' })).toBeInTheDocument();
+    });
+
+    it('learns from what is opened and comes back with the start page button', async () => {
+      const platform = setup({}, FILES, { sidebar: true, lastFolder: '/w', recentFolders: ['/w'] });
+      await fireEvent.click(await screen.findByRole('button', { name: 'a.md' }));
+      await waitFor(() => expect(editor()).toHaveValue('# A\n'));
+      await fireEvent.click(screen.getByText('notes'));
+      await fireEvent.click(screen.getByRole('button', { name: 'b.md' }));
+      await waitFor(() => expect(editor()).toHaveValue('# B\n'));
+
+      await waitFor(() => expect(savedSettings(platform).transitions).toEqual({ '/w/a.md': { '/w/notes/b.md': 1 } }));
+      const stored = savedSettings(platform);
+      expect(stored.visits['/w/a.md'].opens).toBe(1);
+      expect(stored.visits['/w/notes/b.md'].opens).toBe(1);
+      expect(stored.workspaceFiles).toEqual({ '/w': '/w/notes/b.md' });
+
+      await click('Start page');
+      await waitFor(() => expect(names('Suggested')).toEqual(['b.md', 'a.md']));
+      expect(screen.getByRole('button', { name: 'Start page' })).toBeDisabled();
+      expect(savedSettings(platform).lastFile).toBeNull();
+    });
+
+    it('does not count the document brought back at launch', async () => {
+      const platform = setup({}, FILES, { lastFolder: '/w', lastFile: '/w/a.md', recentFolders: ['/w'] });
+      await waitFor(() => expect(editor()).toHaveValue('# A\n'));
+      // The stored settings are rewritten once the session is restored.
+      await waitFor(() => expect(savedSettings(platform).mode).toBe('live'));
+      expect(savedSettings(platform).visits).toEqual({});
+    });
+
+    it('keeps unsaved text when the start page is refused', async () => {
+      setup({ confirm: () => false });
+      await click('New');
+      await waitFor(() => expect(editor()).toBeInTheDocument());
+      await fireEvent.input(editor(), { target: { value: 'draft' } });
+      await click('Start page');
+      await Promise.resolve();
+      expect(editor()).toHaveValue('draft');
+    });
+
+    it('stops offering a document that is gone', async () => {
+      const platform = setup({}, FILES, {
+        recentFiles: ['/w/gone.md', '/w/a.md'],
+        visits: { '/w/gone.md': { opens: 5, last: Date.now() }, '/w/a.md': { opens: 1, last: Date.now() } },
+        transitions: { '/w/a.md': { '/w/gone.md': 2 } }
+      });
+      await fireEvent.click(await screen.findByTitle('/w/gone.md'));
+      expect(await screen.findByRole('alert')).toHaveTextContent('No such file');
+      await waitFor(() => expect(screen.queryByTitle('/w/gone.md')).toBeNull());
+      await waitFor(() => expect(savedSettings(platform).visits['/w/gone.md']).toBeUndefined());
+      expect(savedSettings(platform).transitions).toEqual({});
+      expect(names('Suggested')).toEqual(['a.md']);
+    });
+
+    it('removes a workspace from the list', async () => {
+      const platform = setup({ folder: null }, FILES, {
+        recentFolders: ['/w', '/x'],
+        workspaceFiles: { '/w': '/w/a.md', '/x': '/x/c.md' }
+      });
+      await click('Remove from the list: w');
+      expect(names('Workspaces')).toEqual(['x', 'New workspace…']);
+      await waitFor(() => expect(savedSettings(platform).recentFolders).toEqual(['/x']));
+      expect(savedSettings(platform).workspaceFiles).toEqual({ '/x': '/x/c.md' });
+    });
+
+    it('creates a workspace folder and starts a document in it', async () => {
+      const platform = setup({ folder: '/home' }, FILES);
+      await click('New workspace…');
+      const name = screen.getByRole('textbox', { name: 'Workspace name' });
+      expect(name).toHaveFocus();
+      expect(screen.getByRole('button', { name: 'Create' })).toBeDisabled();
+      await fireEvent.input(name, { target: { value: 'a/b' } });
+      expect(screen.getByRole('button', { name: 'Create' })).toBeDisabled();
+      await fireEvent.input(name, { target: { value: 'My Book' } });
+      await click('Create');
+
+      await waitFor(() => expect(editor()).toHaveValue(''));
+      expect([...platform.folders]).toEqual(['/home/My Book']);
+      expect(screen.getByRole('heading', { name: 'My Book' })).toBeInTheDocument();
+      await waitFor(() => expect(savedSettings(platform).recentFolders).toEqual(['/home/My Book']));
+      // A new document is saved into the workspace by default.
+      await fireEvent.input(editor(), { target: { value: 'Chapter one' } });
+      await click('Save');
+      await waitFor(() => expect(platform.files.get('/home/My Book/Untitled.md')).toBe('Chapter one'));
+    });
+
+    it('leaves things alone when naming or placing a workspace is cancelled', async () => {
+      const platform = setup({ folder: null }, FILES);
+      await click('New workspace…');
+      await fireEvent.keyDown(screen.getByRole('textbox', { name: 'Workspace name' }), { key: 'Escape' });
+      expect(screen.queryByRole('textbox', { name: 'Workspace name' })).toBeNull();
+
+      await click('New workspace…');
+      await fireEvent.input(screen.getByRole('textbox', { name: 'Workspace name' }), { target: { value: 'Book' } });
+      await fireEvent.submit(screen.getByRole('textbox', { name: 'Workspace name' }).closest('form')!);
+      await Promise.resolve();
+      expect(platform.folders.size).toBe(0);
+      expect(screen.getByRole('button', { name: 'New workspace…' })).toBeInTheDocument();
+    });
+
+    it('reports a workspace folder that cannot be created', async () => {
+      const platform = setup({ folder: '/home' }, FILES);
+      platform.createFolder = async () => {
+        throw new Error('read-only disk');
+      };
+      await click('New workspace…');
+      await fireEvent.input(screen.getByRole('textbox', { name: 'Workspace name' }), { target: { value: 'Book' } });
+      await click('Create');
+      expect(await screen.findByRole('alert')).toHaveTextContent('read-only disk');
+    });
+
+    it('switches workspace from the sidebar and returns to its last document', async () => {
+      setup({}, FILES, {
+        sidebar: true,
+        lastFolder: '/w',
+        lastFile: '/w/a.md',
+        recentFolders: ['/w', '/x'],
+        workspaceFiles: { '/w': '/w/a.md', '/x': '/x/d.md' }
+      });
+      await waitFor(() => expect(editor()).toHaveValue('# A\n'));
+      const switcher = screen.getByRole('combobox', { name: 'Workspaces' }) as HTMLSelectElement;
+      expect(switcher.value).toBe('/w');
+      await fireEvent.change(switcher, { target: { value: '/x' } });
+      await waitFor(() => expect(editor()).toHaveValue('# D\n'));
+      expect(screen.getByRole('heading', { name: 'x' })).toBeInTheDocument();
+    });
+
+    it('keeps unsaved work, and a document already in the workspace, when switching', async () => {
+      setup({}, FILES, {
+        sidebar: true,
+        lastFolder: '/w',
+        lastFile: '/w/a.md',
+        recentFolders: ['/w', '/x'],
+        workspaceFiles: { '/x': '/x/d.md', '/w': '/w/notes/b.md' }
+      });
+      await waitFor(() => expect(editor()).toHaveValue('# A\n'));
+      const switcher = () => screen.getByRole('combobox', { name: 'Workspaces' });
+      await fireEvent.input(editor(), { target: { value: 'unsaved' } });
+      await fireEvent.change(switcher(), { target: { value: '/x' } });
+      expect(await screen.findByRole('heading', { name: 'x' })).toBeInTheDocument();
+      // Let the switch finish before going on.
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(editor()).toHaveValue('unsaved');
+
+      await fireEvent.input(editor(), { target: { value: '# A\n' } });
+      await fireEvent.change(switcher(), { target: { value: '/w' } });
+      expect(await screen.findByRole('heading', { name: 'w' })).toBeInTheDocument();
+      // a.md is already a document of /w, so it stays instead of b.md.
+      expect(editor()).toHaveValue('# A\n');
+    });
   });
 
   describe('comparing', () => {

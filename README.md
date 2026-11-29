@@ -19,6 +19,8 @@ A free, open-source, local-first Markdown editor for the desktop. No accounts, n
 - **Export** to a single self-contained HTML file, PDF through the print dialog, plain text, or the clipboard as rich text.
 - **40 interface languages**, including right-to-left ones (Arabic, Hebrew, Persian, Urdu). The translations were machine-written and have not been reviewed by native speakers; corrections are welcome.
 - **iCloud Drive, Google Drive, Dropbox and OneDrive folders** are found on the computer and offered on the start screen. Senkron opens the folder the storage app keeps in sync; it never signs in to an account or talks to a cloud service.
+- **Start page** with suggested and recent documents. Suggestions are ranked on this computer from your own history: how often and how lately a document was opened, what you usually open after the current one, and whether it is in the open workspace. Nothing is sent anywhere.
+- **Workspaces**: every folder you open is remembered with the document it was last showing; switch between them from the sidebar, or create a new workspace folder and start writing in it.
 - **Compare** (`Cmd/Ctrl+D`): what you typed since the last save, or the document against any other file. Side by side or in one column, as Markdown source with the changed words marked or as the rendered documents block by block.
 - **Changes from other devices**: when a sync replaces the open file, it is reloaded as the window comes back. With unsaved text here nothing is replaced, and saving asks first.
 

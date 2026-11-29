@@ -105,6 +105,8 @@ describe('TauriPlatform', () => {
     });
     expect(await platform.searchFolder('/w', 'needle')).toEqual([]);
     expect(mocks.invoke).toHaveBeenLastCalledWith('search_folder', { root: '/w', query: 'needle' });
+    await platform.createFolder('/w/new');
+    expect(mocks.invoke).toHaveBeenLastCalledWith('create_folder', { path: '/w/new' });
     mocks.invoke.mockResolvedValueOnce([]);
     expect(await platform.cloudFolders()).toEqual([]);
     expect(mocks.invoke).toHaveBeenLastCalledWith('cloud_folders');

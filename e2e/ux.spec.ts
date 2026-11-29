@@ -86,5 +86,5 @@ test('the folder, mode and sidebar survive a reload', async ({ page }) => {
   await page.reload();
   await expect(page.getByRole('heading', { name: 'demo' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Source' })).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByRole('button', { name: 'demo' })).toBeVisible();
+  await expect(page.getByTitle('/demo', { exact: true }).last()).toBeVisible();
 });

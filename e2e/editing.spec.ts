@@ -89,7 +89,7 @@ test('switching files with unsaved changes asks first', async ({ page }) => {
 test('a new document is saved into the open folder and appears in the sidebar', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Open Folder' }).click();
-  await page.getByRole('button', { name: 'New' }).click();
+  await page.getByRole('button', { name: 'New', exact: true }).click();
   await expect(page.getByTestId('doc-name')).toContainText('Untitled.md');
 
   await editor(page).click();

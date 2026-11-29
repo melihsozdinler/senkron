@@ -438,3 +438,24 @@ describe('changes made outside the app', () => {
     expect(workspace.conflict).toBe(false);
   });
 });
+
+describe('closeFile', () => {
+  it('puts a clean document away', async () => {
+    const { workspace } = setup();
+    await workspace.openFile('/w/a.md');
+    await workspace.closeFile();
+    expect(workspace.doc).toBeNull();
+    expect(workspace.root).toBeNull();
+  });
+
+  it('asks first when there are unsaved changes', async () => {
+    const { workspace, platform } = setup({ confirm: () => false });
+    await workspace.openFile('/w/a.md');
+    workspace.setText('edited');
+    await workspace.closeFile();
+    expect(workspace.doc?.text).toBe('edited');
+    platform.options.confirm = () => true;
+    await workspace.closeFile();
+    expect(workspace.doc).toBeNull();
+  });
+});

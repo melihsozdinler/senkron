@@ -1,22 +1,44 @@
 <script lang="ts">
   import { cloudName, type CloudFolder } from '$lib/core/cloud';
-  import { basename } from '$lib/core/paths';
   import type { MessageKey } from '$lib/core/i18n';
+  import { basename, dirname, isFolderName } from '$lib/core/paths';
   import { shortcutLabel } from '$lib/core/shortcuts';
   import { t } from '$lib/state/i18n.svelte';
   import Icon, { type IconName } from './Icon.svelte';
 
   interface Props {
     mac: boolean;
-    recentFolders: string[];
+    /** Documents the user is likely to want next, best first. */
+    suggested: string[];
+    /** Recently opened documents, newest first. */
+    recentFiles: string[];
+    /** Folders that were opened before, newest first. */
+    workspaces: string[];
     cloudFolders: CloudFolder[];
     onopenfolder: () => void;
     onopenfile: () => void;
     onnew: () => void;
-    onrecent: (folder: string) => void;
+    ondocument: (path: string) => void;
+    onworkspace: (folder: string) => void;
+    onremoveworkspace: (folder: string) => void;
+    /** Creates a folder of that name where the user chooses, and opens it. */
+    oncreateworkspace: (name: string) => void;
   }
 
-  let { mac, recentFolders, cloudFolders, onopenfolder, onopenfile, onnew, onrecent }: Props = $props();
+  let {
+    mac,
+    suggested,
+    recentFiles,
+    workspaces,
+    cloudFolders,
+    onopenfolder,
+    onopenfile,
+    onnew,
+    ondocument,
+    onworkspace,
+    onremoveworkspace,
+    oncreateworkspace
+  }: Props = $props();
 
   const actions: { label: MessageKey; icon: IconName; shortcut: string; run: () => void }[] =
     $derived([
@@ -24,7 +46,55 @@
       { label: 'welcome.openFile', icon: 'file', shortcut: 'Mod+O', run: onopenfile },
       { label: 'welcome.openFolder', icon: 'folder', shortcut: 'Mod+Shift+O', run: onopenfolder }
     ]);
+
+  const MAX_RECENT_SHOWN = 6;
+  /** What is suggested is not listed a second time. */
+  const recent = $derived(
+    recentFiles.filter((path) => !suggested.includes(path)).slice(0, MAX_RECENT_SHOWN)
+  );
+
+  let naming = $state(false);
+  let name = $state('');
+  const valid = $derived(isFolderName(name));
+
+  function create(event: SubmitEvent) {
+    event.preventDefault();
+    if (!valid) return;
+    oncreateworkspace(name);
+    naming = false;
+    name = '';
+  }
+
+  function cancelOnEscape(event: KeyboardEvent) {
+    if (event.key !== 'Escape') return;
+    event.stopPropagation();
+    naming = false;
+    name = '';
+  }
+
+  function focus(node: HTMLInputElement) {
+    node.focus();
+  }
 </script>
+
+{#snippet documents(title: MessageKey, id: string, paths: string[])}
+  {#if paths.length > 0}
+    <section aria-labelledby={id}>
+      <h2 {id}>{t(title)}</h2>
+      <ul>
+        {#each paths as path (path)}
+          <li>
+            <button type="button" class="recent" title={path} onclick={() => ondocument(path)}>
+              <Icon name="file" size={16} />
+              <span class="label">{basename(path)}</span>
+              <span class="path" dir="ltr">{dirname(path)}</span>
+            </button>
+          </li>
+        {/each}
+      </ul>
+    </section>
+  {/if}
+{/snippet}
 
 <div class="welcome">
   <div class="inner">
@@ -41,6 +111,55 @@
       {/each}
     </div>
 
+    {@render documents('welcome.suggested', 'suggested-title', suggested)}
+    {@render documents('welcome.recentFiles', 'recent-files-title', recent)}
+
+    <section aria-labelledby="workspaces-title">
+      <h2 id="workspaces-title">{t('welcome.workspaces')}</h2>
+      <ul>
+        {#each workspaces as folder (folder)}
+          <li class="row">
+            <button type="button" class="recent" title={folder} onclick={() => onworkspace(folder)}>
+              <Icon name="folder" size={16} />
+              <span class="label">{basename(folder)}</span>
+              <span class="path" dir="ltr">{folder}</span>
+            </button>
+            <button
+              type="button"
+              class="remove"
+              aria-label="{t('workspace.remove')}: {basename(folder)}"
+              title={t('workspace.remove')}
+              onclick={() => onremoveworkspace(folder)}
+            >
+              <Icon name="close" size={14} />
+            </button>
+          </li>
+        {/each}
+        <li>
+          {#if naming}
+            <form onsubmit={create}>
+              <input
+                type="text"
+                aria-label={t('workspace.name')}
+                placeholder={t('workspace.name')}
+                autocomplete="off"
+                spellcheck="false"
+                bind:value={name}
+                onkeydown={cancelOnEscape}
+                use:focus
+              />
+              <button type="submit" class="create" disabled={!valid}>{t('workspace.create')}</button>
+            </form>
+          {:else}
+            <button type="button" class="recent" onclick={() => (naming = true)}>
+              <Icon name="plus" size={16} />
+              <span class="label">{t('welcome.newWorkspace')}</span>
+            </button>
+          {/if}
+        </li>
+      </ul>
+    </section>
+
     {#if cloudFolders.length > 0}
       <section aria-labelledby="cloud-title">
         <h2 id="cloud-title">{t('welcome.cloud')}</h2>
@@ -51,27 +170,11 @@
                 type="button"
                 class="recent"
                 title={folder.path}
-                onclick={() => onrecent(folder.path)}
+                onclick={() => onworkspace(folder.path)}
               >
                 <Icon name="cloud" size={16} />
                 <span class="label">{cloudName(folder.provider)}</span>
                 <span class="path" dir="ltr">{folder.account ?? ''}</span>
-              </button>
-            </li>
-          {/each}
-        </ul>
-      </section>
-    {/if}
-
-    {#if recentFolders.length > 0}
-      <section aria-labelledby="recent-title">
-        <h2 id="recent-title">{t('welcome.recent')}</h2>
-        <ul>
-          {#each recentFolders as folder (folder)}
-            <li>
-              <button type="button" class="recent" title={folder} onclick={() => onrecent(folder)}>
-                <span class="label">{basename(folder)}</span>
-                <span class="path">{folder}</span>
               </button>
             </li>
           {/each}
@@ -89,7 +192,7 @@
     overflow: auto;
   }
   .inner {
-    width: min(24rem, 100% - 3rem);
+    width: min(28rem, 100% - 3rem);
     padding: 2rem 0;
   }
   h1 {
@@ -157,6 +260,50 @@
   }
   .recent .label {
     flex: 0 0 auto;
+  }
+  .row {
+    display: flex;
+    align-items: center;
+  }
+  .remove {
+    flex: 0 0 auto;
+    width: auto;
+    padding: 0.3rem;
+    border-color: transparent;
+    background: none;
+    color: var(--text-muted);
+    opacity: 0;
+  }
+  .row:hover .remove,
+  .remove:focus-visible {
+    opacity: 1;
+  }
+  form {
+    display: flex;
+    gap: 0.4rem;
+    padding: 0.2rem 0;
+  }
+  input {
+    flex: 1;
+    min-width: 0;
+    padding: 0.4rem 0.6rem;
+    border: 1px solid var(--border-strong);
+    border-radius: 8px;
+    background: var(--surface);
+    color: var(--text);
+    font: inherit;
+  }
+  input:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+  }
+  .create {
+    width: auto;
+    padding: 0.4rem 0.9rem;
+  }
+  .create:disabled {
+    opacity: 0.45;
+    cursor: default;
   }
   .path {
     flex: 1;

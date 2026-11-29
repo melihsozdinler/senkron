@@ -135,6 +135,15 @@ describe('MemoryPlatform', () => {
     expect(new MemoryPlatform().assetUrl('/w/a.png')).toBe('asset://localhost/w/a.png');
   });
 
+  it('records created folders', async () => {
+    const platform = new MemoryPlatform();
+    await platform.createFolder('/w/new');
+    expect([...platform.folders]).toEqual(['/w/new']);
+    expect(await platform.listTree('/w/new')).toEqual([]);
+    platform.failNext = 'denied';
+    await expect(platform.createFolder('/x')).rejects.toThrow('denied');
+  });
+
   it('reports the cloud folders it was given', async () => {
     const cloud = [{ provider: 'dropbox' as const, account: null, path: '/d' }];
     expect(await new MemoryPlatform().cloudFolders()).toEqual([]);

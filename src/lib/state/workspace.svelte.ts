@@ -102,6 +102,16 @@ export class Workspace {
     });
   }
 
+  /** Puts the document away, back to the start page. */
+  async closeFile(): Promise<void> {
+    await this.run(async () => {
+      if (!(await this.confirmDiscard())) return;
+      this.doc = null;
+      this.onDisk = null;
+      this.conflict = false;
+    });
+  }
+
   setText(text: string): void {
     if (this.doc) this.doc.text = text;
   }

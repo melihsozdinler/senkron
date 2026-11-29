@@ -26,6 +26,12 @@ pub fn read_bytes(path: &Path, max_bytes: u64) -> Result<Vec<u8>> {
     fs::read(path).map_err(|e| CoreError::io(path, e))
 }
 
+/// Creates a folder with any missing parents. An existing folder is fine; a
+/// file in the way is an error.
+pub fn create_folder(path: &Path) -> Result<()> {
+    fs::create_dir_all(path).map_err(|e| CoreError::io(path, e))
+}
+
 /// Writes `contents` to `path` without ever leaving a half-written file:
 /// the data goes to a temporary sibling first and is then renamed over the
 /// target. Symlinks are followed and existing permissions are preserved.
@@ -67,6 +73,21 @@ pub fn write_text_atomic(path: &Path, contents: &str) -> Result<()> {
 mod tests {
     use super::*;
     use tempfile::tempdir;
+
+    #[test]
+    fn creates_folders_with_parents_and_accepts_existing_ones() {
+        let dir = tempdir().unwrap();
+        let path = dir.path().join("a/b/Notes");
+        create_folder(&path).unwrap();
+        assert!(path.is_dir());
+        fs::write(path.join("keep.md"), "x").unwrap();
+        create_folder(&path).unwrap();
+        assert_eq!(fs::read_to_string(path.join("keep.md")).unwrap(), "x");
+
+        let file = dir.path().join("file");
+        fs::write(&file, "").unwrap();
+        assert!(matches!(create_folder(&file), Err(CoreError::Io { .. })));
+    }
 
     #[test]
     fn round_trips_text_byte_for_byte() {

@@ -25,7 +25,10 @@ describe('parseSettings', () => {
       lastFile: '/w/a.md',
       recentFolders: ['/w', '/x'],
       recentFiles: ['/w/a.md'],
-      positions: { '/w/a.md': 42 }
+      positions: { '/w/a.md': 42 },
+      workspaceFiles: { '/w': '/w/a.md' },
+      visits: { '/w/a.md': { opens: 3, last: 1000 }, '/w/b.md': { opens: 1, last: 2000 } },
+      transitions: { '/w/a.md': { '/w/b.md': 2 } }
     };
     expect(parseSettings(JSON.stringify(stored))).toEqual(stored);
   });
@@ -65,8 +68,9 @@ describe('addRecent', () => {
   });
 
   it('keeps at most the newest few', () => {
-    const full = ['/1', '/2', '/3', '/4', '/5'];
-    expect(addRecent(full, '/new')).toEqual(['/new', '/1', '/2', '/3', '/4']);
+    const full = ['/1', '/2', '/3', '/4', '/5', '/6', '/7', '/8'];
+    expect(addRecent(full, '/new')).toEqual(['/new', '/1', '/2', '/3', '/4', '/5', '/6', '/7']);
+    expect(addRecent(full, '/new', 2)).toEqual(['/new', '/1']);
   });
 });
 
@@ -99,5 +103,38 @@ describe('rememberPosition', () => {
 
   it('lets addRecent use a custom limit', () => {
     expect(addRecent(['/a', '/b', '/c'], '/d', 2)).toEqual(['/d', '/a']);
+  });
+});
+
+describe('stored history', () => {
+  it('drops malformed visits, transitions and workspace documents', () => {
+    const parsed = parseSettings(
+      JSON.stringify({
+        recentFolders: ['/w'],
+        workspaceFiles: { '/w': '/w/a.md', '/gone': '/gone/a.md', '/w2': 7 },
+        visits: {
+          '/w/a.md': { opens: 2, last: 5 },
+          '/w/bad.md': { opens: 'many', last: 5 },
+          '/w/neg.md': { opens: 1, last: -1 },
+          '/w/text.md': 'yes',
+          '/w/none.md': null
+        },
+        transitions: {
+          '/w/a.md': { '/w/a.md': 1, '/w/unknown.md': 3, '/w/text.md': 'x' },
+          '/w/unknown.md': { '/w/a.md': 2 },
+          '/w/odd.md': 5
+        }
+      })
+    );
+    expect(parsed.workspaceFiles).toEqual({ '/w': '/w/a.md' });
+    expect(parsed.visits).toEqual({ '/w/a.md': { opens: 2, last: 5 } });
+    expect(parsed.transitions).toEqual({ '/w/a.md': { '/w/a.md': 1 } });
+  });
+
+  it('ignores history of the wrong shape altogether', () => {
+    const parsed = parseSettings(JSON.stringify({ workspaceFiles: [], visits: 'x', transitions: [1] }));
+    expect(parsed.workspaceFiles).toEqual({});
+    expect(parsed.visits).toEqual({});
+    expect(parsed.transitions).toEqual({});
   });
 });

@@ -29,6 +29,7 @@ export class MemoryPlatform implements Platform {
   readonly confirmations: string[] = [];
   readonly settings = new Map<string, string>();
   readonly binaries = new Map<string, Uint8Array>();
+  readonly folders = new Set<string>();
   readonly saveDialogs: { suggestedName: string; folder: string | null; kind: FileKind }[] = [];
   printed = 0;
   clipboard: { html: string; text: string } | null = null;
@@ -86,6 +87,11 @@ export class MemoryPlatform implements Platform {
     this.throwIfFailing();
     this.files.set(path, contents);
     this.writes.push({ path, contents });
+  }
+
+  async createFolder(path: string): Promise<void> {
+    this.throwIfFailing();
+    this.folders.add(path);
   }
 
   async readBinaryFile(path: string): Promise<Uint8Array> {
