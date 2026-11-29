@@ -69,6 +69,8 @@ export const locale: Locale = {
     'compare.close': '비교 닫기',
     'compare.unchanged': '변경되지 않은 줄: {count}',
     'compare.current': '현재 텍스트',
+    'compare.split': '나란히',
+    'compare.inline': '한 열',
     'language.label': '언어',
     'sidebar.tabFiles': '파일',
     'sidebar.tabOutline': '개요',

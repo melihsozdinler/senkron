@@ -69,6 +69,8 @@ export const locale: Locale = {
     'compare.close': 'Đóng so sánh',
     'compare.unchanged': 'Số dòng không đổi: {count}',
     'compare.current': 'Văn bản hiện tại',
+    'compare.split': 'Song song',
+    'compare.inline': 'Một cột',
     'language.label': 'Ngôn ngữ',
     'sidebar.tabFiles': 'Tệp',
     'sidebar.tabOutline': 'Dàn ý',

@@ -66,6 +66,8 @@ export const messages = {
   'compare.close': 'Close comparison',
   'compare.unchanged': 'Unchanged lines: {count}',
   'compare.current': 'Current text',
+  'compare.split': 'Side by side',
+  'compare.inline': 'Inline',
   'language.label': 'Language',
   'sidebar.tabFiles': 'Files',
   'sidebar.tabOutline': 'Outline',

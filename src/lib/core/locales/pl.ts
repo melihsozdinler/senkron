@@ -75,6 +75,8 @@ export const locale: Locale = {
     'compare.close': 'Zamknij porównanie',
     'compare.unchanged': 'Niezmienione wiersze: {count}',
     'compare.current': 'Bieżący tekst',
+    'compare.split': 'Obok siebie',
+    'compare.inline': 'W jednej kolumnie',
     'language.label': 'Język',
     'sidebar.tabFiles': 'Pliki',
     'sidebar.tabOutline': 'Konspekt',

@@ -1,4 +1,3 @@
-import { diffLines, type DiffLine } from '$lib/core/diff';
 import type { Doc } from '$lib/core/document';
 import { basename } from '$lib/core/paths';
 import { decodeText } from '$lib/core/text-format';
@@ -11,7 +10,9 @@ export interface Comparison {
   /** The other file's name, shown above the comparison. */
   name: string;
   path: string;
-  lines: DiffLine[];
+  /** The other version and the editor's text at the time of comparing. */
+  other: string;
+  current: string;
 }
 
 /**
@@ -27,5 +28,5 @@ export async function compare(
   const path = source === 'saved' ? doc.path : await platform.pickFile();
   if (path === null) return null;
   const other = decodeText(await platform.readTextFile(path)).text;
-  return { source, name: basename(path), path, lines: diffLines(other, doc.text) };
+  return { source, name: basename(path), path, other, current: doc.text };
 }

@@ -69,6 +69,8 @@ export const locale: Locale = {
     'compare.close': 'Sulje vertailu',
     'compare.unchanged': 'Muuttumattomia rivejä: {count}',
     'compare.current': 'Nykyinen teksti',
+    'compare.split': 'Rinnakkain',
+    'compare.inline': 'Yhdessä',
     'language.label': 'Kieli',
     'sidebar.tabFiles': 'Tiedostot',
     'sidebar.tabOutline': 'Jäsennys',

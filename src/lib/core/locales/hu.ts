@@ -69,6 +69,8 @@ export const locale: Locale = {
     'compare.close': 'Összehasonlítás bezárása',
     'compare.unchanged': 'Változatlan sorok: {count}',
     'compare.current': 'Jelenlegi szöveg',
+    'compare.split': 'Egymás mellett',
+    'compare.inline': 'Egy oszlopban',
     'language.label': 'Nyelv',
     'sidebar.tabFiles': 'Fájlok',
     'sidebar.tabOutline': 'Vázlat',

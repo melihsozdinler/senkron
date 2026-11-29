@@ -81,6 +81,8 @@ export const locale: Locale = {
     'compare.close': 'إغلاق المقارنة',
     'compare.unchanged': 'الأسطر غير المتغيرة: {count}',
     'compare.current': 'النص الحالي',
+    'compare.split': 'جنبًا إلى جنب',
+    'compare.inline': 'عمود واحد',
     'language.label': 'اللغة',
     'sidebar.tabFiles': 'الملفات',
     'sidebar.tabOutline': 'العناوين',

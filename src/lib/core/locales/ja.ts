@@ -69,6 +69,8 @@ export const locale: Locale = {
     'compare.close': '比較を閉じる',
     'compare.unchanged': '変更のない行: {count}',
     'compare.current': '現在のテキスト',
+    'compare.split': '左右に並べる',
+    'compare.inline': '1 列',
     'language.label': '言語',
     'sidebar.tabFiles': 'ファイル',
     'sidebar.tabOutline': 'アウトライン',

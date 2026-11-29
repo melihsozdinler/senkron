@@ -75,6 +75,8 @@ export const locale: Locale = {
     'compare.close': 'Закрити порівняння',
     'compare.unchanged': 'Незмінені рядки: {count}',
     'compare.current': 'Поточний текст',
+    'compare.split': 'Поруч',
+    'compare.inline': 'В один стовпець',
     'language.label': 'Мова',
     'sidebar.tabFiles': 'Файли',
     'sidebar.tabOutline': 'Структура',

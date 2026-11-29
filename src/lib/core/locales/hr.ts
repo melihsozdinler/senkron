@@ -72,6 +72,8 @@ export const locale: Locale = {
     'compare.close': 'Zatvori usporedbu',
     'compare.unchanged': 'Neizmijenjeni redci: {count}',
     'compare.current': 'Trenutačni tekst',
+    'compare.split': 'Usporedno',
+    'compare.inline': 'U jednom stupcu',
     'language.label': 'Jezik',
     'sidebar.tabFiles': 'Datoteke',
     'sidebar.tabOutline': 'Struktura',

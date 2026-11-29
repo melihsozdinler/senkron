@@ -72,6 +72,8 @@ export const locale: Locale = {
     'compare.close': 'Zavrieť porovnanie',
     'compare.unchanged': 'Nezmenené riadky: {count}',
     'compare.current': 'Aktuálny text',
+    'compare.split': 'Vedľa seba',
+    'compare.inline': 'V jednom stĺpci',
     'language.label': 'Jazyk',
     'sidebar.tabFiles': 'Súbory',
     'sidebar.tabOutline': 'Osnova',

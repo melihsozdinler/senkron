@@ -68,6 +68,8 @@ export const locale: Locale = {
     'compare.close': 'ปิดการเปรียบเทียบ',
     'compare.unchanged': 'บรรทัดที่ไม่เปลี่ยนแปลง: {count}',
     'compare.current': 'ข้อความปัจจุบัน',
+    'compare.split': 'เคียงข้างกัน',
+    'compare.inline': 'คอลัมน์เดียว',
     'language.label': 'ภาษา',
     'sidebar.tabFiles': 'ไฟล์',
     'sidebar.tabOutline': 'เค้าร่าง',

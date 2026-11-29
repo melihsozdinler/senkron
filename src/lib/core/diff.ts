@@ -208,32 +208,79 @@ export function diffStats(lines: readonly DiffLine[]): DiffStats {
   return stats;
 }
 
-/** A stretch of the comparison: lines to show, or unchanged lines left out. */
-export type DiffSection = { kind: 'lines'; lines: DiffLine[] } | { kind: 'gap'; count: number };
+/** Compares two lists of blocks (such as paragraphs); a block is the same only when identical. */
+export function diffBlocks(left: readonly string[], right: readonly string[]): DiffLine[] {
+  return diffSequence(left, right).map((op) =>
+    op.kind === 'same'
+      ? { kind: 'same', left: op.a + 1, right: op.b + 1, text: right[op.b] }
+      : op.kind === 'removed'
+        ? { kind: 'removed', left: op.a + 1, right: null, text: left[op.a] }
+        : { kind: 'added', left: null, right: op.b + 1, text: right[op.b] }
+  );
+}
+
+/** One row of the side-by-side view: the old line, the new line, or both. */
+export interface DiffRow {
+  left: DiffLine | null;
+  right: DiffLine | null;
+  changed: boolean;
+}
+
+/** Lays the lines out in two columns, each removed line beside the line that replaced it. */
+export function pairRows(lines: readonly DiffLine[]): DiffRow[] {
+  const rows: DiffRow[] = [];
+  for (let i = 0; i < lines.length;) {
+    if (lines[i].kind === 'same') {
+      rows.push({ left: lines[i], right: lines[i], changed: false });
+      i++;
+      continue;
+    }
+    let removed = i;
+    while (removed < lines.length && lines[removed].kind === 'removed') removed++;
+    let added = removed;
+    while (added < lines.length && lines[added].kind === 'added') added++;
+    for (let pair = 0; pair < Math.max(removed - i, added - removed); pair++) {
+      rows.push({
+        left: i + pair < removed ? lines[i + pair] : null,
+        right: removed + pair < added ? lines[removed + pair] : null,
+        changed: true
+      });
+    }
+    i = added;
+  }
+  return rows;
+}
+
+/** A stretch of the comparison: items to show, or unchanged items left out. */
+export type Section<T> = { kind: 'items'; items: T[] } | { kind: 'gap'; count: number };
 
 /**
- * Keeps every change with `context` unchanged lines around it and replaces the
- * rest with gaps. Two texts without a difference give no sections at all.
+ * Keeps every changed item with `context` unchanged items around it and
+ * replaces the rest with gaps. Without any change there are no sections at all.
  */
-export function diffSections(lines: readonly DiffLine[], context = 3): DiffSection[] {
-  const keep = new Array<boolean>(lines.length).fill(false);
-  lines.forEach((line, index) => {
-    if (line.kind === 'same') return;
+export function collapse<T>(
+  items: readonly T[],
+  isChanged: (item: T) => boolean,
+  context = 3
+): Section<T>[] {
+  const keep = new Array<boolean>(items.length).fill(false);
+  items.forEach((item, index) => {
+    if (!isChanged(item)) return;
     const from = Math.max(0, index - context);
-    const to = Math.min(lines.length - 1, index + context);
+    const to = Math.min(items.length - 1, index + context);
     for (let i = from; i <= to; i++) keep[i] = true;
   });
   if (!keep.includes(true)) return [];
 
-  const sections: DiffSection[] = [];
-  for (let i = 0; i < lines.length;) {
+  const sections: Section<T>[] = [];
+  for (let i = 0; i < items.length;) {
     let end = i;
-    while (end < lines.length && keep[end] === keep[i]) end++;
-    // Hiding a single line saves nothing: the gap takes a line itself.
+    while (end < items.length && keep[end] === keep[i]) end++;
+    // Hiding a single item saves nothing: the gap takes a line itself.
     if (keep[i] || end - i === 1) {
       const last = sections[sections.length - 1];
-      if (last?.kind === 'lines') last.lines.push(...lines.slice(i, end));
-      else sections.push({ kind: 'lines', lines: lines.slice(i, end) });
+      if (last?.kind === 'items') last.items.push(...items.slice(i, end));
+      else sections.push({ kind: 'items', items: items.slice(i, end) });
     } else {
       sections.push({ kind: 'gap', count: end - i });
     }
@@ -241,3 +288,9 @@ export function diffSections(lines: readonly DiffLine[], context = 3): DiffSecti
   }
   return sections;
 }
+
+export const lineSections = (lines: readonly DiffLine[], context?: number) =>
+  collapse(lines, (line) => line.kind !== 'same', context);
+
+export const rowSections = (rows: readonly DiffRow[], context?: number) =>
+  collapse(rows, (row) => row.changed, context);

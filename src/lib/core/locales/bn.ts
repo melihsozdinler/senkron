@@ -69,6 +69,8 @@ export const locale: Locale = {
     'compare.close': 'তুলনা বন্ধ করুন',
     'compare.unchanged': 'অপরিবর্তিত লাইন: {count}',
     'compare.current': 'বর্তমান লেখা',
+    'compare.split': 'পাশাপাশি',
+    'compare.inline': 'এক কলামে',
     'language.label': 'ভাষা',
     'sidebar.tabFiles': 'ফাইল',
     'sidebar.tabOutline': 'রূপরেখা',

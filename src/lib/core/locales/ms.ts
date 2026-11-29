@@ -69,6 +69,8 @@ export const locale: Locale = {
     'compare.close': 'Tutup perbandingan',
     'compare.unchanged': 'Baris tidak berubah: {count}',
     'compare.current': 'Teks semasa',
+    'compare.split': 'Bersebelahan',
+    'compare.inline': 'Satu lajur',
     'language.label': 'Bahasa',
     'sidebar.tabFiles': 'Fail',
     'sidebar.tabOutline': 'Rangka',

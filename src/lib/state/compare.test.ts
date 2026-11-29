@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { diffStats } from '$lib/core/diff';
+import { diffLines, diffStats } from '$lib/core/diff';
+import type { Comparison } from './compare';
 import { newDoc, openDoc } from '$lib/core/document';
 import { MemoryPlatform } from '$lib/platform/memory';
 import { compare } from './compare';
+
+const linesOf = (result: Comparison | null) => diffLines(result!.other, result!.current);
 
 const FILES = { '/w/a.md': '# A\r\n\r\nold line\r\n', '/w/b.md': '# B\n' };
 
@@ -12,12 +15,12 @@ describe('compare', () => {
     const doc = openDoc('/w/a.md', FILES['/w/a.md']);
     const same = await compare(doc, 'saved', platform);
     expect(same).toMatchObject({ source: 'saved', name: 'a.md', path: '/w/a.md' });
-    expect(diffStats(same!.lines)).toEqual({ added: 0, removed: 0 });
+    expect(diffStats(linesOf(same))).toEqual({ added: 0, removed: 0 });
 
     doc.text = '# A\n\nnew line\nmore\n';
     const changed = await compare(doc, 'saved', platform);
-    expect(diffStats(changed!.lines)).toEqual({ added: 2, removed: 1 });
-    expect(changed!.lines.find((line) => line.kind === 'removed')?.text).toBe('old line');
+    expect(diffStats(linesOf(changed))).toEqual({ added: 2, removed: 1 });
+    expect(linesOf(changed).find((line) => line.kind === 'removed')?.text).toBe('old line');
   });
 
   it('has nothing to compare an unsaved document with', async () => {
@@ -28,7 +31,7 @@ describe('compare', () => {
     const platform = new MemoryPlatform(FILES, { file: '/w/b.md' });
     const result = await compare(openDoc('/w/a.md', '# A\n'), 'file', platform);
     expect(result).toMatchObject({ source: 'file', name: 'b.md' });
-    expect(result!.lines.map((line) => [line.kind, line.text])).toEqual([
+    expect(linesOf(result).map((line) => [line.kind, line.text])).toEqual([
       ['removed', '# B'],
       ['added', '# A']
     ]);

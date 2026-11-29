@@ -23,7 +23,11 @@ export function exportName(doc: Doc, extension: string): string {
 /** Renders the document with local images embedded and diagrams drawn. */
 export async function renderForExport(doc: Doc, context: ExportContext): Promise<RenderedDocument> {
   const { renderDocument } = await loadRenderer();
-  return renderDocument(doc.text, exportName(doc, '').slice(0, -1), {
+  return renderDocument(doc.text, exportName(doc, '').slice(0, -1), renderOptions(doc, context));
+}
+
+function renderOptions(doc: Doc, context: ExportContext): RenderOptions {
+  return {
     renderDiagram: context.renderDiagram,
     async loadImage(target) {
       const source = resolveImageSource(target, doc.path);
@@ -32,7 +36,17 @@ export async function renderForExport(doc: Doc, context: ExportContext): Promise
       if (mimeType === null) return null;
       return toDataUri(await context.platform.readBinaryFile(source.path), mimeType);
     }
-  });
+  };
+}
+
+/** Renders a piece of Markdown as the document would show it, as an HTML fragment. */
+export async function renderFragment(
+  markdown: string,
+  doc: Doc,
+  context: ExportContext
+): Promise<string> {
+  const { renderDocument } = await loadRenderer();
+  return (await renderDocument(markdown, '', renderOptions(doc, context))).html;
 }
 
 async function saveAs(

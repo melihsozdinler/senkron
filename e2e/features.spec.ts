@@ -209,7 +209,18 @@ test('comparing shows what changed since the file was saved', async ({ page }) =
   await page.keyboard.type('- A brand new item');
   await page.keyboard.press('ControlOrMeta+d');
   await expect(diff.getByTestId('diff-stats')).toHaveText('+1 −0');
+  await expect(diff.locator('td[data-kind="added"]')).toHaveText('- A brand new item');
+  // Side by side: the new line has nothing beside it on the old side.
+  const added = await diff.locator('td[data-kind="added"]').boundingBox();
+  const body = await diff.boundingBox();
+  expect(added!.x).toBeGreaterThan(body!.x + body!.width / 2 - 60);
+
+  await diff.getByRole('button', { name: 'Inline' }).click();
   await expect(diff.locator('tr[data-kind="added"] .text')).toHaveText('- A brand new item');
+  await diff.getByRole('button', { name: 'Preview' }).click();
+  // The whole list is one block, so it is shown as replaced.
+  await expect(diff.locator('tr[data-kind="added"] li').last()).toHaveText('A brand new item');
+  await expect(diff.locator('tr[data-kind="removed"] li').first()).toBeVisible();
   // The view covers the editor without replacing it: closing brings the text back as typed.
   await diff.getByRole('button', { name: 'Close comparison' }).click();
   await expect(editor).toContainText('A brand new item');

@@ -2,7 +2,10 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
   diffLines,
-  diffSections,
+  diffBlocks,
+  lineSections,
+  pairRows,
+  rowSections,
   diffSequence,
   diffStats,
   diffWords,
@@ -196,11 +199,11 @@ describe('diffLines', () => {
   });
 });
 
-describe('diffSections', () => {
+describe('lineSections', () => {
   const numbered = (count: number) => Array.from({ length: count }, (_, i) => `line ${i + 1}`);
   const shape = (left: string[], right: string[], context?: number) =>
-    diffSections(diffLines(left.join('\n'), right.join('\n')), context).map((section) =>
-      section.kind === 'gap' ? `gap ${section.count}` : `lines ${section.lines.length}`
+    lineSections(diffLines(left.join('\n'), right.join('\n')), context).map((section) =>
+      section.kind === 'gap' ? `gap ${section.count}` : `lines ${section.items.length}`
     );
 
   it('is empty when nothing differs', () => {
@@ -230,5 +233,48 @@ describe('diffSections', () => {
 
   it('shows everything when the change is at the very start', () => {
     expect(shape(['a', 'b'], ['x', 'b'])).toEqual(['lines 3']);
+  });
+});
+
+describe('diffBlocks', () => {
+  it('compares whole blocks and numbers them', () => {
+    expect(brief(diffBlocks(['# A', 'one', 'two'], ['# A', 'one!', 'two', 'three']))).toEqual([
+      '1:1  # A',
+      '2:- -one',
+      '-:2 +one!',
+      '3:3  two',
+      '-:4 +three'
+    ]);
+    expect(diffBlocks([], [])).toEqual([]);
+  });
+});
+
+describe('pairRows', () => {
+  const cells = (left: string, right: string) =>
+    pairRows(diffLines(left, right)).map(
+      (row) => `${row.left?.text ?? ''}|${row.right?.text ?? ''}${row.changed ? ' *' : ''}`
+    );
+
+  it('puts unchanged lines on both sides and replacements beside each other', () => {
+    expect(cells('a\nb\nc\n', 'a\nx\nc\n')).toEqual(['a|a', 'b|x *', 'c|c']);
+  });
+
+  it('leaves the other side empty for lines without a counterpart', () => {
+    expect(cells('a\nb\n', 'a\n')).toEqual(['a|a', 'b| *']);
+    expect(cells('a\n', 'a\nb\n')).toEqual(['a|a', '|b *']);
+    expect(cells('k\nb\nc\nd\nk\n', 'k\nx\nk\n')).toEqual(['k|k', 'b|x *', 'c| *', 'd| *', 'k|k']);
+    expect(cells('k\nb\nk\n', 'k\nx\ny\nk\n')).toEqual(['k|k', 'b|x *', '|y *', 'k|k']);
+    expect(cells('', '')).toEqual([]);
+  });
+
+  it('collapses unchanged rows like lines', () => {
+    const left = Array.from({ length: 12 }, (_, i) => `line ${i + 1}`);
+    const right = [...left];
+    right[11] = 'changed';
+    const sections = rowSections(pairRows(diffLines(left.join('\n'), right.join('\n'))));
+    expect(
+      sections.map((section) => (section.kind === 'gap' ? section.count : section.items.length))
+    ).toEqual([8, 4]);
+    expect(rowSections(pairRows(diffLines('a\n', 'a\n')))).toEqual([]);
   });
 });

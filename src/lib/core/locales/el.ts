@@ -69,6 +69,8 @@ export const locale: Locale = {
     'compare.close': 'Κλείσιμο σύγκρισης',
     'compare.unchanged': 'Αμετάβλητες γραμμές: {count}',
     'compare.current': 'Τρέχον κείμενο',
+    'compare.split': 'Δίπλα-δίπλα',
+    'compare.inline': 'Σε μία στήλη',
     'language.label': 'Γλώσσα',
     'sidebar.tabFiles': 'Αρχεία',
     'sidebar.tabOutline': 'Διάρθρωση',

@@ -70,6 +70,8 @@ export const locale: Locale = {
     'compare.close': 'موازنہ بند کریں',
     'compare.unchanged': 'غیر تبدیل شدہ سطریں: {count}',
     'compare.current': 'موجودہ متن',
+    'compare.split': 'ساتھ ساتھ',
+    'compare.inline': 'ایک کالم',
     'language.label': 'زبان',
     'sidebar.tabFiles': 'فائلیں',
     'sidebar.tabOutline': 'سرخیاں',

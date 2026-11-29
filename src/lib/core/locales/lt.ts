@@ -72,6 +72,8 @@ export const locale: Locale = {
     'compare.close': 'Užverti palyginimą',
     'compare.unchanged': 'Nepakeistų eilučių: {count}',
     'compare.current': 'Dabartinis tekstas',
+    'compare.split': 'Greta',
+    'compare.inline': 'Viename stulpelyje',
     'language.label': 'Kalba',
     'sidebar.tabFiles': 'Failai',
     'sidebar.tabOutline': 'Struktūra',

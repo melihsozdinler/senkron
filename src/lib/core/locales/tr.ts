@@ -69,6 +69,8 @@ export const locale: Locale = {
     'compare.close': 'Karşılaştırmayı kapat',
     'compare.unchanged': 'Değişmeyen satır: {count}',
     'compare.current': 'Geçerli metin',
+    'compare.split': 'Yan yana',
+    'compare.inline': 'Tek sütun',
     'language.label': 'Dil',
     'sidebar.tabFiles': 'Dosyalar',
     'sidebar.tabOutline': 'Ana hatlar',

@@ -574,7 +574,9 @@ describe('App', () => {
     const FILES = { '/w/a.md': 'one\ntwo\nthree\n', '/w/b.md': 'one\n2\nthree\nfour\n' };
     const compareButton = () => screen.getByRole('button', { name: 'Compare' });
     const rows = (kind: string) =>
-      [...document.querySelectorAll(`tr[data-kind="${kind}"] .text`)].map((cell) => cell.textContent);
+      [
+        ...document.querySelectorAll(`.text[data-kind="${kind}"], tr[data-kind="${kind}"] > .text`)
+      ].map((cell) => cell.textContent?.trim());
 
     async function openA(options: MemoryOptions = {}) {
       const platform = setup(options, FILES);
@@ -598,7 +600,7 @@ describe('App', () => {
       expect(screen.getByTestId('diff-stats')).toHaveTextContent('+2 −1');
       expect(rows('removed')).toEqual(['two']);
       expect(rows('added')).toEqual(['two words', 'four']);
-      expect(document.querySelector('tr[data-kind="added"] mark')).toHaveTextContent('words');
+      expect(document.querySelector('[data-kind="added"] mark')).toHaveTextContent('words');
       expect(compareButton()).toHaveAttribute('aria-pressed', 'true');
 
       await fireEvent.keyDown(window, { key: 'Escape' });
@@ -647,7 +649,60 @@ describe('App', () => {
       await click('Compare');
       expect(await screen.findByText('Unchanged lines: 11')).toBeInTheDocument();
       expect(screen.getByText('Unchanged lines: 12')).toBeInTheDocument();
+      // Three lines of context on each side of the change, in both columns.
+      expect(rows('same')).toHaveLength(12);
+      await click('Inline');
       expect(rows('same')).toHaveLength(6);
+      expect(screen.getByText('Unchanged lines: 11')).toBeInTheDocument();
+    });
+
+    it('lays the two versions side by side, or in one column', async () => {
+      await openA();
+      await fireEvent.input(editor(), { target: { value: 'one\ntwo words\nthree\nfour\n' } });
+      await click('Compare');
+      const table = () => document.querySelector('.diff table') as HTMLElement;
+      await waitFor(() => expect(table()).toHaveAttribute('data-layout', 'split'));
+      const side = (name: string) =>
+        [...document.querySelectorAll(`td[data-side="${name}"]`)].map(
+          (cell) => `${cell.getAttribute('data-kind')}:${cell.textContent?.trim()}`
+        );
+      expect(side('left')).toEqual(['same:one', 'removed:two', 'same:three', 'empty:']);
+      expect(side('right')).toEqual(['same:one', 'added:two words', 'same:three', 'added:four']);
+      expect(screen.getByRole('button', { name: 'Side by side' })).toHaveAttribute('aria-pressed', 'true');
+
+      await click('Inline');
+      expect(table()).toHaveAttribute('data-layout', 'inline');
+      expect(document.querySelectorAll('td[data-side]')).toHaveLength(0);
+      expect(rows('removed')).toEqual(['two']);
+      await click('Side by side');
+      expect(side('left')).toHaveLength(4);
+    });
+
+    it('compares the rendered documents block by block', async () => {
+      const FILES = { '/w/a.md': '# Title\n\nA **bold** claim.\n\n- one\n- two\n' };
+      setup({}, FILES);
+      await click('Open File');
+      await waitFor(() => expect(editor()).toHaveValue(FILES['/w/a.md']));
+      await fireEvent.input(editor(), {
+        target: { value: '# Title\n\nA *modest* claim.\n\n- one\n- two\n\nNew ending.\n' }
+      });
+      await click('Compare');
+      const dialog = await screen.findByRole('dialog', { name: 'Compare' });
+      await fireEvent.click(within(dialog).getByRole('button', { name: 'Preview' }));
+      expect(document.querySelector('.diff table')).toHaveAttribute('data-content', 'visual');
+      // Blocks, not lines: one paragraph replaced, one added.
+      expect(screen.getByTestId('diff-stats')).toHaveTextContent('+2 −1');
+
+      await waitFor(() => expect(dialog.querySelector('td[data-kind="removed"] strong')).toHaveTextContent('bold'));
+      expect(dialog.querySelector('td[data-kind="added"] em')).toHaveTextContent('modest');
+      expect(dialog.querySelector('td[data-kind="same"] h1')).toHaveTextContent('Title');
+      expect(dialog.querySelectorAll('td[data-side="right"][data-kind="added"]')).toHaveLength(2);
+      expect(dialog.textContent).not.toContain('**');
+
+      await fireEvent.click(within(dialog).getByRole('button', { name: 'Inline' }));
+      await waitFor(() => expect(dialog.querySelector('tr[data-kind="added"] em')).toHaveTextContent('modest'));
+      await fireEvent.click(within(dialog).getByRole('button', { name: 'Source' }));
+      expect(rows('removed')).toEqual(['A **bold** claim.']);
     });
 
     it('reports a file that cannot be read and closes when another document opens', async () => {

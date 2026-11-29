@@ -69,6 +69,8 @@ export const locale: Locale = {
     'compare.close': 'Luk sammenligning',
     'compare.unchanged': 'Uændrede linjer: {count}',
     'compare.current': 'Aktuel tekst',
+    'compare.split': 'Side om side',
+    'compare.inline': 'Indlejret',
     'language.label': 'Sprog',
     'sidebar.tabFiles': 'Filer',
     'sidebar.tabOutline': 'Disposition',

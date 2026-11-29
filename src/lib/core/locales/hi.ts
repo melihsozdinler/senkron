@@ -69,6 +69,8 @@ export const locale: Locale = {
     'compare.close': 'तुलना बंद करें',
     'compare.unchanged': 'अपरिवर्तित पंक्तियाँ: {count}',
     'compare.current': 'वर्तमान पाठ',
+    'compare.split': 'अगल-बगल',
+    'compare.inline': 'एक कॉलम',
     'language.label': 'भाषा',
     'sidebar.tabFiles': 'फ़ाइलें',
     'sidebar.tabOutline': 'रूपरेखा',

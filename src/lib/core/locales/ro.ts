@@ -73,6 +73,8 @@ export const locale: Locale = {
     'compare.close': 'Închide comparația',
     'compare.unchanged': 'Linii nemodificate: {count}',
     'compare.current': 'Textul curent',
+    'compare.split': 'Alăturat',
+    'compare.inline': 'Într-o coloană',
     'language.label': 'Limbă',
     'sidebar.tabFiles': 'Fișiere',
     'sidebar.tabOutline': 'Structură',

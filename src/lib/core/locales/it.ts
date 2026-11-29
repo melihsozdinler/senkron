@@ -69,6 +69,8 @@ export const locale: Locale = {
     'compare.close': 'Chiudi confronto',
     'compare.unchanged': 'Righe invariate: {count}',
     'compare.current': 'Testo attuale',
+    'compare.split': 'Affiancato',
+    'compare.inline': 'In linea',
     'language.label': 'Lingua',
     'sidebar.tabFiles': 'File',
     'sidebar.tabOutline': 'Struttura',

@@ -29,6 +29,7 @@
     exportHtml,
     exportText,
     printDocument,
+    renderFragment,
     type ExportContext
   } from '$lib/state/exporter';
   import { i18n, t, tCount } from '$lib/state/i18n.svelte';
@@ -522,7 +523,9 @@
         {#if comparison}
           <DiffView
             otherName={comparison.name}
-            lines={comparison.lines}
+            other={comparison.other}
+            current={comparison.current}
+            render={(markdown) => renderFragment(markdown, workspace.doc!, exportContext)}
             onpickfile={() => runCompare('file')}
             onclose={() => (comparison = null)}
           />

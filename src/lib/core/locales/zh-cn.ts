@@ -68,6 +68,8 @@ export const locale: Locale = {
     'compare.close': '关闭比较',
     'compare.unchanged': '未更改的行：{count}',
     'compare.current': '当前文本',
+    'compare.split': '并排',
+    'compare.inline': '单栏',
     'language.label': '语言',
     'sidebar.tabFiles': '文件',
     'sidebar.tabOutline': '大纲',
