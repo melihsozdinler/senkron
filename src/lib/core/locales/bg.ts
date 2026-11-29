@@ -86,6 +86,7 @@ export const locale: Locale = {
     'zoom.out': 'Намаляване',
     'zoom.reset': 'Действителен размер',
     'zoom.label': 'Мащаб',
+    'view.interfaceScale': 'Размер на интерфейса',
     'language.label': 'Език',
     'sidebar.tabFiles': 'Файлове',
     'sidebar.tabOutline': 'Структура',

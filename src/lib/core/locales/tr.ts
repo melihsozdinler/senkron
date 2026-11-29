@@ -86,6 +86,7 @@ export const locale: Locale = {
     'zoom.out': 'Uzaklaştır',
     'zoom.reset': 'Gerçek boyut',
     'zoom.label': 'Yakınlaştırma',
+    'view.interfaceScale': 'Arayüz boyutu',
     'language.label': 'Dil',
     'sidebar.tabFiles': 'Dosyalar',
     'sidebar.tabOutline': 'Ana hatlar',

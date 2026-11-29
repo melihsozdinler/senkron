@@ -98,6 +98,7 @@ export const locale: Locale = {
     'zoom.out': 'تصغير',
     'zoom.reset': 'الحجم الفعلي',
     'zoom.label': 'التكبير',
+    'view.interfaceScale': 'حجم الواجهة',
     'language.label': 'اللغة',
     'sidebar.tabFiles': 'الملفات',
     'sidebar.tabOutline': 'العناوين',

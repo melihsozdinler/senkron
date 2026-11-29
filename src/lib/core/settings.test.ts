@@ -21,7 +21,8 @@ describe('parseSettings', () => {
       autoSave: true,
       focusMode: true,
       typewriter: true,
-      zoom: 1.25,
+      uiScale: 1.25,
+      zooms: { '/w/a.md': 1.5 },
       lastFolder: '/w',
       lastFile: '/w/a.md',
       recentFolders: ['/w', '/x'],
@@ -78,7 +79,9 @@ describe('addRecent', () => {
 describe('stored positions', () => {
   it('keeps only whole, non-negative numbers', () => {
     const parsed = parseSettings(
-      JSON.stringify({ positions: { '/a.md': 5, '/b.md': -1, '/c.md': 1.5, '/d.md': 'x', '/e.md': 0 } })
+      JSON.stringify({
+        positions: { '/a.md': 5, '/b.md': -1, '/c.md': 1.5, '/d.md': 'x', '/e.md': 0 }
+      })
     );
     expect(parsed.positions).toEqual({ '/a.md': 5, '/e.md': 0 });
   });
@@ -90,13 +93,17 @@ describe('stored positions', () => {
 
 describe('rememberPosition', () => {
   it('adds or updates a file, moving it to the newest end', () => {
-    expect(rememberPosition({ '/a.md': 1, '/b.md': 2 }, '/a.md', 9)).toEqual({ '/b.md': 2, '/a.md': 9 });
+    expect(rememberPosition({ '/a.md': 1, '/b.md': 2 }, '/a.md', 9)).toEqual({
+      '/b.md': 2,
+      '/a.md': 9
+    });
     expect(Object.keys(rememberPosition({ '/a.md': 1 }, '/b.md', 2))).toEqual(['/a.md', '/b.md']);
   });
 
   it('forgets the oldest file beyond the limit', () => {
     let positions: Record<string, number> = {};
-    for (let i = 0; i < MAX_POSITIONS + 5; i++) positions = rememberPosition(positions, `/f${i}.md`, i);
+    for (let i = 0; i < MAX_POSITIONS + 5; i++)
+      positions = rememberPosition(positions, `/f${i}.md`, i);
     expect(Object.keys(positions)).toHaveLength(MAX_POSITIONS);
     expect(positions['/f0.md']).toBeUndefined();
     expect(positions[`/f${MAX_POSITIONS + 4}.md`]).toBe(MAX_POSITIONS + 4);
@@ -133,9 +140,25 @@ describe('stored history', () => {
   });
 
   it('ignores history of the wrong shape altogether', () => {
-    const parsed = parseSettings(JSON.stringify({ workspaceFiles: [], visits: 'x', transitions: [1] }));
+    const parsed = parseSettings(
+      JSON.stringify({ workspaceFiles: [], visits: 'x', transitions: [1] })
+    );
     expect(parsed.workspaceFiles).toEqual({});
     expect(parsed.visits).toEqual({});
     expect(parsed.transitions).toEqual({});
+  });
+});
+
+describe('stored zoom', () => {
+  it('keeps valid scales and drops the rest', () => {
+    const parsed = parseSettings(
+      JSON.stringify({
+        uiScale: 99,
+        zooms: { '/a.md': 1.5, '/b.md': 'big', '/c.md': 1, '/d.md': 0.01, '/e.md': -2 }
+      })
+    );
+    expect(parsed.uiScale).toBe(3);
+    expect(parsed.zooms).toEqual({ '/a.md': 1.5, '/d.md': 0.5 });
+    expect(parseSettings(JSON.stringify({ uiScale: 'x', zooms: [2] })).zooms).toEqual({});
   });
 });

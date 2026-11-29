@@ -86,6 +86,7 @@ export const locale: Locale = {
     'zoom.out': 'הקטנה',
     'zoom.reset': 'גודל אמיתי',
     'zoom.label': 'זום',
+    'view.interfaceScale': 'גודל הממשק',
     'language.label': 'שפה',
     'sidebar.tabFiles': 'קבצים',
     'sidebar.tabOutline': 'מתאר',

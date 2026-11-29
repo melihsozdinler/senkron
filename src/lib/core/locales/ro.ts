@@ -90,6 +90,7 @@ export const locale: Locale = {
     'zoom.out': 'Micșorează',
     'zoom.reset': 'Dimensiune reală',
     'zoom.label': 'Zoom',
+    'view.interfaceScale': 'Dimensiunea interfeței',
     'language.label': 'Limbă',
     'sidebar.tabFiles': 'Fișiere',
     'sidebar.tabOutline': 'Structură',

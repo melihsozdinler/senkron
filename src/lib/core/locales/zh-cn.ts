@@ -85,6 +85,7 @@ export const locale: Locale = {
     'zoom.out': '缩小',
     'zoom.reset': '实际大小',
     'zoom.label': '缩放',
+    'view.interfaceScale': '界面大小',
     'language.label': '语言',
     'sidebar.tabFiles': '文件',
     'sidebar.tabOutline': '大纲',

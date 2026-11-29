@@ -1,5 +1,5 @@
 import { isLanguage, type Language } from './i18n';
-import { clampZoom, DEFAULT_ZOOM } from './zoom';
+import { clampZoom, DEFAULT_ZOOM, MAX_DOCUMENT_ZOOMS } from './zoom';
 import { MAX_VISITS, pruneTransitions, type Transitions, type Visits } from './suggest';
 
 export type EditorMode = 'live' | 'source';
@@ -13,8 +13,10 @@ export interface Settings {
   autoSave: boolean;
   focusMode: boolean;
   typewriter: boolean;
-  /** The scale of the interface; 1 is the actual size. */
-  zoom: number;
+  /** The size of the interface around the document; 1 is the actual size. */
+  uiScale: number;
+  /** The scale each document was last read at, where it is not the actual size. */
+  zooms: Record<string, number>;
   /** Folder to reopen on launch. */
   lastFolder: string | null;
   /** File to reopen on launch. */
@@ -45,7 +47,8 @@ export const DEFAULT_SETTINGS: Settings = {
   autoSave: false,
   focusMode: false,
   typewriter: false,
-  zoom: DEFAULT_ZOOM,
+  uiScale: DEFAULT_ZOOM,
+  zooms: {},
   lastFolder: null,
   lastFile: null,
   recentFolders: [],
@@ -83,6 +86,11 @@ export function parseSettings(raw: string | null): Settings {
   const count = (value: unknown): value is number =>
     typeof value === 'number' && Number.isFinite(value) && value >= 0;
 
+  const zooms: Record<string, number> = {};
+  for (const [path, value] of entries(data.zooms).slice(-MAX_DOCUMENT_ZOOMS)) {
+    if (count(value) && clampZoom(value) !== DEFAULT_ZOOM) zooms[path] = clampZoom(value);
+  }
+
   const recentFolders = strings(data.recentFolders).slice(0, MAX_RECENT);
   const workspaceFiles: Record<string, string> = {};
   for (const [folder, file] of entries(data.workspaceFiles)) {
@@ -109,7 +117,8 @@ export function parseSettings(raw: string | null): Settings {
     autoSave: data.autoSave === true,
     focusMode: data.focusMode === true,
     typewriter: data.typewriter === true,
-    zoom: clampZoom(data.zoom),
+    uiScale: clampZoom(data.uiScale),
+    zooms,
     lastFolder: typeof data.lastFolder === 'string' ? data.lastFolder : null,
     lastFile: typeof data.lastFile === 'string' ? data.lastFile : null,
     recentFolders,

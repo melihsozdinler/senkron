@@ -7,6 +7,25 @@ const MAX_ZOOM = ZOOM_LEVELS[ZOOM_LEVELS.length - 1];
 /** Scales this close together count as the same step. */
 const TOLERANCE = 0.005;
 
+/** The sizes offered for the interface around the document. */
+export const UI_SCALES = [0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2] as const;
+export const MAX_DOCUMENT_ZOOMS = 200;
+
+/**
+ * Remembers the scale a document was last read at. The actual size is the
+ * default, so it is not stored; the oldest entries go beyond the limit.
+ */
+export function rememberZoom(
+  zooms: Record<string, number>,
+  path: string,
+  zoom: number,
+  max = MAX_DOCUMENT_ZOOMS
+): Record<string, number> {
+  const rest = Object.entries(zooms).filter(([key]) => key !== path);
+  if (zoom === DEFAULT_ZOOM) return Object.fromEntries(rest);
+  return Object.fromEntries([...rest.slice(-(max - 1)), [path, zoom]]);
+}
+
 /** A usable scale from any stored or typed value. */
 export function clampZoom(value: unknown): number {
   if (typeof value !== 'number' || !Number.isFinite(value)) return DEFAULT_ZOOM;
@@ -31,8 +50,8 @@ export function formatZoom(zoom: number, language: string): string {
 }
 
 /** The steps to offer in a list, with the current scale added when it is not one of them. */
-export function zoomChoices(zoom: number): number[] {
-  const levels: number[] = [...ZOOM_LEVELS];
+export function zoomChoices(zoom: number, steps: readonly number[] = ZOOM_LEVELS): number[] {
+  const levels: number[] = [...steps];
   if (!levels.some((level) => Math.abs(level - zoom) < TOLERANCE)) levels.push(zoom);
   return levels.sort((a, b) => a - b);
 }

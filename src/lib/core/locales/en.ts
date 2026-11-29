@@ -83,6 +83,7 @@ export const messages = {
   'zoom.out': 'Zoom out',
   'zoom.reset': 'Actual size',
   'zoom.label': 'Zoom',
+  'view.interfaceScale': 'Interface size',
   'language.label': 'Language',
   'sidebar.tabFiles': 'Files',
   'sidebar.tabOutline': 'Outline',

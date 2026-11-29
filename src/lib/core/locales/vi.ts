@@ -86,6 +86,7 @@ export const locale: Locale = {
     'zoom.out': 'Thu nhỏ',
     'zoom.reset': 'Kích thước thực',
     'zoom.label': 'Thu phóng',
+    'view.interfaceScale': 'Kích thước giao diện',
     'language.label': 'Ngôn ngữ',
     'sidebar.tabFiles': 'Tệp',
     'sidebar.tabOutline': 'Dàn ý',

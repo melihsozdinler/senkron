@@ -89,6 +89,7 @@ export const locale: Locale = {
     'zoom.out': 'Mažinti',
     'zoom.reset': 'Tikrasis dydis',
     'zoom.label': 'Mastelis',
+    'view.interfaceScale': 'Sąsajos dydis',
     'language.label': 'Kalba',
     'sidebar.tabFiles': 'Failai',
     'sidebar.tabOutline': 'Struktūra',

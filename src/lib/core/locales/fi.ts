@@ -86,6 +86,7 @@ export const locale: Locale = {
     'zoom.out': 'Loitonna',
     'zoom.reset': 'Todellinen koko',
     'zoom.label': 'Zoomaus',
+    'view.interfaceScale': 'Käyttöliittymän koko',
     'language.label': 'Kieli',
     'sidebar.tabFiles': 'Tiedostot',
     'sidebar.tabOutline': 'Jäsennys',

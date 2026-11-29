@@ -86,6 +86,7 @@ export const locale: Locale = {
     'zoom.out': 'Zum keluar',
     'zoom.reset': 'Saiz sebenar',
     'zoom.label': 'Zum',
+    'view.interfaceScale': 'Saiz antara muka',
     'language.label': 'Bahasa',
     'sidebar.tabFiles': 'Fail',
     'sidebar.tabOutline': 'Rangka',

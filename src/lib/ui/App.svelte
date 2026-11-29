@@ -8,7 +8,7 @@
   import { imageUrl } from '$lib/core/images';
   import { currentHeading, outline, type OutlineItem } from '$lib/core/markdown/outline';
   import { basename, dirname, isFolderName, isInside, joinPath } from '$lib/core/paths';
-  import { formatZoom, zoomChoices, zoomIn, zoomOut } from '$lib/core/zoom';
+  import { formatZoom, rememberZoom, zoomChoices, zoomIn, zoomOut } from '$lib/core/zoom';
   import {
     forgetVisit,
     pruneTransitions,
@@ -85,7 +85,37 @@
     typewriter: stored.typewriter
   });
   let filter = $state('');
-  let zoom = $state(stored.zoom);
+  /** The size of the interface around the document. */
+  let uiScale = $state(stored.uiScale);
+  /** The scale each document was last read at. */
+  let zooms = $state(stored.zooms);
+  /** The scale of a document that has no file yet. */
+  let unsavedZoom = $state(1);
+  const zoom = $derived(
+    workspace.doc?.path == null ? unsavedZoom : (zooms[workspace.doc.path] ?? 1)
+  );
+
+  function setZoom(value: number) {
+    const path = workspace.doc?.path;
+    if (path == null) unsavedZoom = value;
+    else zooms = rememberZoom(zooms, path, value);
+  }
+
+  /** The document that had no file the last time this looked. */
+  let unsavedId: number | null = null;
+
+  $effect(() => {
+    // A new document starts at the actual size; once it is saved, its scale goes with the file.
+    const id = workspace.doc?.id ?? null;
+    const path = workspace.doc?.path ?? null;
+    untrack(() => {
+      if (id !== null && id === unsavedId && path !== null) {
+        zooms = rememberZoom(zooms, path, unsavedZoom);
+      }
+      if (id !== unsavedId || path !== null) unsavedZoom = 1;
+      unsavedId = path === null ? id : null;
+    });
+  });
   let namingWorkspace = $state(false);
   let cloudFolders = $state<CloudFolder[]>([]);
 
@@ -154,7 +184,8 @@
       autoSave: view.autoSave,
       focusMode: view.focus,
       typewriter: view.typewriter,
-      zoom,
+      uiScale,
+      zooms,
       lastFolder: workspace.root,
       lastFile: workspace.doc?.path ?? null,
       recentFolders,
@@ -454,9 +485,9 @@
       {
         id: 'view',
         items: [
-          { id: 'zoom-in', label: t('zoom.in'), shortcut: key('Mod+Plus'), run: () => (zoom = zoomIn(zoom)) },
-          { id: 'zoom-out', label: t('zoom.out'), shortcut: key('Mod+-'), run: () => (zoom = zoomOut(zoom)) },
-          { id: 'zoom-reset', label: t('zoom.reset'), shortcut: key('Mod+0'), disabled: zoom === 1, run: () => (zoom = 1) },
+          { id: 'zoom-in', label: t('zoom.in'), shortcut: key('Mod+Plus'), disabled: none, run: () => setZoom(zoomIn(zoom)) },
+          { id: 'zoom-out', label: t('zoom.out'), shortcut: key('Mod+-'), disabled: none, run: () => setZoom(zoomOut(zoom)) },
+          { id: 'zoom-reset', label: t('zoom.reset'), shortcut: key('Mod+0'), disabled: none || zoom === 1, run: () => setZoom(1) },
           { id: 'compare', label: t('compare.button'), shortcut: key('Mod+D'), disabled: none, run: toggleCompare },
           { id: 'sidebar', label: t('toolbar.toggleSidebar'), shortcut: key('Mod+\\'), run: () => (sidebar = !sidebar) }
         ]
@@ -477,12 +508,12 @@
       e: () => (mode = mode === 'live' ? 'source' : 'live'),
       p: () => (quickOpen = !quickOpen),
       d: toggleCompare,
-      '=': () => (zoom = zoomIn(zoom)),
-      '+': () => (zoom = zoomIn(zoom)),
-      'shift+=': () => (zoom = zoomIn(zoom)),
-      'shift++': () => (zoom = zoomIn(zoom)),
-      '-': () => (zoom = zoomOut(zoom)),
-      '0': () => (zoom = 1),
+      '=': () => setZoom(zoomIn(zoom)),
+      '+': () => setZoom(zoomIn(zoom)),
+      'shift+=': () => setZoom(zoomIn(zoom)),
+      'shift++': () => setZoom(zoomIn(zoom)),
+      '-': () => setZoom(zoomOut(zoom)),
+      '0': () => setZoom(1),
       'shift+f': showSearch,
       '\\': () => (sidebar = !sidebar)
     };
@@ -495,7 +526,7 @@
 
 <svelte:window {onkeydown} onfocus={checkDisk} />
 
-<div class="app" class:no-sidebar={!sidebar} style:--zoom={zoom} data-zoom={zoom}>
+<div class="app" class:no-sidebar={!sidebar} style:--zoom={uiScale} data-scale={uiScale}>
   <header class="bar">
     <div class="group">
       <AppMenu sections={menu} />
@@ -586,7 +617,10 @@
       >
         <Icon name="compare" />
       </button>
-      <ViewMenu values={view} ontoggle={(option: ViewOption) => (view[option] = !view[option])} />
+      <ViewMenu values={view} ontoggle={(option: ViewOption) => (view[option] = !view[option])}
+        scale={uiScale}
+        onscale={(value) => (uiScale = value)}
+      />
       <ExportMenu disabled={!workspace.doc} busy={exporting} onexport={runExport} />
       <button
         type="button"
@@ -704,6 +738,7 @@
 
     <main>
       {#if workspace.doc}
+        <div class="document" style:--zoom={zoom} data-zoom={zoom}>
         <Editor
           bind:this={editor}
           docId={workspace.doc.id}
@@ -727,6 +762,7 @@
             onclose={() => (comparison = null)}
           />
         {/if}
+        </div>
       {:else}
         <Welcome
           {mac}
@@ -768,18 +804,20 @@
       <span>{t('status.noDocument')}</span>
       <span class="spacer"></span>
     {/if}
+    {#if workspace.doc}
     <select
       class="language"
       data-testid="zoom"
       aria-label={t('zoom.label')}
       title={t('zoom.label')}
       value={zoom}
-      onchange={(event) => (zoom = Number(event.currentTarget.value))}
+      onchange={(event) => setZoom(Number(event.currentTarget.value))}
     >
       {#each zoomChoices(zoom) as level (level)}
         <option value={level}>{formatZoom(level, i18n.language)}</option>
       {/each}
     </select>
+    {/if}
     <select
       class="language"
       data-testid="language"
@@ -1042,6 +1080,14 @@
   .hint {
     margin: 0.6rem;
     color: var(--text-muted);
+  }
+  /* The document has its own scale, on top of the interface's. */
+  .document {
+    position: relative;
+    zoom: var(--zoom, 1);
+    /* Percentages are not scaled by zoom, so the box keeps filling its area. */
+    width: 100%;
+    height: 100%;
   }
   main {
     position: relative;

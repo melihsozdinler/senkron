@@ -86,6 +86,7 @@ export const locale: Locale = {
     'zoom.out': 'Σμίκρυνση',
     'zoom.reset': 'Πραγματικό μέγεθος',
     'zoom.label': 'Ζουμ',
+    'view.interfaceScale': 'Μέγεθος διεπαφής',
     'language.label': 'Γλώσσα',
     'sidebar.tabFiles': 'Αρχεία',
     'sidebar.tabOutline': 'Διάρθρωση',

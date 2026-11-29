@@ -22,7 +22,7 @@ A free, open-source, local-first Markdown editor for the desktop. No accounts, n
 - **Start page** with suggested and recent documents. Suggestions are ranked on this computer from your own history: how often and how lately a document was opened, what you usually open after the current one, and whether it is in the open workspace. Nothing is sent anywhere.
 - **Workspaces**: every folder you open is remembered with the document it was last showing; switch between them from the sidebar, or create a new workspace folder and start writing in it.
 - **Menu** with every command in one place: new document, open, new workspace, recent documents, save, copy the Markdown source or the formatted text, zoom, compare.
-- **Zoom** the whole interface from 50% to 300% (`Cmd/Ctrl +`, `-`, `0`, or pick a scale in the status bar); it is remembered.
+- **Zoom** the document from 50% to 300% (`Cmd/Ctrl +`, `-`, `0`, or pick a scale in the status bar). Each document remembers its own scale. The toolbar, sidebar and menus have a separate **interface size** in the view menu.
 - **Compare** (`Cmd/Ctrl+D`): what you typed since the last save, or the document against any other file. Side by side or in one column, as Markdown source with the changed words marked or as the rendered documents block by block.
 - **Changes from other devices**: when a sync replaces the open file, it is reloaded as the window comes back. With unsaved text here nothing is replaced, and saving asks first.
 

@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { clampZoom, formatZoom, zoomChoices, zoomIn, zoomOut, ZOOM_LEVELS } from './zoom';
+import {
+  clampZoom,
+  formatZoom,
+  rememberZoom,
+  UI_SCALES,
+  zoomChoices,
+  zoomIn,
+  zoomOut,
+  ZOOM_LEVELS
+} from './zoom';
 
 describe('zoomIn and zoomOut', () => {
   it('move one step at a time', () => {
@@ -54,5 +63,35 @@ describe('zoomChoices', () => {
     const choices = zoomChoices(1.33);
     expect(choices).toHaveLength(ZOOM_LEVELS.length + 1);
     expect(choices.indexOf(1.33)).toBe(choices.indexOf(1.25) + 1);
+  });
+});
+
+describe('rememberZoom', () => {
+  it('stores a scale per document, the latest last', () => {
+    let zooms = rememberZoom({}, '/a.md', 1.5);
+    zooms = rememberZoom(zooms, '/b.md', 0.75);
+    zooms = rememberZoom(zooms, '/a.md', 2);
+    expect(Object.entries(zooms)).toEqual([
+      ['/b.md', 0.75],
+      ['/a.md', 2]
+    ]);
+  });
+
+  it('forgets a document that is back at the actual size', () => {
+    expect(rememberZoom({ '/a.md': 1.5, '/b.md': 2 }, '/a.md', 1)).toEqual({ '/b.md': 2 });
+    expect(rememberZoom({}, '/a.md', 1)).toEqual({});
+  });
+
+  it('drops the oldest beyond the limit', () => {
+    let zooms: Record<string, number> = {};
+    for (const name of ['a', 'b', 'c']) zooms = rememberZoom(zooms, name, 2, 2);
+    expect(Object.keys(zooms)).toEqual(['b', 'c']);
+  });
+});
+
+describe('interface sizes', () => {
+  it('are offered as their own, shorter list', () => {
+    expect(zoomChoices(1, UI_SCALES)).toEqual([...UI_SCALES]);
+    expect(zoomChoices(1.33, UI_SCALES)).toContain(1.33);
   });
 });

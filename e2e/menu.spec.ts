@@ -15,7 +15,6 @@ test('the menu opens recent documents and copies the source', async ({ page, bro
   await expect(menu.getByRole('group', { name: 'Recent documents' }).getByRole('menuitem')).toHaveText([
     /Welcome\.md/
   ]);
-  await page.screenshot({ path: '/private/tmp/claude-501/-Users-durusozdinler-self-projects-github-senkron/dd1dbdc0-5246-40ef-b7bd-2d97d6694401/scratchpad/menu.png' });
   await menu.getByRole('menuitem', { name: /Welcome\.md/ }).click();
   await expect(menu).toBeHidden();
   await expect(editor).toContainText('Welcome to Senkron');
@@ -28,7 +27,7 @@ test('the menu opens recent documents and copies the source', async ({ page, bro
   expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('# Welcome to Senkron');
 });
 
-test('zooming scales the whole window without breaking the layout or the editor', async ({ page }) => {
+test('zooming enlarges the document and leaves the interface alone', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Blank document' }).click();
   const editor = page.getByRole('textbox', { name: 'Markdown editor' });
@@ -37,45 +36,85 @@ test('zooming scales the whole window without breaking the layout or the editor'
   await page.keyboard.type('abcdefghij');
   const viewport = page.viewportSize()!;
   const save = page.getByRole('button', { name: 'Save', exact: true });
-  const status = page.locator('footer');
-  const before = await save.boundingBox();
+  const line = editor.locator('.cm-line').first();
+  const zoom = page.getByTestId('zoom').locator('option:checked');
+  const toolbar = await save.boundingBox();
+  const text = await line.boundingBox();
 
-  for (const [keys, label, factor] of [
-    ['ControlOrMeta+Equal', '110%', 1.1],
-    ['ControlOrMeta+Equal', '125%', 1.25],
-    ['ControlOrMeta+Equal', '150%', 1.5]
-  ] as const) {
-    await page.keyboard.press(keys);
-    await expect(page.getByTestId('zoom').locator('option:checked')).toHaveText(label);
-    const box = await save.boundingBox();
-    expect(Math.abs(box!.height - before!.height * factor)).toBeLessThan(2);
-    // The window is still exactly filled: toolbar ends at the right edge, status bar at the bottom.
-    expect(box!.x + box!.width).toBeLessThanOrEqual(viewport.width);
-    const bar = await status.boundingBox();
-    expect(Math.abs(bar!.y + bar!.height - viewport.height)).toBeLessThan(2);
-    expect(Math.abs(bar!.width - viewport.width)).toBeLessThan(2);
+  for (const [label, factor] of [['110%', 1.1], ['125%', 1.25], ['150%', 1.5]] as const) {
+    await page.keyboard.press('ControlOrMeta+Equal');
+    await expect(zoom).toHaveText(label);
+    const box = await line.boundingBox();
+    expect(Math.abs(box!.height - text!.height * factor)).toBeLessThan(2);
+    // The toolbar is as it was, and the document still fills exactly its part of the window.
+    expect(await save.boundingBox()).toEqual(toolbar);
+    const area = await page.locator('main').boundingBox();
+    const inner = await page.locator('.document').boundingBox();
+    expect(Math.abs(inner!.width - area!.width)).toBeLessThan(2);
+    expect(Math.abs(inner!.height - area!.height)).toBeLessThan(2);
+    expect(area!.x + area!.width).toBeLessThanOrEqual(viewport.width + 1);
   }
 
   // Clicking in the enlarged text still lands on the character under the pointer.
-  const line = await editor.locator('.cm-line').first().evaluate((element) => {
+  const point = await line.evaluate((element) => {
     const range = document.createRange();
     range.setStart(element.firstChild!, 5);
     range.setEnd(element.firstChild!, 5);
     const rect = range.getBoundingClientRect();
     return { x: rect.x, y: rect.y + rect.height / 2 };
   });
-  await page.mouse.click(line.x + 1, line.y);
+  await page.mouse.click(point.x + 1, point.y);
   await page.keyboard.type('|');
-  await expect(editor.locator('.cm-line').first()).toHaveText('abcde|fghij');
-  await page.screenshot({ path: '/private/tmp/claude-501/-Users-durusozdinler-self-projects-github-senkron/dd1dbdc0-5246-40ef-b7bd-2d97d6694401/scratchpad/zoom.png' });
+  await expect(line).toHaveText('abcde|fghij');
+
+  await page.keyboard.press('ControlOrMeta+Minus');
+  await expect(zoom).toHaveText('125%');
+  await page.keyboard.press('ControlOrMeta+0');
+  await expect(zoom).toHaveText('100%');
+});
+
+test('each document keeps its own zoom across a restart', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Open Folder', exact: true }).click();
+  const tree = page.getByRole('navigation');
+  const editor = page.getByRole('textbox', { name: 'Markdown editor' });
+  const zoom = page.getByTestId('zoom');
+  const checked = zoom.locator('option:checked');
+
+  await tree.getByRole('button', { name: 'Welcome.md' }).click();
+  await expect(editor).toContainText('Welcome to Senkron');
+  await zoom.selectOption({ label: '150%' });
+  await tree.getByRole('button', { name: 'Preview.md' }).click();
+  await expect(editor).toContainText('Live preview');
+  await expect(checked).toHaveText('100%');
+  await zoom.selectOption({ label: '75%' });
+
+  await tree.getByRole('button', { name: 'Welcome.md' }).click();
+  await expect(checked).toHaveText('150%');
+  await page.reload();
+  await expect(editor).toContainText('Welcome to Senkron');
+  await expect(checked).toHaveText('150%');
+  await tree.getByRole('button', { name: 'Preview.md' }).click();
+  await expect(checked).toHaveText('75%');
+});
+
+test('the interface has its own size', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Blank document' }).click();
+  const save = page.getByRole('button', { name: 'Save', exact: true });
+  const before = await save.boundingBox();
+  const viewport = page.viewportSize()!;
+
+  await page.getByRole('button', { name: 'View', exact: true }).click();
+  await page.getByTestId('ui-scale').selectOption({ label: '125%' });
+  const after = await save.boundingBox();
+  expect(Math.abs(after!.height - before!.height * 1.25)).toBeLessThan(2);
+  expect(after!.x + after!.width).toBeLessThanOrEqual(viewport.width);
+  const bar = await page.locator('footer').boundingBox();
+  expect(Math.abs(bar!.y + bar!.height - viewport.height)).toBeLessThan(2);
+  expect(Math.abs(bar!.width - viewport.width)).toBeLessThan(2);
+  await expect(page.getByTestId('zoom').locator('option:checked')).toHaveText('100%');
 
   await page.reload();
-  await expect(page.getByTestId('zoom').locator('option:checked')).toHaveText('150%');
-  await page.keyboard.press('ControlOrMeta+Minus');
-  await expect(page.getByTestId('zoom').locator('option:checked')).toHaveText('125%');
-  await page.keyboard.press('ControlOrMeta+0');
-  await expect(page.getByTestId('zoom').locator('option:checked')).toHaveText('100%');
-  await page.getByTestId('zoom').selectOption({ label: '75%' });
-  const small = await save.boundingBox();
-  expect(Math.abs(small!.height - before!.height * 0.75)).toBeLessThan(2);
+  expect(Math.abs((await save.boundingBox())!.height - before!.height * 1.25)).toBeLessThan(2);
 });

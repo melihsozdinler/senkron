@@ -5,15 +5,19 @@
 </script>
 
 <script lang="ts">
-  import { t } from '$lib/state/i18n.svelte';
+  import { formatZoom, UI_SCALES, zoomChoices } from '$lib/core/zoom';
+  import { i18n, t } from '$lib/state/i18n.svelte';
   import Icon from './Icon.svelte';
 
   interface Props {
     values: Record<ViewOption, boolean>;
     ontoggle: (option: ViewOption) => void;
+    /** The size of the interface around the document. */
+    scale: number;
+    onscale: (scale: number) => void;
   }
 
-  let { values, ontoggle }: Props = $props();
+  let { values, ontoggle, scale, onscale }: Props = $props();
 
   let open = $state(false);
   let root: HTMLDivElement;
@@ -56,6 +60,18 @@
           <span class="hint">{t(`view.${option}Hint`)}</span>
         </button>
       {/each}
+      <label class="scale">
+        <span class="label">{t('view.interfaceScale')}</span>
+        <select
+          data-testid="ui-scale"
+          value={scale}
+          onchange={(event) => onscale(Number(event.currentTarget.value))}
+        >
+          {#each zoomChoices(scale, UI_SCALES) as level (level)}
+            <option value={level}>{formatZoom(level, i18n.language)}</option>
+          {/each}
+        </select>
+      </label>
     </div>
   {/if}
 </div>
@@ -115,6 +131,23 @@
   .menu button:focus-visible {
     background: var(--hover);
     outline: none;
+  }
+  .scale {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-top: 0.3rem;
+    padding: 0.5rem 0.6rem 0.3rem calc(0.6rem + 1.5rem);
+    border-top: 1px solid var(--border);
+  }
+  .scale select {
+    padding: 0.15rem 0.3rem;
+    border: 1px solid var(--border-strong);
+    border-radius: 5px;
+    background: var(--surface);
+    color: inherit;
+    font: inherit;
   }
   .check {
     grid-row: span 2;

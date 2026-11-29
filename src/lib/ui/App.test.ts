@@ -790,7 +790,7 @@ describe('App', () => {
         'Compare',
         'Toggle sidebar'
       ]);
-      for (const name of ['Start page', 'Save', 'Save as…', 'Copy Markdown source', 'Copy as rich text', 'Compare', 'Actual size']) {
+      for (const name of ['Start page', 'Save', 'Save as…', 'Copy Markdown source', 'Copy as rich text', 'Zoom in', 'Zoom out', 'Actual size', 'Compare']) {
         expect(item(name)).toBeDisabled();
       }
       expect(item('New document')).toHaveTextContent('Ctrl+N');
@@ -830,10 +830,10 @@ describe('App', () => {
       await press('ArrowDown');
       expect(item('New document')).toHaveFocus();
       for (let i = 0; i < 4; i++) await press('ArrowDown');
-      // Start page, Save and the copies are disabled without a document.
-      expect(item('Zoom in')).toHaveFocus();
+      // Everything between needs a document, so it is skipped.
+      expect(item('Toggle sidebar')).toHaveFocus();
       await press('x');
-      expect(item('Zoom in')).toHaveFocus();
+      expect(item('Toggle sidebar')).toHaveFocus();
     });
 
     it('closes when clicking elsewhere', async () => {
@@ -927,21 +927,32 @@ describe('App', () => {
   });
 
   describe('zoom', () => {
-    const app = () => document.querySelector('.app') as HTMLElement;
+    const FILES = { '/w/a.md': '# A\n', '/w/notes/b.md': '# B\n' };
+    const page = () => document.querySelector('.document') as HTMLElement;
     const picker = () => screen.getByTestId('zoom') as HTMLSelectElement;
-    const scale = () => app().dataset.zoom;
+    const scale = () => page().dataset.zoom;
+    const interfaceScale = () => (document.querySelector('.app') as HTMLElement).dataset.scale;
 
-    it('starts at the actual size and steps with the keyboard', async () => {
-      const platform = setup();
+    async function open(platform: MemoryPlatform, path: string) {
+      platform.options.file = path;
+      await click('Open File');
+      await waitFor(() => expect(editor()).toHaveValue(FILES[path as keyof typeof FILES]));
+    }
+
+    it('scales only the document, stepping with the keyboard', async () => {
+      const platform = setup({}, FILES);
+      expect(screen.queryByTestId('zoom')).toBeNull();
+      await open(platform, '/w/a.md');
       expect(scale()).toBe('1');
       expect(picker().selectedOptions[0].textContent).toBe('100%');
       await shortcut('=');
       expect(scale()).toBe('1.1');
       await shortcut('+', { shiftKey: true });
       expect(scale()).toBe('1.25');
-      expect(app().style.getPropertyValue('--zoom')).toBe('1.25');
+      expect(page().style.getPropertyValue('--zoom')).toBe('1.25');
       expect(picker().selectedOptions[0].textContent).toBe('125%');
-      await waitFor(() => expect(savedSettings(platform).zoom).toBe(1.25));
+      // The interface around the document keeps its size.
+      expect(interfaceScale()).toBe('1');
       await shortcut('-');
       await shortcut('-');
       await shortcut('-');
@@ -951,17 +962,21 @@ describe('App', () => {
     });
 
     it('zooms from the menu and to a chosen scale', async () => {
-      setup();
+      const platform = setup({}, FILES);
       await click('Menu');
-      await fireEvent.click(screen.getByRole('menuitem', { name: /Zoom in/ }));
+      expect(screen.getByRole('menuitem', { name: 'Zoom in' })).toBeDisabled();
+      await fireEvent.keyDown(window, { key: 'Escape' });
+      await open(platform, '/w/a.md');
+      const choose = async (name: string) => {
+        await click('Menu');
+        await fireEvent.click(screen.getByRole('menuitem', { name }));
+      };
+      await choose('Zoom in');
       expect(scale()).toBe('1.1');
-      await click('Menu');
-      await fireEvent.click(screen.getByRole('menuitem', { name: /Zoom out/ }));
-      await click('Menu');
-      await fireEvent.click(screen.getByRole('menuitem', { name: /Zoom out/ }));
+      await choose('Zoom out');
+      await choose('Zoom out');
       expect(scale()).toBe('0.9');
-      await click('Menu');
-      await fireEvent.click(screen.getByRole('menuitem', { name: /Actual size/ }));
+      await choose('Actual size');
       expect(scale()).toBe('1');
 
       await fireEvent.change(picker(), { target: { value: '2' } });
@@ -969,10 +984,68 @@ describe('App', () => {
       expect([...picker().options].map((option) => option.textContent)).toContain('67%');
     });
 
-    it('restores the stored scale, even an unusual one', () => {
-      setup({}, undefined, { zoom: 1.33 });
+    it('remembers the scale of each document', async () => {
+      const platform = setup({}, FILES);
+      await open(platform, '/w/a.md');
+      await fireEvent.change(picker(), { target: { value: '1.5' } });
+      await waitFor(() => expect(savedSettings(platform).zooms).toEqual({ '/w/a.md': 1.5 }));
+
+      await open(platform, '/w/notes/b.md');
+      expect(scale()).toBe('1');
+      await shortcut('-');
+      expect(scale()).toBe('0.9');
+      await waitFor(() => expect(savedSettings(platform).zooms).toEqual({ '/w/a.md': 1.5, '/w/notes/b.md': 0.9 }));
+
+      await open(platform, '/w/a.md');
+      expect(scale()).toBe('1.5');
+      // Back at the actual size, a document is no longer listed.
+      await shortcut('0');
+      await waitFor(() => expect(savedSettings(platform).zooms).toEqual({ '/w/notes/b.md': 0.9 }));
+    });
+
+    it('restores a stored scale, even an unusual one', async () => {
+      setup({}, FILES, { lastFile: '/w/a.md', zooms: { '/w/a.md': 1.33 } });
+      await waitFor(() => expect(editor()).toHaveValue('# A\n'));
       expect(scale()).toBe('1.33');
       expect(picker().selectedOptions[0].textContent).toBe('133%');
+    });
+
+    it('keeps the scale of a new document when it is saved, and not for the next one', async () => {
+      const platform = setup({}, FILES);
+      await click('New');
+      await waitFor(() => expect(editor()).toBeInTheDocument());
+      await shortcut('=');
+      await shortcut('=');
+      expect(scale()).toBe('1.25');
+      await fireEvent.input(editor(), { target: { value: 'draft' } });
+      platform.options.savePath = '/w/draft.md';
+      await click('Save');
+      await waitFor(() => expect(savedSettings(platform).zooms).toEqual({ '/w/draft.md': 1.25 }));
+      expect(scale()).toBe('1.25');
+
+      await click('New');
+      await waitFor(() => expect(editor()).toHaveValue(''));
+      expect(scale()).toBe('1');
+      await shortcut('=');
+      await open(platform, '/w/a.md');
+      // The unsaved document's scale does not leak into the file opened after it.
+      expect(scale()).toBe('1');
+      expect(savedSettings(platform).zooms).toEqual({ '/w/draft.md': 1.25 });
+    });
+
+    it('sizes the interface separately, from the view menu', async () => {
+      const platform = setup({}, FILES, { uiScale: 1.1 });
+      expect(interfaceScale()).toBe('1.1');
+      await open(platform, '/w/a.md');
+      await click('View');
+      const control = screen.getByTestId('ui-scale') as HTMLSelectElement;
+      expect(control.selectedOptions[0].textContent).toBe('110%');
+      expect(screen.getByText('Interface size')).toBeInTheDocument();
+      await fireEvent.change(control, { target: { value: '1.25' } });
+      expect(interfaceScale()).toBe('1.25');
+      expect(scale()).toBe('1');
+      await waitFor(() => expect(savedSettings(platform).uiScale).toBe(1.25));
+      expect(savedSettings(platform).zooms).toEqual({});
     });
   });
 

@@ -89,6 +89,7 @@ export const locale: Locale = {
     'zoom.out': 'Smanji',
     'zoom.reset': 'Stvarna veličina',
     'zoom.label': 'Zum',
+    'view.interfaceScale': 'Veličina sučelja',
     'language.label': 'Jezik',
     'sidebar.tabFiles': 'Datoteke',
     'sidebar.tabOutline': 'Struktura',

@@ -20,7 +20,6 @@ test('the start page offers recent documents and workspaces', async ({ page }) =
   // Welcome.md was the last one open, and Preview.md is what was opened after it before.
   await expect(suggested.getByRole('button')).toHaveText([/Preview\.md/, /Welcome\.md/]);
   await expect(page.locator('section', { has: page.getByRole('heading', { name: 'Workspaces' }) }).getByTitle('/demo')).toBeVisible();
-  await page.screenshot({ path: '/private/tmp/claude-501/-Users-durusozdinler-self-projects-github-senkron/dd1dbdc0-5246-40ef-b7bd-2d97d6694401/scratchpad/start.png' });
 
   await suggested.getByRole('button', { name: /Preview\.md/ }).click();
   await expect(editor).toContainText('Live preview');
