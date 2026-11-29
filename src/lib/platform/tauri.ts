@@ -1,31 +1,25 @@
 import { convertFileSrc, invoke } from '@tauri-apps/api/core';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { writeHtml, writeText } from '@tauri-apps/plugin-clipboard-manager';
-import { ask, open, save } from '@tauri-apps/plugin-dialog';
+import { ask } from '@tauri-apps/plugin-dialog';
 import type { CloudFolder } from '$lib/core/cloud';
 import { toBase64 } from '$lib/core/export/assets';
-import { joinPath } from '$lib/core/paths';
 import type { FileMatches } from '$lib/core/search';
 import type { FileEntry } from '$lib/core/tree';
 import type { FileKind, Platform } from './port';
-
-const MARKDOWN_FILTER = [{ name: 'Markdown', extensions: ['md', 'markdown', 'mdx', 'mdown'] }];
-const SAVE_FILTERS: Record<FileKind, { name: string; extensions: string[] }[]> = {
-  markdown: MARKDOWN_FILTER,
-  html: [{ name: 'HTML', extensions: ['html'] }],
-  text: [{ name: 'Plain text', extensions: ['txt'] }]
-};
 
 /** Desktop implementation of `Platform`. Keep it free of logic. */
 export class TauriPlatform implements Platform {
   readonly kind = 'tauri' as const;
 
+  // The pickers run in the shell, which is how it learns which folders the
+  // user has handed over; paths from anywhere else are refused there.
   async pickFolder(): Promise<string | null> {
-    return open({ directory: true, multiple: false });
+    return invoke<string | null>('pick_folder');
   }
 
   async pickFile(): Promise<string | null> {
-    return open({ multiple: false, filters: MARKDOWN_FILTER });
+    return invoke<string | null>('pick_file');
   }
 
   async pickSavePath(
@@ -33,10 +27,7 @@ export class TauriPlatform implements Platform {
     folder: string | null,
     kind: FileKind = 'markdown'
   ): Promise<string | null> {
-    return save({
-      defaultPath: folder ? joinPath(folder, suggestedName) : suggestedName,
-      filters: SAVE_FILTERS[kind]
-    });
+    return invoke<string | null>('pick_save_path', { name: suggestedName, folder, kind });
   }
 
   async confirm(message: string): Promise<boolean> {

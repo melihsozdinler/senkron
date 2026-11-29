@@ -1,40 +1,190 @@
 //! Tauri shell. Commands here only translate between the webview and
 //! `senkron-core`; logic and its tests live in that crate.
+//!
+//! Every command that takes a path first checks it against the folders the
+//! user has handed over (see `senkron_core::access`). Folders are only added
+//! from this side: by the system dialogs below and by cloud folder detection.
 
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 
+use senkron_core::access::Access;
 use senkron_core::cloud::CloudFolder;
 use senkron_core::search::FileMatches;
-use tauri::Manager;
 use senkron_core::tree::{FileEntry, TreeLimits};
+use tauri::Manager;
+use tauri_plugin_dialog::DialogExt;
 
+/// The folders the window may work in, and the file they are remembered in.
+struct Granted {
+    access: Mutex<Access>,
+    store: Option<PathBuf>,
+}
+
+impl Granted {
+    /// Reads the folders granted in earlier sessions.
+    fn load(app: &tauri::AppHandle) -> Self {
+        let store = app
+            .path()
+            .app_data_dir()
+            .ok()
+            .map(|dir| dir.join("access.json"));
+        let saved: Vec<PathBuf> = store
+            .as_deref()
+            .and_then(|path| std::fs::read_to_string(path).ok())
+            .and_then(|text| serde_json::from_str(&text).ok())
+            .unwrap_or_default();
+        let access = Access::from_roots(saved);
+        for root in access.roots() {
+            show_assets(app, root);
+        }
+        Granted {
+            access: Mutex::new(access),
+            store,
+        }
+    }
+
+    fn check(&self, path: &str) -> Result<PathBuf, String> {
+        let access = self.access.lock().map_err(|e| e.to_string())?;
+        access.check(Path::new(path)).map_err(|e| e.to_string())
+    }
+
+    /// Opens a folder the user chose, or the folder of a file they chose.
+    fn grant(&self, app: &tauri::AppHandle, path: &Path, is_file: bool) -> Result<(), String> {
+        let mut access = self.access.lock().map_err(|e| e.to_string())?;
+        let added = if is_file {
+            access.grant_file(path)
+        } else {
+            access.grant_folder(path).map(|root| root.into_iter().collect())
+        }
+        .map_err(|e| e.to_string())?;
+        for root in &added {
+            show_assets(app, root);
+        }
+        // Saved even when nothing was added: the order records what was used last.
+        if let Some(store) = &self.store {
+            if let Some(dir) = store.parent() {
+                let _ = std::fs::create_dir_all(dir);
+            }
+            if let Ok(json) = serde_json::to_string(access.roots()) {
+                let _ = senkron_core::files::write_text_atomic(store, &json);
+            }
+        }
+        Ok(())
+    }
+}
+
+/// Lets the window load images from a granted folder.
+fn show_assets(app: &tauri::AppHandle, root: &Path) {
+    let _ = app.asset_protocol_scope().allow_directory(root, true);
+}
+
+fn text_of(path: PathBuf) -> String {
+    path.to_string_lossy().into_owned()
+}
+
+const MARKDOWN_EXTENSIONS: [&str; 4] = ["md", "markdown", "mdx", "mdown"];
+
+/// Asks the user for a folder to work in.
 #[tauri::command(async)]
-fn list_tree(root: String) -> Result<Vec<FileEntry>, String> {
-    senkron_core::tree::list_tree(Path::new(&root), TreeLimits::default())
-        .map_err(|e| e.to_string())
+fn pick_folder(
+    app: tauri::AppHandle,
+    window: tauri::WebviewWindow,
+    granted: tauri::State<Granted>,
+) -> Result<Option<String>, String> {
+    let picked = app.dialog().file().set_parent(&window).blocking_pick_folder();
+    let Some(path) = picked.and_then(|path| path.into_path().ok()) else {
+        return Ok(None);
+    };
+    granted.grant(&app, &path, false)?;
+    Ok(Some(text_of(path)))
+}
+
+/// Asks the user for a Markdown file to open.
+#[tauri::command(async)]
+fn pick_file(
+    app: tauri::AppHandle,
+    window: tauri::WebviewWindow,
+    granted: tauri::State<Granted>,
+) -> Result<Option<String>, String> {
+    let picked = app
+        .dialog()
+        .file()
+        .set_parent(&window)
+        .add_filter("Markdown", &MARKDOWN_EXTENSIONS)
+        .blocking_pick_file();
+    let Some(path) = picked.and_then(|path| path.into_path().ok()) else {
+        return Ok(None);
+    };
+    granted.grant(&app, &path, true)?;
+    Ok(Some(text_of(path)))
+}
+
+/// Asks the user where to save. `kind` is `markdown`, `html` or `text`.
+#[tauri::command(async)]
+fn pick_save_path(
+    app: tauri::AppHandle,
+    window: tauri::WebviewWindow,
+    granted: tauri::State<Granted>,
+    name: String,
+    folder: Option<String>,
+    kind: String,
+) -> Result<Option<String>, String> {
+    let mut dialog = app.dialog().file().set_parent(&window).set_file_name(name);
+    if let Some(folder) = folder {
+        dialog = dialog.set_directory(folder);
+    }
+    dialog = match kind.as_str() {
+        "html" => dialog.add_filter("HTML", &["html"]),
+        "text" => dialog.add_filter("Plain text", &["txt"]),
+        _ => dialog.add_filter("Markdown", &MARKDOWN_EXTENSIONS),
+    };
+    let Some(path) = dialog.blocking_save_file().and_then(|path| path.into_path().ok()) else {
+        return Ok(None);
+    };
+    granted.grant(&app, &path, true)?;
+    Ok(Some(text_of(path)))
 }
 
 #[tauri::command(async)]
-fn read_text_file(path: String) -> Result<String, String> {
-    senkron_core::files::read_text(Path::new(&path)).map_err(|e| e.to_string())
+fn list_tree(root: String, granted: tauri::State<Granted>) -> Result<Vec<FileEntry>, String> {
+    // The entries are named from the folder as the window knows it, not as it resolves.
+    granted.check(&root)?;
+    senkron_core::tree::list_tree(Path::new(&root), TreeLimits::default()).map_err(|e| e.to_string())
 }
 
 #[tauri::command(async)]
-fn write_text_file(path: String, contents: String) -> Result<(), String> {
-    senkron_core::files::write_text_atomic(Path::new(&path), &contents).map_err(|e| e.to_string())
+fn read_text_file(path: String, granted: tauri::State<Granted>) -> Result<String, String> {
+    let path = granted.check(&path)?;
+    senkron_core::files::read_text(&path).map_err(|e| e.to_string())
 }
 
 #[tauri::command(async)]
-fn create_folder(path: String) -> Result<(), String> {
-    senkron_core::files::create_folder(Path::new(&path)).map_err(|e| e.to_string())
+fn write_text_file(
+    path: String,
+    contents: String,
+    granted: tauri::State<Granted>,
+) -> Result<(), String> {
+    let path = granted.check(&path)?;
+    senkron_core::files::write_text_atomic(&path, &contents).map_err(|e| e.to_string())
+}
+
+#[tauri::command(async)]
+fn create_folder(path: String, granted: tauri::State<Granted>) -> Result<(), String> {
+    let path = granted.check(&path)?;
+    senkron_core::files::create_folder(&path).map_err(|e| e.to_string())
 }
 
 /// Largest file the webview may load in one piece (images embedded on export).
 const MAX_BINARY_BYTES: u64 = 50 * 1024 * 1024;
 
 #[tauri::command(async)]
-fn read_binary_file(path: String) -> Result<tauri::ipc::Response, String> {
-    senkron_core::files::read_bytes(Path::new(&path), MAX_BINARY_BYTES)
+fn read_binary_file(
+    path: String,
+    granted: tauri::State<Granted>,
+) -> Result<tauri::ipc::Response, String> {
+    let path = granted.check(&path)?;
+    senkron_core::files::read_bytes(&path, MAX_BINARY_BYTES)
         .map(tauri::ipc::Response::new)
         .map_err(|e| e.to_string())
 }
@@ -42,18 +192,30 @@ fn read_binary_file(path: String) -> Result<tauri::ipc::Response, String> {
 /// Stores a pasted or dropped file in `dir` without overwriting anything and
 /// returns the path it was given. The data arrives base64-encoded.
 #[tauri::command(async)]
-fn save_asset(dir: String, name: String, data: String) -> Result<String, String> {
+fn save_asset(
+    dir: String,
+    name: String,
+    data: String,
+    granted: tauri::State<Granted>,
+) -> Result<String, String> {
     use base64::Engine;
+    granted.check(&dir)?;
+    let dir = PathBuf::from(dir);
     let bytes = base64::engine::general_purpose::STANDARD
         .decode(data)
         .map_err(|e| e.to_string())?;
-    senkron_core::assets::save_unique(Path::new(&dir), &name, &bytes)
-        .map(|path| path.to_string_lossy().into_owned())
+    senkron_core::assets::save_unique(&dir, &name, &bytes)
+        .map(text_of)
         .map_err(|e| e.to_string())
 }
 
 #[tauri::command(async)]
-fn search_folder(root: String, query: String) -> Result<Vec<FileMatches>, String> {
+fn search_folder(
+    root: String,
+    query: String,
+    granted: tauri::State<Granted>,
+) -> Result<Vec<FileMatches>, String> {
+    granted.check(&root)?;
     senkron_core::search::search_folder(Path::new(&root), &query).map_err(|e| e.to_string())
 }
 
@@ -68,11 +230,20 @@ fn cloud_volumes() -> Vec<PathBuf> {
     }
 }
 
-/// The iCloud Drive, Google Drive, Dropbox and OneDrive folders on this computer.
+/// The iCloud Drive, Google Drive, Dropbox and OneDrive folders on this
+/// computer. They are the user's own document folders, found without the
+/// window naming any path, so they are opened to the editor as they are found.
 #[tauri::command(async)]
-fn cloud_folders(app: tauri::AppHandle) -> Result<Vec<CloudFolder>, String> {
+fn cloud_folders(
+    app: tauri::AppHandle,
+    granted: tauri::State<Granted>,
+) -> Result<Vec<CloudFolder>, String> {
     let home = app.path().home_dir().map_err(|e| e.to_string())?;
-    Ok(senkron_core::cloud::detect(&home, &cloud_volumes()))
+    let folders = senkron_core::cloud::detect(&home, &cloud_volumes());
+    for folder in &folders {
+        granted.grant(&app, Path::new(&folder.path), false)?;
+    }
+    Ok(folders)
 }
 
 /// Opens the system print dialog for the window, which can also save a PDF.
@@ -125,14 +296,19 @@ fn install_menu(app: &tauri::App) -> tauri::Result<()> {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
-        .setup(|_app| {
+        .setup(|app| {
+            let granted = Granted::load(app.handle());
+            app.manage(granted);
             #[cfg(target_os = "macos")]
-            install_menu(_app)?;
+            install_menu(app)?;
             Ok(())
         })
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_clipboard_manager::init())
         .invoke_handler(tauri::generate_handler![
+            pick_folder,
+            pick_file,
+            pick_save_path,
             list_tree,
             read_text_file,
             write_text_file,

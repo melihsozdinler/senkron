@@ -4,10 +4,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({
   invoke: vi.fn(),
   convertFileSrc: vi.fn(),
-  open: vi.fn(),
-  save: vi.fn(),
   ask: vi.fn(),
   writeHtml: vi.fn(),
+  writeText: vi.fn(),
   setTitle: vi.fn(),
   onCloseRequested: vi.fn()
 }));
@@ -17,11 +16,12 @@ vi.mock('@tauri-apps/api/core', () => ({
   convertFileSrc: mocks.convertFileSrc
 }));
 vi.mock('@tauri-apps/plugin-dialog', () => ({
-  open: mocks.open,
-  save: mocks.save,
   ask: mocks.ask
 }));
-vi.mock('@tauri-apps/plugin-clipboard-manager', () => ({ writeHtml: mocks.writeHtml }));
+vi.mock('@tauri-apps/plugin-clipboard-manager', () => ({
+  writeHtml: mocks.writeHtml,
+  writeText: mocks.writeText
+}));
 vi.mock('@tauri-apps/api/window', () => ({
   getCurrentWindow: () => ({
     setTitle: mocks.setTitle,
@@ -38,20 +38,24 @@ describe('TauriPlatform', () => {
     vi.clearAllMocks();
   });
 
-  it('opens the folder and file pickers', async () => {
-    mocks.open.mockResolvedValueOnce('/w').mockResolvedValueOnce('/w/a.md');
+  it('asks the shell to show the folder and file pickers', async () => {
+    mocks.invoke.mockResolvedValueOnce('/w').mockResolvedValueOnce('/w/a.md');
     expect(await platform.pickFolder()).toBe('/w');
-    expect(mocks.open).toHaveBeenLastCalledWith({ directory: true, multiple: false });
+    expect(mocks.invoke).toHaveBeenLastCalledWith('pick_folder');
     expect(await platform.pickFile()).toBe('/w/a.md');
-    expect(mocks.open.mock.lastCall?.[0].filters[0].extensions).toContain('md');
+    expect(mocks.invoke).toHaveBeenLastCalledWith('pick_file');
   });
 
-  it('suggests a save path inside the given folder', async () => {
-    mocks.save.mockResolvedValue(null);
+  it('suggests a name and folder for saving', async () => {
+    mocks.invoke.mockResolvedValue(null);
     expect(await platform.pickSavePath('n.md', '/w')).toBeNull();
-    expect(mocks.save.mock.lastCall?.[0].defaultPath).toBe('/w/n.md');
+    expect(mocks.invoke).toHaveBeenLastCalledWith('pick_save_path', {
+      name: 'n.md',
+      folder: '/w',
+      kind: 'markdown'
+    });
     await platform.pickSavePath('n.md', null);
-    expect(mocks.save.mock.lastCall?.[0].defaultPath).toBe('n.md');
+    expect(mocks.invoke.mock.lastCall?.[1]).toMatchObject({ folder: null });
   });
 
   it('asks for confirmation', async () => {
@@ -73,14 +77,12 @@ describe('TauriPlatform', () => {
     });
   });
 
-  it('offers the file type that matches what is being saved', async () => {
-    mocks.save.mockResolvedValue('/w/n.html');
+  it('names the kind of file being saved', async () => {
+    mocks.invoke.mockResolvedValue('/w/n.html');
     expect(await platform.pickSavePath('n.html', '/w', 'html')).toBe('/w/n.html');
-    expect(mocks.save.mock.lastCall?.[0].filters[0].extensions).toEqual(['html']);
+    expect(mocks.invoke.mock.lastCall?.[1]).toMatchObject({ kind: 'html' });
     await platform.pickSavePath('n.txt', '/w', 'text');
-    expect(mocks.save.mock.lastCall?.[0].filters[0].extensions).toEqual(['txt']);
-    await platform.pickSavePath('n.md', '/w');
-    expect(mocks.save.mock.lastCall?.[0].filters[0].extensions).toContain('md');
+    expect(mocks.invoke.mock.lastCall?.[1]).toMatchObject({ kind: 'text' });
   });
 
   it('reads binary files, prints and copies through the shell', async () => {
@@ -91,6 +93,8 @@ describe('TauriPlatform', () => {
     expect(mocks.invoke).toHaveBeenLastCalledWith('print_page');
     await platform.copyRich('<b>x</b>', 'x');
     expect(mocks.writeHtml).toHaveBeenCalledWith('<b>x</b>', 'x');
+    await platform.copyText('# A');
+    expect(mocks.writeText).toHaveBeenCalledWith('# A');
   });
 
   it('stores assets and searches through the shell', async () => {

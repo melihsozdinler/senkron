@@ -4,6 +4,7 @@
 //! with plain `cargo test`. The Tauri commands in `src-tauri/src` are thin
 //! wrappers around these functions.
 
+pub mod access;
 pub mod assets;
 pub mod cloud;
 pub mod files;
@@ -30,6 +31,10 @@ pub enum CoreError {
     NotADirectory(PathBuf),
     #[error("{0} has no parent folder")]
     NoParent(PathBuf),
+    #[error(
+        "Senkron has not been given access to {0}. Open the file or its folder from the menu first."
+    )]
+    NotAllowed(PathBuf),
 }
 
 impl CoreError {
