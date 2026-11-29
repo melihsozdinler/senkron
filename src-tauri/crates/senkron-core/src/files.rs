@@ -3,12 +3,29 @@
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use crate::{CoreError, Result};
+
+/// Largest text file the editor opens: far beyond any Markdown document, and
+/// small enough to hold in memory several times over.
+pub const MAX_TEXT_BYTES: u64 = 64 * 1024 * 1024;
+
+/// Numbers the temporary files of this process, so that two writes to the
+/// same path never share one.
+static WRITE_SEQUENCE: AtomicU64 = AtomicU64::new(0);
 
 /// Reads a file as UTF-8 text. A leading byte-order mark is kept (as U+FEFF)
 /// so the caller can write the file back byte-for-byte.
 pub fn read_text(path: &Path) -> Result<String> {
+    let size = fs::metadata(path).map_err(|e| CoreError::io(path, e))?.len();
+    if size > MAX_TEXT_BYTES {
+        return Err(CoreError::TooLarge {
+            path: path.to_path_buf(),
+            size,
+            max: MAX_TEXT_BYTES,
+        });
+    }
     let bytes = fs::read(path).map_err(|e| CoreError::io(path, e))?;
     String::from_utf8(bytes).map_err(|_| CoreError::NotUtf8(path.to_path_buf()))
 }
@@ -48,11 +65,20 @@ pub fn write_text_atomic(path: &Path, contents: &str) -> Result<()> {
 
     let mut tmp_name = std::ffi::OsString::from(".");
     tmp_name.push(file_name);
-    tmp_name.push(format!(".{}.senkron-tmp", std::process::id()));
+    tmp_name.push(format!(
+        ".{}-{}.senkron-tmp",
+        std::process::id(),
+        WRITE_SEQUENCE.fetch_add(1, Ordering::Relaxed)
+    ));
     let tmp: PathBuf = dir.join(tmp_name);
 
     let result = (|| {
-        let mut file = fs::File::create(&tmp).map_err(|e| CoreError::io(&tmp, e))?;
+        // `create_new` refuses to reuse a file somebody else is writing.
+        let mut file = fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&tmp)
+            .map_err(|e| CoreError::io(&tmp, e))?;
         file.write_all(contents.as_bytes())
             .map_err(|e| CoreError::io(&tmp, e))?;
         file.sync_all().map_err(|e| CoreError::io(&tmp, e))?;
@@ -87,6 +113,35 @@ mod tests {
         let file = dir.path().join("file");
         fs::write(&file, "").unwrap();
         assert!(matches!(create_folder(&file), Err(CoreError::Io { .. })));
+    }
+
+    #[test]
+    fn concurrent_writes_never_mix_or_fail() {
+        let dir = tempdir().unwrap();
+        let path = dir.path().join("note.md");
+        let a = "A".repeat(200_000);
+        let b = "B".repeat(50_000);
+        for _ in 0..40 {
+            std::thread::scope(|scope| {
+                let first = scope.spawn(|| write_text_atomic(&path, &a));
+                let second = scope.spawn(|| write_text_atomic(&path, &b));
+                first.join().unwrap().unwrap();
+                second.join().unwrap().unwrap();
+            });
+            let written = fs::read_to_string(&path).unwrap();
+            assert!(written == a || written == b, "the file is a mix of both writes");
+        }
+        let leftovers = fs::read_dir(dir.path()).unwrap().count();
+        assert_eq!(leftovers, 1, "temporary files were left behind");
+    }
+
+    #[test]
+    fn refuses_text_files_beyond_the_limit() {
+        let dir = tempdir().unwrap();
+        let path = dir.path().join("huge.md");
+        let file = fs::File::create(&path).unwrap();
+        file.set_len(MAX_TEXT_BYTES + 1).unwrap();
+        assert!(matches!(read_text(&path), Err(CoreError::TooLarge { .. })));
     }
 
     #[test]

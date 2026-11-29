@@ -1184,6 +1184,22 @@ describe('App', () => {
       expect(rows('removed')).toEqual(['A **bold** claim.']);
     });
 
+    it('does not follow links in the rendered comparison', async () => {
+      const FILES = { '/w/a.md': 'See [the site](https://example.com) and [notes](other.md).\n' };
+      setup({}, FILES);
+      await click('Open File');
+      await waitFor(() => expect(editor()).toHaveValue(FILES['/w/a.md']));
+      await fireEvent.input(editor(), { target: { value: FILES['/w/a.md'] + '\nMore.\n' } });
+      await click('Compare');
+      const dialog = await screen.findByRole('dialog', { name: 'Compare' });
+      await fireEvent.click(within(dialog).getByRole('button', { name: 'Preview' }));
+      const link = await within(dialog).findAllByRole('link', { name: 'the site' });
+      // fireEvent returns false when the default action was prevented.
+      expect(await fireEvent.click(link[0])).toBe(false);
+      expect(await fireEvent.click(within(dialog).getAllByRole('link', { name: 'notes' })[0])).toBe(false);
+      expect(await fireEvent.click(within(dialog).getByRole('button', { name: 'Source' }))).toBe(true);
+    });
+
     it('reports a file that cannot be read and closes when another document opens', async () => {
       const platform = await openA();
       platform.files.delete('/w/a.md');

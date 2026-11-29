@@ -362,6 +362,8 @@
     try {
       // A document that was never saved can only be compared with another file.
       const result = await compare(doc, doc.path === null ? 'file' : source, platform);
+      // The document may have been reloaded or replaced while a file was being picked.
+      if (workspace.doc?.id !== doc.id) return;
       workspace.dismissError();
       if (result !== null) comparison = result;
     } catch (error) {
@@ -495,6 +497,14 @@
     ];
   });
 
+  /**
+   * Links in rendered Markdown must not take the window away from the app:
+   * following one would replace the editor, and any unsaved text with it.
+   */
+  function keepPage(event: MouseEvent) {
+    if (event.target instanceof Element && event.target.closest('a[href]')) event.preventDefault();
+  }
+
   function onkeydown(event: KeyboardEvent) {
     if (!hasModifier(event, mac)) return;
     const name = event.key.toLowerCase();
@@ -520,11 +530,13 @@
     const action = actions[shortcut];
     if (!action) return;
     event.preventDefault();
+    // A held key acts once, except for zooming.
+    if (event.repeat && !['=', '+', 'shift+=', 'shift++', '-'].includes(shortcut)) return;
     void action();
   }
 </script>
 
-<svelte:window {onkeydown} onfocus={checkDisk} />
+<svelte:window {onkeydown} onfocus={checkDisk} onclickcapture={keepPage} />
 
 <div class="app" class:no-sidebar={!sidebar} style:--zoom={uiScale} data-scale={uiScale}>
   <header class="bar">

@@ -81,9 +81,55 @@ fn print_page(window: tauri::WebviewWindow) -> Result<(), String> {
     window.print().map_err(|e| e.to_string())
 }
 
+/// The id of the Quit item that asks the window before the app goes.
+#[cfg(target_os = "macos")]
+const QUIT_ID: &str = "senkron-quit";
+
+/// Replaces the standard Quit item of the macOS menu. That item terminates the
+/// app without telling the window, so unsaved changes would go unasked; this
+/// one closes the window instead, which runs the same check as its close button.
+#[cfg(target_os = "macos")]
+fn install_menu(app: &tauri::App) -> tauri::Result<()> {
+    use tauri::menu::{Menu, MenuItemBuilder, MenuItemKind};
+
+    let menu = Menu::default(app.handle())?;
+    if let Some(MenuItemKind::Submenu(app_menu)) = menu.items()?.into_iter().next() {
+        if let Some(MenuItemKind::Predefined(standard_quit)) = app_menu.items()?.into_iter().last()
+        {
+            app_menu.remove(&standard_quit)?;
+        }
+        let name = &app.package_info().name;
+        let quit = MenuItemBuilder::with_id(QUIT_ID, format!("Quit {name}"))
+            .accelerator("Cmd+Q")
+            .build(app)?;
+        app_menu.append(&quit)?;
+    }
+    app.set_menu(menu)?;
+
+    app.on_menu_event(|handle, event| {
+        if event.id().as_ref() != QUIT_ID {
+            return;
+        }
+        let windows = handle.webview_windows();
+        if windows.is_empty() {
+            handle.exit(0);
+        }
+        for window in windows.values() {
+            // Emits a close request first, which the window may refuse.
+            let _ = window.close();
+        }
+    });
+    Ok(())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .setup(|_app| {
+            #[cfg(target_os = "macos")]
+            install_menu(_app)?;
+            Ok(())
+        })
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_clipboard_manager::init())
         .invoke_handler(tauri::generate_handler![

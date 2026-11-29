@@ -36,6 +36,13 @@ export function diffSequence<T>(a: readonly T[], b: readonly T[]): DiffOp[] {
   return ops;
 }
 
+/**
+ * How many edits the search follows before giving up. Its memory grows with
+ * the square of this (about 64 MB at the limit), and texts that far apart
+ * have little worth showing side by side anyway.
+ */
+export const MAX_DISTANCE = 4000;
+
 function diffMiddle<T>(a: readonly T[], b: readonly T[]): DiffOp[] {
   const n = a.length;
   const m = b.length;
@@ -44,25 +51,37 @@ function diffMiddle<T>(a: readonly T[], b: readonly T[]): DiffOp[] {
 
   // furthest[k + offset] is the furthest x reached on diagonal k (x - y = k).
   const offset = n + m;
-  let furthest = new Int32Array(2 * offset + 2);
+  const furthest = new Int32Array(2 * offset + 2);
+  // history[d] is what the diagonals -d..d held before round d; that is all the walk back needs.
   const history: Int32Array[] = [];
+  const limit = Math.min(n + m, MAX_DISTANCE);
   let distance = 0;
-  search: for (; distance <= n + m; distance++) {
-    history.push(furthest);
-    furthest = furthest.slice();
-    const before = history[distance];
+  let found = false;
+  search: for (; distance <= limit; distance++) {
+    const before = furthest.slice(offset - distance, offset + distance + 1);
+    history.push(before);
     for (let k = -distance; k <= distance; k += 2) {
       const down =
-        k === -distance || (k !== distance && before[k - 1 + offset] < before[k + 1 + offset]);
-      let x = down ? before[k + 1 + offset] : before[k - 1 + offset] + 1;
+        k === -distance || (k !== distance && before[k - 1 + distance] < before[k + 1 + distance]);
+      let x = down ? before[k + 1 + distance] : before[k - 1 + distance] + 1;
       let y = x - k;
       while (x < n && y < m && a[x] === b[y]) {
         x++;
         y++;
       }
       furthest[k + offset] = x;
-      if (x >= n && y >= m) break search;
+      if (x >= n && y >= m) {
+        found = true;
+        break search;
+      }
     }
+  }
+  // Too different to be worth lining up: everything went, everything is new.
+  if (!found) {
+    return [
+      ...a.map((_, i): DiffOp => ({ kind: 'removed', a: i, b: 0 })),
+      ...b.map((_, j): DiffOp => ({ kind: 'added', a: n, b: j }))
+    ];
   }
 
   // Walk back from the end, one edit at a time.
@@ -72,9 +91,9 @@ function diffMiddle<T>(a: readonly T[], b: readonly T[]): DiffOp[] {
   for (let d = distance; d > 0; d--) {
     const before = history[d];
     const k = x - y;
-    const down = k === -d || (k !== d && before[k - 1 + offset] < before[k + 1 + offset]);
+    const down = k === -d || (k !== d && before[k - 1 + d] < before[k + 1 + d]);
     const previousK = down ? k + 1 : k - 1;
-    const previousX = before[previousK + offset];
+    const previousX = before[previousK + d];
     const previousY = previousX - previousK;
     while (x > (down ? previousX : previousX + 1)) {
       x--;
@@ -98,11 +117,12 @@ function groupEdits(ops: DiffOp[]): DiffOp[] {
     if (op.kind === 'removed') result.push(op);
     else if (op.kind === 'added') added.push(op);
     else {
-      result.push(...added, op);
+      for (const item of added) result.push(item);
+      result.push(op);
       added = [];
     }
   }
-  result.push(...added);
+  for (const item of added) result.push(item);
   return result;
 }
 
@@ -279,7 +299,7 @@ export function collapse<T>(
     // Hiding a single item saves nothing: the gap takes a line itself.
     if (keep[i] || end - i === 1) {
       const last = sections[sections.length - 1];
-      if (last?.kind === 'items') last.items.push(...items.slice(i, end));
+      if (last?.kind === 'items') for (let at = i; at < end; at++) last.items.push(items[at]);
       else sections.push({ kind: 'items', items: items.slice(i, end) });
     } else {
       sections.push({ kind: 'gap', count: end - i });

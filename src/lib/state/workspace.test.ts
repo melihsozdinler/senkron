@@ -401,13 +401,28 @@ describe('changes made outside the app', () => {
     expect(platform.files.get('/w/a.md')).toBe('# Theirs\n');
   });
 
-  it('saves a file that disappeared without asking', async () => {
+  it('asks before writing a file that disappeared or cannot be read', async () => {
     const { platform, workspace } = await opened({ confirm: () => false });
     workspace.setText('# Mine\n');
     platform.files.delete('/w/a.md');
+    // Nothing to load, so looking at the disk changes nothing.
     expect(await workspace.syncWithDisk()).toBe('unchanged');
+    expect(await workspace.save()).toBe(false);
+    expect(platform.confirmations).toHaveLength(1);
+    expect(platform.files.has('/w/a.md')).toBe(false);
+
+    platform.options.confirm = () => true;
     expect(await workspace.save()).toBe(true);
     expect(platform.files.get('/w/a.md')).toBe('# Mine\n');
+  });
+
+  it('does not auto-save over a file it cannot read', async () => {
+    const { platform, workspace } = await opened();
+    workspace.setText('# Mine\n');
+    platform.files.delete('/w/a.md');
+    expect(await workspace.autoSave()).toBe(false);
+    expect(workspace.conflict).toBe(true);
+    expect(platform.writes).toEqual([]);
   });
 
   it('ignores an answer that arrives after another file was opened', async () => {
@@ -457,5 +472,173 @@ describe('closeFile', () => {
     platform.options.confirm = () => true;
     await workspace.closeFile();
     expect(workspace.doc).toBeNull();
+  });
+});
+
+describe('things that happen at the same time', () => {
+  /** Lets a test decide when a platform call finishes. */
+  function gate() {
+    let open = () => {};
+    const closed = new Promise<void>((resolve) => (open = resolve));
+    return { closed, open };
+  }
+
+  it('runs saves one after another, never two at once', async () => {
+    const { platform, workspace } = setup();
+    await workspace.openFile('/w/a.md');
+    const write = platform.writeTextFile.bind(platform);
+    let running = 0;
+    let most = 0;
+    platform.writeTextFile = async (path, contents) => {
+      most = Math.max(most, ++running);
+      await new Promise((resolve) => setTimeout(resolve, 2));
+      await write(path, contents);
+      running--;
+    };
+    workspace.setText('one');
+    const first = workspace.save();
+    workspace.setText('two');
+    const second = workspace.autoSave();
+    workspace.setText('three');
+    const third = workspace.save();
+    expect(await Promise.all([first, second, third])).toEqual([true, true, true]);
+    expect(most).toBe(1);
+    // The last write carries the latest text.
+    expect(platform.files.get('/w/a.md')).toBe('three');
+    expect(workspace.dirty).toBe(false);
+  });
+
+  it('carries on saving after a write failed', async () => {
+    const { platform, workspace } = setup();
+    await workspace.openFile('/w/a.md');
+    const write = platform.writeTextFile.bind(platform);
+    let failures = 1;
+    platform.writeTextFile = async (path, contents) => {
+      if (failures-- > 0) throw new Error('disk full');
+      return write(path, contents);
+    };
+    workspace.setText('one');
+    expect(await workspace.save()).toBe(false);
+    expect(await workspace.save()).toBe(true);
+    expect(platform.files.get('/w/a.md')).toBe('one');
+  });
+
+  it('keeps what was typed while another file was being read, unless the user agrees', async () => {
+    const { platform, workspace } = setup({ confirm: () => false });
+    await workspace.openFile('/w/a.md');
+    const read = platform.readTextFile.bind(platform);
+    let hold = gate();
+    platform.readTextFile = async (path) => {
+      await hold.closed;
+      return read(path);
+    };
+
+    let opening = workspace.openFile('/w/notes/b.md');
+    workspace.setText('typed while loading');
+    hold.open();
+    await opening;
+    expect(workspace.doc?.path).toBe('/w/a.md');
+    expect(workspace.doc?.text).toBe('typed while loading');
+    expect(platform.confirmations).toHaveLength(1);
+
+    // A quiet reopening never asks and never replaces unsaved text.
+    hold = gate();
+    const restoring = workspace.restoreFile('/w/notes/b.md');
+    hold.open();
+    expect(await restoring).toBe(false);
+    expect(platform.confirmations).toHaveLength(1);
+
+    // The user was already asked about text that was unsaved before; not twice.
+    platform.options.confirm = () => true;
+    hold = gate();
+    opening = workspace.openFile('/w/notes/b.md');
+    hold.open();
+    await opening;
+    expect(workspace.doc?.path).toBe('/w/notes/b.md');
+    expect(platform.confirmations).toHaveLength(2);
+  });
+
+  it('opens only the file asked for last', async () => {
+    const { platform, workspace } = setup({}, { ...FILES, '/w/c.md': '# C\n' });
+    const read = platform.readTextFile.bind(platform);
+    const slow = gate();
+    platform.readTextFile = async (path) => {
+      if (path === '/w/a.md') await slow.closed;
+      return read(path);
+    };
+    const first = workspace.openFile('/w/a.md');
+    await workspace.openFile('/w/c.md');
+    slow.open();
+    await first;
+    expect(workspace.doc?.path).toBe('/w/c.md');
+
+    // A new document also cancels a file that is still being read.
+    const again = gate();
+    platform.readTextFile = async (path) => {
+      await again.closed;
+      return read(path);
+    };
+    const pending = workspace.openFile('/w/a.md');
+    await Promise.resolve();
+    await workspace.newFile();
+    again.open();
+    await pending;
+    expect(workspace.doc?.path).toBeNull();
+  });
+
+  it('does not let a save that finishes late disturb the document opened meanwhile', async () => {
+    const { platform, workspace } = setup();
+    await workspace.openFile('/w/a.md');
+    const write = platform.writeTextFile.bind(platform);
+    const slow = gate();
+    platform.writeTextFile = async (path, contents) => {
+      await slow.closed;
+      await write(path, contents);
+    };
+    workspace.setText('# A edited\n');
+    const saving = workspace.save();
+    platform.options.confirm = () => true;
+    await workspace.openFile('/w/notes/b.md');
+    slow.open();
+    expect(await saving).toBe(true);
+
+    expect(platform.files.get('/w/a.md')).toBe('# A edited\n');
+    expect(workspace.doc?.path).toBe('/w/notes/b.md');
+    // b.md is still known as it is on disk: no reload, no false conflict.
+    expect(await workspace.syncWithDisk()).toBe('unchanged');
+    expect(workspace.conflict).toBe(false);
+  });
+
+  it('keeps a late write error away from the document opened meanwhile', async () => {
+    const { platform, workspace } = setup({ confirm: () => true });
+    await workspace.openFile('/w/a.md');
+    const slow = gate();
+    platform.writeTextFile = async () => {
+      await slow.closed;
+      throw new Error('disk full');
+    };
+    workspace.setText('edited');
+    const saving = workspace.save();
+    await workspace.openFile('/w/notes/b.md');
+    slow.open();
+    expect(await saving).toBe(false);
+    expect(workspace.error).toBeNull();
+  });
+
+  it('gives up an automatic save when the document changed while the disk was checked', async () => {
+    const { platform, workspace } = setup({ confirm: () => true });
+    await workspace.openFile('/w/a.md');
+    const read = platform.readTextFile.bind(platform);
+    const slow = gate();
+    workspace.setText('edited');
+    platform.readTextFile = async (path) => {
+      if (path === '/w/a.md') await slow.closed;
+      return read(path);
+    };
+    const saving = workspace.autoSave();
+    await workspace.newFile();
+    slow.open();
+    expect(await saving).toBe(false);
+    expect(platform.writes).toEqual([]);
   });
 });

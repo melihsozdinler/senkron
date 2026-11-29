@@ -91,6 +91,30 @@ function findTitle(tree: Root): string | null {
   return title;
 }
 
+const ALLOWED_SCHEMES = new Set(['http', 'https', 'mailto']);
+
+/**
+ * Whether a link address may be kept. Addresses without a scheme (other
+ * documents, `#sections`) are fine; `javascript:`, `data:` and the like are not.
+ */
+export function isSafeLink(address: string): boolean {
+  // Browsers ignore whitespace and control characters inside a scheme.
+  // eslint-disable-next-line no-control-regex
+  const compact = address.replace(/[\u0000-\u0020]/g, '');
+  const scheme = /^([a-z][a-z0-9+.-]*):/i.exec(compact)?.[1];
+  return scheme === undefined || ALLOWED_SCHEMES.has(scheme.toLowerCase());
+}
+
+/** Takes the address off links that could run code when clicked. */
+function dropUnsafeLinks(tree: Root): void {
+  visit(tree, 'element', (node) => {
+    const address = node.properties.href;
+    if (node.tagName === 'a' && typeof address === 'string' && !isSafeLink(address)) {
+      delete node.properties.href;
+    }
+  });
+}
+
 const toHast = (math: boolean) => {
   const processor = unified()
     .use(remarkParse)
@@ -103,7 +127,9 @@ const toHast = (math: boolean) => {
 
 async function parse(markdown: string, math: boolean): Promise<Root> {
   const processor = toHast(math);
-  return (await processor.run(processor.parse(escapeStrayDollars(markdown)))) as Root;
+  const tree = (await processor.run(processor.parse(escapeStrayDollars(markdown)))) as Root;
+  dropUnsafeLinks(tree);
+  return tree;
 }
 
 /**
@@ -173,7 +199,11 @@ export async function renderText(markdown: string): Promise<string> {
   // Top-level blocks are separated by one blank line, whatever their type.
   const blocks = tree.children
     .filter((child) => child.type === 'element')
-    .map((child) => toText(child).replace(/\n{3,}/g, '\n\n').trim())
+    .map((child) =>
+      toText(child)
+        .replace(/\n{3,}/g, '\n\n')
+        .trim()
+    )
     .filter((block) => block !== '');
   return `${blocks.join('\n\n')}\n`;
 }

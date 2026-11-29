@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { renderDocument, renderText, wrapHtml } from './render';
+import { isSafeLink, renderDocument, renderText, wrapHtml } from './render';
 
 const html = async (markdown: string, options = {}) =>
   (await renderDocument(markdown, 'Fallback', options)).html;
@@ -13,7 +13,9 @@ describe('renderDocument', () => {
   });
 
   it('takes the title from the first heading, else the fallback', async () => {
-    expect((await renderDocument('intro\n\n# *Real* title\n\n# Second', 'x')).title).toBe('Real title');
+    expect((await renderDocument('intro\n\n# *Real* title\n\n# Second', 'x')).title).toBe(
+      'Real title'
+    );
     expect((await renderDocument('no heading', 'notes.md')).title).toBe('notes.md');
     expect((await renderDocument('#\n\ntext', 'notes.md')).title).toBe('notes.md');
   });
@@ -136,9 +138,7 @@ describe('renderText', () => {
     const text = await renderText(
       '---\nt: 1\n---\n\n# Title\n\nSome *em* and [a link](https://x.dev).\n\n- one\n- two\n\n> quote\n\n`code` and $x^2$'
     );
-    expect(text).toBe(
-      'Title\n\nSome em and a link.\n\n- one\n- two\n\nquote\n\ncode and x^2\n'
-    );
+    expect(text).toBe('Title\n\nSome em and a link.\n\n- one\n- two\n\nquote\n\ncode and x^2\n');
   });
 
   it('writes numbers and task states for lists', async () => {
@@ -164,5 +164,51 @@ describe('renderText', () => {
 
   it('returns a single newline for an empty document', async () => {
     expect(await renderText('')).toBe('\n');
+  });
+});
+
+describe('link addresses', () => {
+  it('keeps ordinary, relative and section links', async () => {
+    const { html } = await renderDocument(
+      '[a](https://example.com) [b](mailto:x@example.com) [c](other.md) [d](#part) [e](../x/y.md#z) <http://example.org>',
+      'T'
+    );
+    for (const address of [
+      'https://example.com',
+      'mailto:x@example.com',
+      'other.md',
+      '#part',
+      '../x/y.md#z',
+      'http://example.org'
+    ]) {
+      expect(html).toContain(`href="${address}"`);
+    }
+  });
+
+  it('drops addresses that could run code, however they are disguised', async () => {
+    const { html } = await renderDocument(
+      [
+        '[a](javascript:alert(1))',
+        '[b](JaVaScRiPt:alert(1))',
+        '[c](data:text/html,<script>alert(1)</script>)',
+        '[d](vbscript:x)',
+        '[e](file:///etc/passwd)'
+      ].join('\n\n'),
+      'T'
+    );
+    expect(html).not.toContain('href');
+    expect(html).toContain('<a>a</a>');
+
+    // A tab written into the scheme is percent-encoded by the parser, which
+    // leaves a harmless relative address rather than a script.
+    const tabbed = await renderDocument('[x](<java\tscript:alert(1)>)', 'T');
+    expect(tabbed.html).toContain('href="java%09script:alert(1)"');
+  });
+
+  it('judges addresses by their scheme', () => {
+    expect(isSafeLink('HTTPS://x')).toBe(true);
+    expect(isSafeLink('notes/a:b.md')).toBe(true);
+    expect(isSafeLink(' java\nscript:x')).toBe(false);
+    expect(isSafeLink('')).toBe(true);
   });
 });

@@ -9,6 +9,7 @@ import {
   diffSequence,
   diffStats,
   diffWords,
+  MAX_DISTANCE,
   splitLines,
   type DiffLine
 } from './diff';
@@ -276,5 +277,43 @@ describe('pairRows', () => {
       sections.map((section) => (section.kind === 'gap' ? section.count : section.items.length))
     ).toEqual([8, 4]);
     expect(rowSections(pairRows(diffLines('a\n', 'a\n')))).toEqual([]);
+  });
+});
+
+describe('large and very different inputs', () => {
+  it('still finds a small change in a long text', () => {
+    const left = Array.from({ length: 50_000 }, (_, i) => `line ${i}`);
+    const right = [...left];
+    right[25_000] = 'changed';
+    right.splice(40_000, 0, 'inserted');
+    const ops = diffSequence(left, right);
+    expect(ops.filter((op) => op.kind === 'removed')).toHaveLength(1);
+    expect(ops.filter((op) => op.kind === 'added')).toHaveLength(2);
+  });
+
+  it('gives up lining up texts with nothing in common instead of exhausting memory', () => {
+    const size = MAX_DISTANCE;
+    const left = Array.from({ length: size }, (_, i) => `a${i}`);
+    const right = Array.from({ length: size }, (_, i) => `b${i}`);
+    const started = Date.now();
+    const ops = diffSequence(['same', ...left, 'end'], ['same', ...right, 'end']);
+    expect(Date.now() - started).toBeLessThan(5000);
+    expect(ops[0].kind).toBe('same');
+    expect(ops[ops.length - 1]).toEqual({ kind: 'same', a: size + 1, b: size + 1 });
+    expect(ops.filter((op) => op.kind === 'removed').map((op) => op.a)).toEqual(
+      left.map((_, i) => i + 1)
+    );
+    expect(ops.filter((op) => op.kind === 'added').map((op) => op.b)).toEqual(
+      right.map((_, i) => i + 1)
+    );
+    // Removals still come before additions.
+    expect(ops.findIndex((op) => op.kind === 'added')).toBe(size + 1);
+  });
+
+  it('handles a hundred thousand changed lines without overflowing the stack', () => {
+    const left = Array.from({ length: 150_000 }, (_, i) => `a${i}`);
+    const lines = diffLines(left.join('\n'), '');
+    expect(lines).toHaveLength(150_000);
+    expect(lineSections(lines)).toHaveLength(1);
   });
 });
