@@ -75,13 +75,13 @@ test('a right-to-left language mirrors the interface but not the document', asyn
   expect(latin).toBeLessThan(40);
   expect(arabic).toBeLessThan(40);
 
-  await page.getByRole('combobox').selectOption('en');
+  await page.getByTestId('language').selectOption('en');
   await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
 });
 
 test('every language can be chosen', async ({ page }) => {
   await page.goto('/');
-  const picker = page.getByRole('combobox');
+  const picker = page.getByTestId('language');
   await expect(picker.locator('option')).toHaveCount(40);
   const codes = await picker.locator('option').evaluateAll((options) =>
     options.map((option) => (option as HTMLOptionElement).value)

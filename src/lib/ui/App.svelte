@@ -7,7 +7,8 @@
   import { flattenTree } from '$lib/core/fuzzy';
   import { imageUrl } from '$lib/core/images';
   import { currentHeading, outline, type OutlineItem } from '$lib/core/markdown/outline';
-  import { basename, isInside, joinPath } from '$lib/core/paths';
+  import { basename, dirname, isFolderName, isInside, joinPath } from '$lib/core/paths';
+  import { formatZoom, zoomChoices, zoomIn, zoomOut } from '$lib/core/zoom';
   import {
     forgetVisit,
     pruneTransitions,
@@ -43,7 +44,9 @@
   import { compare, type Comparison } from '$lib/state/compare';
   import { storeImages } from '$lib/state/images';
   import { Workspace } from '$lib/state/workspace.svelte';
+  import AppMenu, { type MenuSection } from './AppMenu.svelte';
   import DiffView from './DiffView.svelte';
+  import NameDialog from './NameDialog.svelte';
   import ExportMenu, { type ExportAction } from './ExportMenu.svelte';
   import FileTree from './FileTree.svelte';
   import Icon, { type IconName } from './Icon.svelte';
@@ -82,6 +85,8 @@
     typewriter: stored.typewriter
   });
   let filter = $state('');
+  let zoom = $state(stored.zoom);
+  let namingWorkspace = $state(false);
   let cloudFolders = $state<CloudFolder[]>([]);
 
   type SidebarTab = 'files' | 'outline' | 'search';
@@ -149,6 +154,7 @@
       autoSave: view.autoSave,
       focusMode: view.focus,
       typewriter: view.typewriter,
+      zoom,
       lastFolder: workspace.root,
       lastFile: workspace.doc?.path ?? null,
       recentFolders,
@@ -388,6 +394,76 @@
     }
   }
 
+  /** Copies the Markdown exactly as written. */
+  async function copySource() {
+    const doc = workspace.doc;
+    if (!doc) return;
+    try {
+      await platform.copyText(doc.text);
+      workspace.dismissError();
+      showNotice(t('menu.copiedSource'));
+    } catch (error) {
+      workspace.report(error);
+    }
+  }
+
+  const toggleCompare = () => (comparison ? (comparison = null) : runCompare('saved'));
+  const MENU_RECENT = 5;
+
+  const menu: MenuSection[] = $derived.by(() => {
+    const key = (shortcut: string) => shortcutLabel(shortcut, mac);
+    const none = !workspace.doc;
+    return [
+      {
+        id: 'file',
+        items: [
+          { id: 'new', label: t('toolbar.newTip'), shortcut: key('Mod+N'), run: () => workspace.newFile() },
+          { id: 'open-file', label: t('welcome.openFile'), shortcut: key('Mod+O'), run: () => workspace.openFile() },
+          { id: 'open-folder', label: t('welcome.openFolder'), shortcut: key('Mod+Shift+O'), run: () => workspace.openFolder() },
+          { id: 'new-workspace', label: t('welcome.newWorkspace'), run: () => (namingWorkspace = true) },
+          { id: 'home', label: t('toolbar.home'), disabled: none, run: () => workspace.closeFile() }
+        ]
+      },
+      {
+        id: 'recent',
+        title: t('welcome.recentFiles'),
+        items: quickOpenOrder
+          .filter((path) => path !== workspace.doc?.path)
+          .slice(0, MENU_RECENT)
+          .map((path) => ({
+            id: `recent:${path}`,
+            label: basename(path),
+            hint: dirname(path),
+            run: () => openDocument(path)
+          }))
+      },
+      {
+        id: 'save',
+        items: [
+          { id: 'save', label: t('toolbar.save'), shortcut: key('Mod+S'), disabled: none, run: () => workspace.save() },
+          { id: 'save-as', label: t('menu.saveAs'), shortcut: key('Mod+Shift+S'), disabled: none, run: () => workspace.saveAs() }
+        ]
+      },
+      {
+        id: 'copy',
+        items: [
+          { id: 'copy-source', label: t('menu.copySource'), disabled: none, run: copySource },
+          { id: 'copy-visual', label: t('export.copy'), disabled: none, run: () => runExport('copy') }
+        ]
+      },
+      {
+        id: 'view',
+        items: [
+          { id: 'zoom-in', label: t('zoom.in'), shortcut: key('Mod+Plus'), run: () => (zoom = zoomIn(zoom)) },
+          { id: 'zoom-out', label: t('zoom.out'), shortcut: key('Mod+-'), run: () => (zoom = zoomOut(zoom)) },
+          { id: 'zoom-reset', label: t('zoom.reset'), shortcut: key('Mod+0'), disabled: zoom === 1, run: () => (zoom = 1) },
+          { id: 'compare', label: t('compare.button'), shortcut: key('Mod+D'), disabled: none, run: toggleCompare },
+          { id: 'sidebar', label: t('toolbar.toggleSidebar'), shortcut: key('Mod+\\'), run: () => (sidebar = !sidebar) }
+        ]
+      }
+    ];
+  });
+
   function onkeydown(event: KeyboardEvent) {
     if (!hasModifier(event, mac)) return;
     const name = event.key.toLowerCase();
@@ -400,7 +476,13 @@
       n: () => workspace.newFile(),
       e: () => (mode = mode === 'live' ? 'source' : 'live'),
       p: () => (quickOpen = !quickOpen),
-      d: () => (comparison ? (comparison = null) : runCompare('saved')),
+      d: toggleCompare,
+      '=': () => (zoom = zoomIn(zoom)),
+      '+': () => (zoom = zoomIn(zoom)),
+      'shift+=': () => (zoom = zoomIn(zoom)),
+      'shift++': () => (zoom = zoomIn(zoom)),
+      '-': () => (zoom = zoomOut(zoom)),
+      '0': () => (zoom = 1),
       'shift+f': showSearch,
       '\\': () => (sidebar = !sidebar)
     };
@@ -413,9 +495,10 @@
 
 <svelte:window {onkeydown} onfocus={checkDisk} />
 
-<div class="app" class:no-sidebar={!sidebar}>
+<div class="app" class:no-sidebar={!sidebar} style:--zoom={zoom} data-zoom={zoom}>
   <header class="bar">
     <div class="group">
+      <AppMenu sections={menu} />
       <button
         type="button"
         class="icon"
@@ -499,7 +582,7 @@
         aria-pressed={comparison !== null}
         disabled={!workspace.doc}
         title={tip(t('compare.button'), 'Mod+D')}
-        onclick={() => (comparison ? (comparison = null) : runCompare('saved'))}
+        onclick={toggleCompare}
       >
         <Icon name="compare" />
       </button>
@@ -687,6 +770,18 @@
     {/if}
     <select
       class="language"
+      data-testid="zoom"
+      aria-label={t('zoom.label')}
+      title={t('zoom.label')}
+      value={zoom}
+      onchange={(event) => (zoom = Number(event.currentTarget.value))}
+    >
+      {#each zoomChoices(zoom) as level (level)}
+        <option value={level}>{formatZoom(level, i18n.language)}</option>
+      {/each}
+    </select>
+    <select
+      class="language"
       data-testid="language"
       aria-label={t('language.label')}
       title={t('language.label')}
@@ -699,6 +794,16 @@
     </select>
   </footer>
 </div>
+
+{#if namingWorkspace}
+  <NameDialog
+    title={t('welcome.newWorkspace').replace('…', '')}
+    label={t('workspace.name')}
+    isValid={isFolderName}
+    onsubmit={createWorkspace}
+    onclose={() => (namingWorkspace = false)}
+  />
+{/if}
 
 {#if quickOpen}
   <QuickOpen
@@ -721,7 +826,10 @@
   .app {
     display: grid;
     grid-template-rows: auto auto 1fr auto;
-    height: 100vh;
+    /* Scaling the whole interface: its box shrinks by as much as its content grows. */
+    zoom: var(--zoom, 1);
+    width: calc(100vw / var(--zoom, 1));
+    height: calc(100vh / var(--zoom, 1));
     background: var(--surface);
     color: var(--text);
     font-size: 0.9rem;

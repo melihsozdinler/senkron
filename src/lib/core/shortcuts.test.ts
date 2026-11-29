@@ -35,3 +35,10 @@ describe('hasModifier', () => {
     expect(hasModifier(event({ metaKey: true, altKey: true }), true)).toBe(false);
   });
 });
+
+describe('the plus key', () => {
+  it('is written as a plus sign', () => {
+    expect(shortcutLabel('Mod+Plus', true)).toBe('⌘+');
+    expect(shortcutLabel('Mod+Plus', false)).toBe('Ctrl++');
+  });
+});

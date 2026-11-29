@@ -38,6 +38,7 @@ export function createPlatform(): Platform {
     storage: window.localStorage,
     print: () => window.print(),
     copy: async (html, text) => {
+      if (html === null) return navigator.clipboard.writeText(text);
       await navigator.clipboard.write([
         new ClipboardItem({
           'text/html': new Blob([html], { type: 'text/html' }),

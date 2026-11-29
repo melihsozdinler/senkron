@@ -21,6 +21,7 @@ describe('parseSettings', () => {
       autoSave: true,
       focusMode: true,
       typewriter: true,
+      zoom: 1.25,
       lastFolder: '/w',
       lastFile: '/w/a.md',
       recentFolders: ['/w', '/x'],

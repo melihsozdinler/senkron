@@ -66,7 +66,7 @@ describe('MemoryPlatform', () => {
     const calls: string[] = [];
     const platform = new MemoryPlatform(
       {},
-      { print: () => void calls.push('print'), copy: (html) => void calls.push(html) }
+      { print: () => void calls.push('print'), copy: (html, text) => void calls.push(html ?? `plain:${text}`) }
     );
     await platform.print();
     await platform.copyRich('<b>x</b>', 'x');
@@ -133,6 +133,15 @@ describe('MemoryPlatform', () => {
 
   it('gives local files an asset URL', () => {
     expect(new MemoryPlatform().assetUrl('/w/a.png')).toBe('asset://localhost/w/a.png');
+  });
+
+  it('copies plain text', async () => {
+    const calls: string[] = [];
+    const platform = new MemoryPlatform({}, { copy: (html, text) => void calls.push(`${html}|${text}`) });
+    await platform.copyText('# A');
+    expect(platform.clipboard).toEqual({ html: null, text: '# A' });
+    expect(calls).toEqual(['null|# A']);
+    await new MemoryPlatform().copyText('x');
   });
 
   it('records created folders', async () => {

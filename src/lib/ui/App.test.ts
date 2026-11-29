@@ -761,6 +761,221 @@ describe('App', () => {
     });
   });
 
+  describe('menu', () => {
+    const FILES = { '/w/a.md': '# A\n\nSome **bold** text.\n', '/w/notes/b.md': '# B\n', '/x/c.md': '# C\n' };
+    const openMenu = () => click('Menu');
+    const item = (name: string | RegExp) => screen.getByRole('menuitem', { name });
+    const choose = async (name: string | RegExp) => {
+      await openMenu();
+      await fireEvent.click(item(name));
+    };
+
+    it('lists the commands, disabling those that need a document', async () => {
+      setup({}, FILES);
+      await openMenu();
+      const labels = screen.getAllByRole('menuitem').map((entry) => entry.querySelector('.label')?.textContent);
+      expect(labels).toEqual([
+        'New document',
+        'Open a file',
+        'Open a folder',
+        'New workspace…',
+        'Start page',
+        'Save',
+        'Save as…',
+        'Copy Markdown source',
+        'Copy as rich text',
+        'Zoom in',
+        'Zoom out',
+        'Actual size',
+        'Compare',
+        'Toggle sidebar'
+      ]);
+      for (const name of ['Start page', 'Save', 'Save as…', 'Copy Markdown source', 'Copy as rich text', 'Compare', 'Actual size']) {
+        expect(item(name)).toBeDisabled();
+      }
+      expect(item('New document')).toHaveTextContent('Ctrl+N');
+
+      await fireEvent.keyDown(window, { key: 'Escape' });
+      expect(screen.queryByRole('menu', { name: 'Menu' })).toBeNull();
+    });
+
+    it('runs a command and closes', async () => {
+      const platform = setup({}, FILES);
+      await choose('Open a file');
+      await waitFor(() => expect(editor()).toHaveValue(FILES['/w/a.md']));
+      expect(screen.queryByRole('menu', { name: 'Menu' })).toBeNull();
+
+      await fireEvent.input(editor(), { target: { value: 'changed\n' } });
+      await choose('Save');
+      await waitFor(() => expect(platform.files.get('/w/a.md')).toBe('changed\n'));
+      platform.options.savePath = '/w/copy.md';
+      await choose('Save as…');
+      await waitFor(() => expect(platform.files.get('/w/copy.md')).toBe('changed\n'));
+      await choose('Start page');
+      await waitFor(() => expect(screen.getByText('Open a Markdown file or start a new one.')).toBeInTheDocument());
+    });
+
+    it('moves through the items with the keyboard, skipping disabled ones', async () => {
+      setup({}, FILES);
+      await openMenu();
+      const press = (key: string) => fireEvent.keyDown(window, { key });
+      await press('ArrowDown');
+      expect(item('New document')).toHaveFocus();
+      await press('ArrowUp');
+      expect(item('Toggle sidebar')).toHaveFocus();
+      await press('Home');
+      expect(item('New document')).toHaveFocus();
+      await press('End');
+      expect(item('Toggle sidebar')).toHaveFocus();
+      await press('ArrowDown');
+      expect(item('New document')).toHaveFocus();
+      for (let i = 0; i < 4; i++) await press('ArrowDown');
+      // Start page, Save and the copies are disabled without a document.
+      expect(item('Zoom in')).toHaveFocus();
+      await press('x');
+      expect(item('Zoom in')).toHaveFocus();
+    });
+
+    it('closes when clicking elsewhere', async () => {
+      setup({}, FILES);
+      await openMenu();
+      await fireEvent.click(document.body);
+      expect(screen.queryByRole('menu', { name: 'Menu' })).toBeNull();
+    });
+
+    it('copies the Markdown source or the formatted document', async () => {
+      const platform = setup({}, FILES);
+      await choose('Open a file');
+      await waitFor(() => expect(editor()).toHaveValue(FILES['/w/a.md']));
+      await fireEvent.input(editor(), { target: { value: '# A\n\nSome **bold** text, edited.\n' } });
+
+      await choose('Copy Markdown source');
+      await waitFor(() =>
+        expect(platform.clipboard).toEqual({ html: null, text: '# A\n\nSome **bold** text, edited.\n' })
+      );
+      expect(await screen.findByRole('status')).toHaveTextContent('Markdown copied');
+
+      await choose('Copy as rich text');
+      await waitFor(() => expect(platform.clipboard?.html).toContain('<strong>bold</strong>'));
+      expect(platform.clipboard?.text).not.toContain('**');
+    });
+
+    it('reports a clipboard that cannot be written', async () => {
+      const platform = setup({}, FILES);
+      await choose('Open a file');
+      await waitFor(() => expect(editor()).toBeInTheDocument());
+      platform.failNext = 'clipboard is busy';
+      await choose('Copy Markdown source');
+      expect(await screen.findByRole('alert')).toHaveTextContent('clipboard is busy');
+    });
+
+    it('offers recent documents, best suggestion first, without the open one', async () => {
+      const now = Date.now();
+      setup({}, FILES, {
+        recentFolders: ['/w', '/x'],
+        recentFiles: ['/w/a.md', '/w/notes/b.md', '/x/c.md'],
+        visits: { '/x/c.md': { opens: 20, last: now }, '/w/a.md': { opens: 1, last: now } }
+      });
+      await openMenu();
+      const recent = within(screen.getByRole('group', { name: 'Recent documents' }));
+      expect(recent.getAllByRole('menuitem').map((entry) => entry.textContent?.replace(/\s+/g, ' ').trim())).toEqual([
+        'c.md /x',
+        'a.md /w',
+        'b.md /w/notes'
+      ]);
+      await fireEvent.click(recent.getByRole('menuitem', { name: /c\.md/ }));
+      await waitFor(() => expect(editor()).toHaveValue('# C\n'));
+      expect(await screen.findByRole('heading', { name: 'x' })).toBeInTheDocument();
+
+      await openMenu();
+      expect(screen.queryByRole('menuitem', { name: /c\.md/ })).toBeNull();
+    });
+
+    it('creates a workspace from a dialog while a document is open', async () => {
+      const platform = setup({ folder: '/home' }, FILES);
+      await click('New');
+      await waitFor(() => expect(editor()).toBeInTheDocument());
+      await choose('New workspace…');
+      const dialog = screen.getByRole('dialog', { name: 'New workspace' });
+      const name = within(dialog).getByRole('textbox', { name: 'Workspace name' });
+      expect(name).toHaveFocus();
+      expect(within(dialog).getByRole('button', { name: 'Create' })).toBeDisabled();
+      await fireEvent.submit(name.closest('form')!);
+      expect(platform.folders.size).toBe(0);
+
+      await fireEvent.input(name, { target: { value: 'Novel' } });
+      await fireEvent.click(within(dialog).getByRole('button', { name: 'Create' }));
+      await waitFor(() => expect([...platform.folders]).toEqual(['/home/Novel']));
+      expect(screen.queryByRole('dialog', { name: 'New workspace' })).toBeNull();
+      expect(await screen.findByRole('heading', { name: 'Novel' })).toBeInTheDocument();
+    });
+
+    it('closes the workspace dialog with Escape or a click outside', async () => {
+      const platform = setup({}, FILES);
+      await choose('New workspace…');
+      await fireEvent.keyDown(screen.getByRole('dialog', { name: 'New workspace' }), { key: 'Escape' });
+      expect(screen.queryByRole('dialog', { name: 'New workspace' })).toBeNull();
+      await choose('New workspace…');
+      const dialog = screen.getByRole('dialog', { name: 'New workspace' });
+      await fireEvent.keyDown(dialog, { key: 'a' });
+      await fireEvent.click(dialog);
+      expect(screen.getByRole('dialog', { name: 'New workspace' })).toBeInTheDocument();
+      await fireEvent.click(dialog.parentElement!);
+      expect(screen.queryByRole('dialog', { name: 'New workspace' })).toBeNull();
+      expect(platform.folders.size).toBe(0);
+    });
+  });
+
+  describe('zoom', () => {
+    const app = () => document.querySelector('.app') as HTMLElement;
+    const picker = () => screen.getByTestId('zoom') as HTMLSelectElement;
+    const scale = () => app().dataset.zoom;
+
+    it('starts at the actual size and steps with the keyboard', async () => {
+      const platform = setup();
+      expect(scale()).toBe('1');
+      expect(picker().selectedOptions[0].textContent).toBe('100%');
+      await shortcut('=');
+      expect(scale()).toBe('1.1');
+      await shortcut('+', { shiftKey: true });
+      expect(scale()).toBe('1.25');
+      expect(app().style.getPropertyValue('--zoom')).toBe('1.25');
+      expect(picker().selectedOptions[0].textContent).toBe('125%');
+      await waitFor(() => expect(savedSettings(platform).zoom).toBe(1.25));
+      await shortcut('-');
+      await shortcut('-');
+      await shortcut('-');
+      expect(scale()).toBe('0.9');
+      await shortcut('0');
+      expect(scale()).toBe('1');
+    });
+
+    it('zooms from the menu and to a chosen scale', async () => {
+      setup();
+      await click('Menu');
+      await fireEvent.click(screen.getByRole('menuitem', { name: /Zoom in/ }));
+      expect(scale()).toBe('1.1');
+      await click('Menu');
+      await fireEvent.click(screen.getByRole('menuitem', { name: /Zoom out/ }));
+      await click('Menu');
+      await fireEvent.click(screen.getByRole('menuitem', { name: /Zoom out/ }));
+      expect(scale()).toBe('0.9');
+      await click('Menu');
+      await fireEvent.click(screen.getByRole('menuitem', { name: /Actual size/ }));
+      expect(scale()).toBe('1');
+
+      await fireEvent.change(picker(), { target: { value: '2' } });
+      expect(scale()).toBe('2');
+      expect([...picker().options].map((option) => option.textContent)).toContain('67%');
+    });
+
+    it('restores the stored scale, even an unusual one', () => {
+      setup({}, undefined, { zoom: 1.33 });
+      expect(scale()).toBe('1.33');
+      expect(picker().selectedOptions[0].textContent).toBe('133%');
+    });
+  });
+
   describe('comparing', () => {
     const FILES = { '/w/a.md': 'one\ntwo\nthree\n', '/w/b.md': 'one\n2\nthree\nfour\n' };
     const compareButton = () => screen.getByRole('button', { name: 'Compare' });

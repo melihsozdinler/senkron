@@ -1,4 +1,5 @@
 import { isLanguage, type Language } from './i18n';
+import { clampZoom, DEFAULT_ZOOM } from './zoom';
 import { MAX_VISITS, pruneTransitions, type Transitions, type Visits } from './suggest';
 
 export type EditorMode = 'live' | 'source';
@@ -12,6 +13,8 @@ export interface Settings {
   autoSave: boolean;
   focusMode: boolean;
   typewriter: boolean;
+  /** The scale of the interface; 1 is the actual size. */
+  zoom: number;
   /** Folder to reopen on launch. */
   lastFolder: string | null;
   /** File to reopen on launch. */
@@ -42,6 +45,7 @@ export const DEFAULT_SETTINGS: Settings = {
   autoSave: false,
   focusMode: false,
   typewriter: false,
+  zoom: DEFAULT_ZOOM,
   lastFolder: null,
   lastFile: null,
   recentFolders: [],
@@ -105,6 +109,7 @@ export function parseSettings(raw: string | null): Settings {
     autoSave: data.autoSave === true,
     focusMode: data.focusMode === true,
     typewriter: data.typewriter === true,
+    zoom: clampZoom(data.zoom),
     lastFolder: typeof data.lastFolder === 'string' ? data.lastFolder : null,
     lastFile: typeof data.lastFile === 'string' ? data.lastFile : null,
     recentFolders,

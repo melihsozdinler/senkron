@@ -1,6 +1,6 @@
 import { convertFileSrc, invoke } from '@tauri-apps/api/core';
 import { getCurrentWindow } from '@tauri-apps/api/window';
-import { writeHtml } from '@tauri-apps/plugin-clipboard-manager';
+import { writeHtml, writeText } from '@tauri-apps/plugin-clipboard-manager';
 import { ask, open, save } from '@tauri-apps/plugin-dialog';
 import type { CloudFolder } from '$lib/core/cloud';
 import { toBase64 } from '$lib/core/export/assets';
@@ -81,6 +81,10 @@ export class TauriPlatform implements Platform {
 
   async copyRich(html: string, text: string): Promise<void> {
     await writeHtml(html, text);
+  }
+
+  async copyText(text: string): Promise<void> {
+    await writeText(text);
   }
 
   assetUrl(path: string): string {

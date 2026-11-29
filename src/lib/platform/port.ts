@@ -46,6 +46,9 @@ export interface Platform {
   /** Puts formatted text on the clipboard, with a plain-text alternative. */
   copyRich(html: string, text: string): Promise<void>;
 
+  /** Puts plain text on the clipboard. */
+  copyText(text: string): Promise<void>;
+
   /** A URL the webview can load the local file at `path` from. */
   assetUrl(path: string): string;
 

@@ -14,7 +14,7 @@ export interface MemoryOptions {
   savePath?: string | null;
   confirm?: (message: string) => boolean | Promise<boolean>;
   print?: () => void | Promise<void>;
-  copy?: (html: string, text: string) => void | Promise<void>;
+  copy?: (html: string | null, text: string) => void | Promise<void>;
   /** Cloud storage folders to report. */
   cloud?: CloudFolder[];
   /** Where settings are kept; defaults to memory only. */
@@ -32,7 +32,8 @@ export class MemoryPlatform implements Platform {
   readonly folders = new Set<string>();
   readonly saveDialogs: { suggestedName: string; folder: string | null; kind: FileKind }[] = [];
   printed = 0;
-  clipboard: { html: string; text: string } | null = null;
+  /** What was copied last; `html` is null for plain text. */
+  clipboard: { html: string | null; text: string } | null = null;
   title = '';
   options: MemoryOptions;
   /** When set, the next read or write rejects with this message. */
@@ -134,6 +135,12 @@ export class MemoryPlatform implements Platform {
   async copyRich(html: string, text: string): Promise<void> {
     this.clipboard = { html, text };
     await this.options.copy?.(html, text);
+  }
+
+  async copyText(text: string): Promise<void> {
+    this.throwIfFailing();
+    this.clipboard = { html: null, text };
+    await this.options.copy?.(null, text);
   }
 
   assetUrl(path: string): string {

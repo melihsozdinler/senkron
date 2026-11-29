@@ -4,7 +4,8 @@ export function isMacPlatform(platform: string): boolean {
 
 /** Formats a shortcut such as "Mod+Shift+O" for the current platform. */
 export function shortcutLabel(shortcut: string, mac: boolean): string {
-  const keys = shortcut.split('+');
+  // `Plus` stands for the + key, which is also what separates the keys.
+  const keys = shortcut.split('+').map((key) => (key === 'Plus' ? '+' : key));
   if (!mac) return keys.map((key) => (key === 'Mod' ? 'Ctrl' : key)).join('+');
   const symbols: Record<string, string> = { Mod: '⌘', Shift: '⇧', Alt: '⌥' };
   return keys.map((key) => symbols[key] ?? key).join('');
