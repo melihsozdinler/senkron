@@ -49,12 +49,32 @@ pub fn create_folder(path: &Path) -> Result<()> {
     fs::create_dir_all(path).map_err(|e| CoreError::io(path, e))
 }
 
+/// Where a write to `path` should land: the file itself, or what a link at
+/// `path` points to, even when that does not exist yet.
+fn link_target(path: &Path) -> PathBuf {
+    if let Ok(resolved) = fs::canonicalize(path) {
+        return resolved;
+    }
+    match fs::read_link(path) {
+        // A link to a file that is not there: create the file, keep the link.
+        Ok(pointed) => match path.parent() {
+            Some(parent) => parent.join(pointed),
+            None => pointed,
+        },
+        Err(_) => path.to_path_buf(),
+    }
+}
+
 /// Writes `contents` to `path` without ever leaving a half-written file:
 /// the data goes to a temporary sibling first and is then renamed over the
 /// target. Symlinks are followed and existing permissions are preserved.
 pub fn write_text_atomic(path: &Path, contents: &str) -> Result<()> {
     // Write through symlinks instead of replacing the link itself.
-    let target = fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
+    let target = link_target(path);
+    let existing = fs::metadata(&target).ok();
+    if existing.as_ref().is_some_and(|meta| meta.permissions().readonly()) {
+        return Err(CoreError::ReadOnly(target));
+    }
     let dir = target
         .parent()
         .filter(|p| !p.as_os_str().is_empty())
@@ -74,19 +94,29 @@ pub fn write_text_atomic(path: &Path, contents: &str) -> Result<()> {
 
     let result = (|| {
         // `create_new` refuses to reuse a file somebody else is writing.
-        let mut file = fs::OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(&tmp)
-            .map_err(|e| CoreError::io(&tmp, e))?;
+        let mut options = fs::OpenOptions::new();
+        options.write(true).create_new(true);
+        // Private from the first byte when the file being replaced is private.
+        #[cfg(unix)]
+        if let Some(meta) = &existing {
+            use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
+            options.mode(meta.permissions().mode());
+        }
+        let mut file = options.open(&tmp).map_err(|e| CoreError::io(&tmp, e))?;
         file.write_all(contents.as_bytes())
             .map_err(|e| CoreError::io(&tmp, e))?;
         file.sync_all().map_err(|e| CoreError::io(&tmp, e))?;
         drop(file);
-        if let Ok(meta) = fs::metadata(&target) {
+        if let Some(meta) = &existing {
             fs::set_permissions(&tmp, meta.permissions()).map_err(|e| CoreError::io(&tmp, e))?;
         }
-        fs::rename(&tmp, &target).map_err(|e| CoreError::io(&target, e))
+        fs::rename(&tmp, &target).map_err(|e| CoreError::io(&target, e))?;
+        // Make the new name itself survive a power cut, where the system allows.
+        #[cfg(unix)]
+        if let Ok(folder) = fs::File::open(dir) {
+            let _ = folder.sync_all();
+        }
+        Ok(())
     })();
 
     if result.is_err() {
@@ -142,6 +172,34 @@ mod tests {
         let file = fs::File::create(&path).unwrap();
         file.set_len(MAX_TEXT_BYTES + 1).unwrap();
         assert!(matches!(read_text(&path), Err(CoreError::TooLarge { .. })));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn refuses_to_replace_a_read_only_file() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempdir().unwrap();
+        let path = dir.path().join("locked.md");
+        fs::write(&path, "keep").unwrap();
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o444)).unwrap();
+        assert!(matches!(
+            write_text_atomic(&path, "new"),
+            Err(CoreError::ReadOnly(_))
+        ));
+        assert_eq!(fs::read_to_string(&path).unwrap(), "keep");
+        assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 1);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn writes_through_a_link_whose_file_is_missing() {
+        let dir = tempdir().unwrap();
+        fs::create_dir(dir.path().join("real")).unwrap();
+        let link = dir.path().join("note.md");
+        std::os::unix::fs::symlink("real/note.md", &link).unwrap();
+        write_text_atomic(&link, "hello").unwrap();
+        assert!(fs::symlink_metadata(&link).unwrap().file_type().is_symlink());
+        assert_eq!(fs::read_to_string(dir.path().join("real/note.md")).unwrap(), "hello");
     }
 
     #[test]

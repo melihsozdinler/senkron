@@ -29,6 +29,8 @@ pub enum CoreError {
     InvalidName(String),
     #[error("{0} is not a folder")]
     NotADirectory(PathBuf),
+    #[error("{0} is read-only")]
+    ReadOnly(PathBuf),
     #[error("{0} has no parent folder")]
     NoParent(PathBuf),
     #[error(

@@ -60,11 +60,15 @@ pub fn search_text(text: &str, query: &str) -> Vec<LineMatch> {
         return Vec::new();
     }
     let mut matches = Vec::new();
-    for (index, raw) in text.split('\n').enumerate() {
+    // Lines and columns are counted the way the editor shows the file: without
+    // a byte-order mark, and with any of the three line endings.
+    let text = text.strip_prefix('\u{feff}').unwrap_or(text);
+    let unified = text.replace("\r\n", "\n").replace('\r', "\n");
+    for (index, raw) in unified.split('\n').enumerate() {
         if matches.len() >= MAX_MATCHES_PER_FILE {
             break;
         }
-        let line: Vec<char> = raw.strip_suffix('\r').unwrap_or(raw).chars().collect();
+        let line: Vec<char> = raw.chars().collect();
         let folded: Vec<char> = line.iter().copied().map(fold).collect();
         let Some(column) = folded
             .windows(needle.len())
@@ -107,13 +111,14 @@ fn collect_files(entries: &[FileEntry], files: &mut Vec<(String, String)>) {
 /// Searches every Markdown file under `root`. Files that cannot be read as
 /// text, or are very large, are skipped.
 pub fn search_folder(root: &Path, query: &str) -> Result<Vec<FileMatches>> {
-    let mut files = Vec::new();
-    collect_files(&list_tree(root, TreeLimits::default())?, &mut files);
-
     let mut results = Vec::new();
+    // Nothing to look for: do not walk the folder at all.
     if query.trim().is_empty() {
         return Ok(results);
     }
+    let mut files = Vec::new();
+    collect_files(&list_tree(root, TreeLimits::default())?, &mut files);
+
     for (path, name) in files {
         if results.len() >= MAX_FILES {
             break;
@@ -162,6 +167,29 @@ mod tests {
         assert_eq!(search_text("Go to İSTANBUL today", " istanbul ").len(), 1);
         assert_eq!(search_text("ilik su", "ILIK").len(), 1);
         assert_eq!(search_text("Hello", "HELLO")[0].column, 0);
+    }
+
+    #[test]
+    fn counts_like_the_editor_for_a_byte_order_mark_and_old_mac_line_endings() {
+        let marked = search_text("\u{feff}needle here", "needle");
+        assert_eq!(marked[0].column, 0);
+        assert_eq!(marked[0].preview, "needle here");
+
+        let old_mac = search_text("a\rb x\rc x", "x");
+        assert_eq!(
+            old_mac.iter().map(|m| (m.line, m.column)).collect::<Vec<_>>(),
+            [(2, 2), (3, 2)]
+        );
+        let mixed = search_text("a\r\nb\rc\nd x", "x");
+        assert_eq!(mixed[0].line, 4);
+    }
+
+    #[test]
+    fn does_not_walk_the_folder_for_an_empty_query() {
+        // A folder that does not exist would be an error if it were listed.
+        let missing = std::path::Path::new("/definitely/not/here");
+        assert!(search_folder(missing, "  ").unwrap().is_empty());
+        assert!(search_folder(missing, "x").is_err());
     }
 
     #[test]

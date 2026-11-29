@@ -30,6 +30,9 @@ pub struct FileEntry {
 pub struct TreeLimits {
     pub max_depth: usize,
     pub max_entries: usize,
+    /// How many files and folders may be looked at in all. Without it a
+    /// folder full of anything but Markdown would be walked to the end.
+    pub max_visited: usize,
 }
 
 impl Default for TreeLimits {
@@ -37,6 +40,7 @@ impl Default for TreeLimits {
         Self {
             max_depth: 12,
             max_entries: 10_000,
+            max_visited: 200_000,
         }
     }
 }
@@ -54,11 +58,20 @@ pub fn list_tree(root: &Path, limits: TreeLimits) -> Result<Vec<FileEntry>> {
     if !root.is_dir() {
         return Err(CoreError::NotADirectory(root.to_path_buf()));
     }
-    let mut budget = limits.max_entries;
+    let mut budget = Budget {
+        files: limits.max_entries,
+        visited: limits.max_visited,
+    };
     walk(root, limits.max_depth, &mut budget, true)
 }
 
-fn walk(dir: &Path, depth: usize, budget: &mut usize, is_root: bool) -> Result<Vec<FileEntry>> {
+/// What is left of the limits while walking.
+struct Budget {
+    files: usize,
+    visited: usize,
+}
+
+fn walk(dir: &Path, depth: usize, budget: &mut Budget, is_root: bool) -> Result<Vec<FileEntry>> {
     let read = match fs::read_dir(dir) {
         Ok(read) => read,
         // An unreadable subfolder should not break the whole listing.
@@ -68,9 +81,10 @@ fn walk(dir: &Path, depth: usize, budget: &mut usize, is_root: bool) -> Result<V
 
     let mut entries = Vec::new();
     for item in read.flatten() {
-        if *budget == 0 {
+        if budget.files == 0 || budget.visited == 0 {
             break;
         }
+        budget.visited -= 1;
         let name = item.file_name().to_string_lossy().into_owned();
         if name.starts_with('.') {
             continue;
@@ -93,7 +107,7 @@ fn walk(dir: &Path, depth: usize, budget: &mut usize, is_root: bool) -> Result<V
                 });
             }
         } else if is_markdown(&path) && path.is_file() {
-            *budget -= 1;
+            budget.files -= 1;
             entries.push(FileEntry {
                 name,
                 path: path.to_string_lossy().into_owned(),
@@ -172,6 +186,24 @@ mod tests {
         let tree = list_tree(dir.path(), limits).unwrap();
         assert_eq!(names(&tree), ["a", "top.md"]);
         assert_eq!(names(&tree[0].children), ["one.md"]);
+    }
+
+    #[test]
+    fn stops_looking_after_the_visit_limit_even_without_markdown() {
+        let dir = tempdir().unwrap();
+        for i in 0..50 {
+            touch(dir.path(), &format!("photos/{i}.jpg"));
+        }
+        touch(dir.path(), "zz/late.md");
+        let limits = TreeLimits {
+            max_visited: 20,
+            ..TreeLimits::default()
+        };
+        // Whatever order the system lists them in, at most 20 entries are looked at.
+        let tree = list_tree(dir.path(), limits).unwrap();
+        assert!(tree.len() <= 1);
+        let all = list_tree(dir.path(), TreeLimits::default()).unwrap();
+        assert_eq!(names(&all), ["zz"]);
     }
 
     #[test]

@@ -27,7 +27,8 @@ export function searchText(text: string, query: string, limit = MAX_MATCHES_PER_
   const needle = foldCase(query.trim());
   if (needle === '') return [];
   const matches: LineMatch[] = [];
-  const lines = text.split(/\r\n|\r|\n/);
+  // Counted the way the editor shows the file: without a byte-order mark.
+  const lines = text.replace(/^\uFEFF/, '').split(/\r\n|\r|\n/);
   for (let index = 0; index < lines.length && matches.length < limit; index++) {
     const line = lines[index];
     const column = foldCase(line).indexOf(needle);

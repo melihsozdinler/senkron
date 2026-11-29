@@ -78,10 +78,17 @@
 
   function insertImages(target: EditorView, files: File[], position?: number) {
     if (!onimages) return;
+    const startDoc = target.state.doc;
+    const startId = docId;
     void onimages(files).then((snippets) => {
-      if (snippets.length === 0) return;
-      const { from, to } =
-        position === undefined ? target.state.selection.main : { from: position, to: position };
+      // Storing can take a while; the images belong to the document they were given to.
+      if (snippets.length === 0 || docId !== startId) return;
+      // A drop position is only good while the text is as it was; after an
+      // edit the image goes where the cursor is now.
+      const dropped = position !== undefined && target.state.doc === startDoc;
+      const { from, to } = dropped
+        ? { from: position, to: position }
+        : target.state.selection.main;
       const insert = snippets.join('\n');
       target.dispatch({
         changes: { from, to, insert },

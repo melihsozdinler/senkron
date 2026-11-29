@@ -18,6 +18,17 @@ describe('searchText', () => {
     expect(searchText('Hello', 'HELLO')[0].column).toBe(0);
   });
 
+  it('counts like the editor for a byte-order mark and old Mac line endings', () => {
+    expect(searchText('\uFEFFneedle here', 'needle')[0]).toMatchObject({
+      column: 0,
+      preview: 'needle here'
+    });
+    expect(searchText('a\rb x\rc x', 'x').map((m) => [m.line, m.column])).toEqual([
+      [2, 2],
+      [3, 2]
+    ]);
+  });
+
   it('handles Windows line endings', () => {
     expect(searchText('a\r\nb x\r\nc', 'x').map((m) => m.line)).toEqual([2]);
   });
