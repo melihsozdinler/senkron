@@ -32,6 +32,10 @@
     oncursor?: (position: number) => void;
     /** Stores pasted or dropped images and returns the Markdown to insert for them. */
     onimages?: (files: File[]) => Promise<string[]>;
+    /** Whether the image tools can work on the image at a Markdown target. */
+    canEditImage?: (target: string) => boolean;
+    /** Opens the image tools; resolves to the new target, or null when nothing changed. */
+    onimageedit?: (target: string) => Promise<string | null>;
   }
 
   let {
@@ -44,7 +48,9 @@
     resolveImage,
     onchange,
     oncursor,
-    onimages
+    onimages,
+    canEditImage,
+    onimageedit
   }: Props = $props();
 
   let host: HTMLDivElement;
@@ -56,7 +62,13 @@
   let plainPaste = false;
 
   const previewFor = (current: EditorMode) =>
-    current === 'live' ? livePreview({ resolveImage: (target) => resolveImage(target) }) : [];
+    current === 'live'
+      ? livePreview({
+          resolveImage: (target) => resolveImage(target),
+          canEditImage: (target) => canEditImage?.(target) ?? false,
+          editImage: async (target) => (await onimageedit?.(target)) ?? null
+        })
+      : [];
   const phrasesFor = () => EditorState.phrases.of(editorPhrases(i18n.language));
   const writingFor = (focus: boolean, centre: boolean) => [
     focus ? highlightActiveLine() : [],

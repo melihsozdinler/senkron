@@ -326,3 +326,30 @@ export function toggleTaskMarker(text: string): string | null {
   if (/^\[x\]$/i.test(text)) return '[ ]';
   return null;
 }
+
+/**
+ * Where the target of the image drawn at `pos` is written, as long as it
+ * still reads `target`. An image widget sits at the start of its Markdown, or
+ * at its end while the cursor is inside.
+ */
+export function imageTargetRange(
+  state: EditorState,
+  pos: number,
+  target: string
+): { from: number; to: number } | null {
+  let atEnd: { from: number; to: number } | null = null;
+  let atStart: { from: number; to: number } | null = null;
+  previewTree(state).iterate({
+    from: pos,
+    to: pos,
+    enter(ref) {
+      if (ref.name !== 'Image') return;
+      const url = ref.node.getChild('URL');
+      if (!url || state.doc.sliceString(url.from, url.to) !== target) return false;
+      if (ref.from === pos) atStart = { from: url.from, to: url.to };
+      else if (ref.to === pos) atEnd = { from: url.from, to: url.to };
+      return false;
+    }
+  });
+  return atStart ?? atEnd;
+}

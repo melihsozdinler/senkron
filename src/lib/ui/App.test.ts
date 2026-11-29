@@ -10,16 +10,18 @@ vi.mock('$lib/editor/preview/widgets', () => ({
 }));
 
 import App from './App.svelte';
+import type { ImageCodec } from './image-codec';
 
 function setup(
   options: MemoryOptions = {},
   files?: Record<string, string>,
   settings?: Record<string, unknown>
 ) {
-  const platform = new MemoryPlatform(
-    files ?? { '/w/a.md': '# A\n', '/w/notes/b.md': '# B\r\n' },
-    { folder: '/w', file: '/w/a.md', ...options }
-  );
+  const platform = new MemoryPlatform(files ?? { '/w/a.md': '# A\n', '/w/notes/b.md': '# B\r\n' }, {
+    folder: '/w',
+    file: '/w/a.md',
+    ...options
+  });
   if (settings) platform.writeSetting(SETTINGS_KEY, JSON.stringify(settings));
   render(App, { platform });
   return platform;
@@ -120,7 +122,9 @@ describe('App', () => {
   it('shows word and character counts', async () => {
     setup();
     await click('Open File');
-    await waitFor(() => expect(screen.getByTestId('doc-stats')).toHaveTextContent('1 word · 3 characters'));
+    await waitFor(() =>
+      expect(screen.getByTestId('doc-stats')).toHaveTextContent('1 word · 3 characters')
+    );
     await fireEvent.input(editor(), { target: { value: 'two words' } });
     expect(screen.getByTestId('doc-stats')).toHaveTextContent('2 words · 9 characters');
   });
@@ -196,7 +200,10 @@ describe('App', () => {
 
       await click('Open File');
       const beta = await screen.findByRole('button', { name: 'Beta' });
-      expect(screen.getByRole('button', { name: 'Alpha' })).toHaveAttribute('aria-current', 'location');
+      expect(screen.getByRole('button', { name: 'Alpha' })).toHaveAttribute(
+        'aria-current',
+        'location'
+      );
       await fireEvent.click(beta);
       expect(editor().dataset.went).toBe(String(FILES['/w/a.md'].indexOf('## Beta')));
       expect(beta).toHaveAttribute('aria-current', 'location');
@@ -456,14 +463,17 @@ describe('App', () => {
   describe('images', () => {
     const drop = (target: HTMLElement, files: File[]) =>
       fireEvent.drop(target, { dataTransfer: { files } });
-    const image = () => new File([new Uint8Array([1, 2, 3])], 'My Photo.png', { type: 'image/png' });
+    const image = () =>
+      new File([new Uint8Array([1, 2, 3])], 'My Photo.png', { type: 'image/png' });
 
     it('stores a dropped image next to the document and inserts a reference', async () => {
       const platform = setup();
       await click('Open File');
       await waitFor(() => expect(editor().value).toBe('# A\n'));
       await drop(editor(), [image()]);
-      await waitFor(() => expect(editor().dataset.inserted).toBe('![My-Photo](assets/My-Photo.png)'));
+      await waitFor(() =>
+        expect(editor().dataset.inserted).toBe('![My-Photo](assets/My-Photo.png)')
+      );
       expect(platform.binaries.get('/w/assets/My-Photo.png')).toEqual(new Uint8Array([1, 2, 3]));
     });
 
@@ -476,6 +486,123 @@ describe('App', () => {
         'Save the document before adding images.'
       );
       expect(platform.binaries.size).toBe(0);
+    });
+  });
+
+  describe('image tools', () => {
+    const decoded = { source: {} as CanvasImageSource, width: 200, height: 100, close: vi.fn() };
+    const codec = (): ImageCodec => ({
+      formats: async () => ['png', 'jpeg'],
+      decode: async () => decoded,
+      encode: async (_image, _crop, size) => new Uint8Array(size.width)
+    });
+    const start = async (options: MemoryOptions = {}) => {
+      URL.createObjectURL ??= () => 'blob:image';
+      const platform = new MemoryPlatform(
+        { '/w/a.md': '![p](pic.png)\n', '/w/b.md': '# B\n' },
+        { folder: '/w', file: '/w/a.md', ...options }
+      );
+      platform.binaries.set('/w/pic.png', new Uint8Array([1, 2, 3]));
+      render(App, { platform, imageCodec: codec() });
+      await click('Open File');
+      await waitFor(() => expect(editor().value).toBe('![p](pic.png)\n'));
+      return platform;
+    };
+    const editButton = () => screen.getByRole('button', { name: 'Edit image in editor' });
+    const aim = (target: string) =>
+      fireEvent.input(screen.getByLabelText('Image target'), { target: { value: target } });
+    const dialog = () => screen.findByRole('dialog', { name: 'Edit image' });
+
+    it('offers the tools for images stored on this computer only', async () => {
+      await start();
+      expect(editButton().dataset.editable).toBe('true');
+      await aim('https://example.com/pic.png');
+      expect(editButton().dataset.editable).toBe('false');
+      await aim('logo.svg');
+      expect(editButton().dataset.editable).toBe('false');
+    });
+
+    it('saves a copy beside the original and hands the editor its target', async () => {
+      const platform = await start();
+      await fireEvent.click(editButton());
+      const tools = within(await dialog());
+      await tools.findByTestId('crop-frame');
+      await fireEvent.click(tools.getByRole('button', { name: '50%' }));
+      await fireEvent.click(tools.getByRole('button', { name: 'Save a copy' }));
+
+      await waitFor(() => expect(editButton().dataset.edited).toBe('pic-2.png'));
+      expect(screen.queryByRole('dialog', { name: 'Edit image' })).toBeNull();
+      expect(platform.binaries.get('/w/pic-2.png')).toEqual(new Uint8Array(100));
+      expect(platform.binaries.get('/w/pic.png')).toEqual(new Uint8Array([1, 2, 3]));
+    });
+
+    it('changes nothing when the tools are closed', async () => {
+      const platform = await start();
+      await fireEvent.click(editButton());
+      await fireEvent.click(within(await dialog()).getByRole('button', { name: 'Cancel' }));
+      await waitFor(() => expect(editButton().dataset.edited).toBe('null'));
+      expect(screen.queryByRole('dialog', { name: 'Edit image' })).toBeNull();
+      expect(platform.binaries.size).toBe(1);
+    });
+
+    it('opens one image at a time', async () => {
+      await start();
+      await fireEvent.click(editButton());
+      await dialog();
+      await fireEvent.click(editButton());
+      await waitFor(() => expect(editButton().dataset.edited).toBe('null'));
+      expect(screen.getAllByRole('dialog', { name: 'Edit image' })).toHaveLength(1);
+    });
+
+    it('reports an image that cannot be read', async () => {
+      await start();
+      await aim('missing.png');
+      await fireEvent.click(editButton());
+      expect(await screen.findByRole('alert')).toHaveTextContent('No such file');
+      expect(editButton().dataset.edited).toBe('null');
+      expect(screen.queryByRole('dialog', { name: 'Edit image' })).toBeNull();
+    });
+
+    it('reports a copy that cannot be stored and closes the tools', async () => {
+      const platform = await start();
+      await fireEvent.click(editButton());
+      const tools = within(await dialog());
+      await tools.findByTestId('crop-frame');
+      platform.failNext = 'disk full';
+      await fireEvent.click(tools.getByRole('button', { name: 'Save a copy' }));
+      await waitFor(() => expect(editButton().dataset.edited).toBe('null'));
+      expect(screen.getByRole('alert')).toHaveTextContent('disk full');
+      expect(platform.binaries.size).toBe(1);
+    });
+
+    it('closes the tools when another document is opened', async () => {
+      const platform = await start();
+      await fireEvent.click(editButton());
+      await dialog();
+      platform.options.file = '/w/b.md';
+      await click('Open File');
+      await waitFor(() => expect(editor().value).toBe('# B\n'));
+      expect(screen.queryByRole('dialog', { name: 'Edit image' })).toBeNull();
+    });
+
+    it('drops an image that finished loading after its document was left', async () => {
+      const platform = await start();
+      let finish = () => {};
+      const read = platform.readBinaryFile.bind(platform);
+      platform.readBinaryFile = (path) =>
+        new Promise((resolve) => (finish = () => resolve(read(path))));
+      await fireEvent.click(editButton());
+      platform.options.file = '/w/b.md';
+      await click('Open File');
+      await waitFor(() => expect(editor().value).toBe('# B\n'));
+      finish();
+      await waitFor(() => expect(editButton().dataset.edited).toBe('null'));
+      expect(screen.queryByRole('dialog', { name: 'Edit image' })).toBeNull();
+    });
+
+    it('has nothing to edit without a document', async () => {
+      render(App, { platform: new MemoryPlatform(), imageCodec: codec() });
+      expect(screen.queryByRole('button', { name: 'Edit image in editor' })).toBeNull();
     });
   });
 
@@ -500,12 +627,16 @@ describe('App', () => {
 
       expect(screen.getByRole('button', { name: 'Kaydet' })).toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Dışa aktar' })).toBeInTheDocument();
-      expect(screen.getByText('Bir Markdown dosyası açın ya da yeni bir belgeye başlayın.')).toBeInTheDocument();
+      expect(
+        screen.getByText('Bir Markdown dosyası açın ya da yeni bir belgeye başlayın.')
+      ).toBeInTheDocument();
       expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
       await waitFor(() => expect(savedSettings(platform).language).toBe('tr'));
 
       await click('Dosya Aç');
-      await waitFor(() => expect(screen.getByTestId('doc-stats')).toHaveTextContent('1 kelime · 3 karakter'));
+      await waitFor(() =>
+        expect(screen.getByTestId('doc-stats')).toHaveTextContent('1 kelime · 3 karakter')
+      );
       expect(screen.getByTestId('doc-state')).toHaveTextContent('Kaydedildi');
     });
 
@@ -532,7 +663,9 @@ describe('App', () => {
       await fireEvent.input(editor(), { target: { value: 'taslak' } });
       await click('Yeni');
       await waitFor(() =>
-        expect(platform.confirmations).toEqual(['Kaydedilmemiş değişiklikleriniz var. Vazgeçilsin mi?'])
+        expect(platform.confirmations).toEqual([
+          'Kaydedilmemiş değişiklikleriniz var. Vazgeçilsin mi?'
+        ])
       );
     });
 
@@ -547,7 +680,12 @@ describe('App', () => {
   });
 
   it('restores the last session on launch', async () => {
-    setup({}, undefined, { mode: 'source', sidebar: true, lastFolder: '/w', recentFolders: ['/w'] });
+    setup({}, undefined, {
+      mode: 'source',
+      sidebar: true,
+      lastFolder: '/w',
+      recentFolders: ['/w']
+    });
     expect(await screen.findByRole('heading', { name: 'w' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Source' })).toHaveAttribute('aria-pressed', 'true');
   });
@@ -565,7 +703,12 @@ describe('App', () => {
 
   describe('start page', () => {
     const DAY = 24 * 60 * 60 * 1000;
-    const FILES = { '/w/a.md': '# A\n', '/w/notes/b.md': '# B\n', '/x/c.md': '# C\n', '/x/d.md': '# D\n' };
+    const FILES = {
+      '/w/a.md': '# A\n',
+      '/w/notes/b.md': '# B\n',
+      '/x/c.md': '# C\n',
+      '/x/d.md': '# D\n'
+    };
     const section = (name: string) =>
       screen.getByRole('heading', { name }).closest('section') as HTMLElement;
     const names = (name: string) =>
@@ -619,7 +762,9 @@ describe('App', () => {
       await fireEvent.click(screen.getByRole('button', { name: 'b.md' }));
       await waitFor(() => expect(editor()).toHaveValue('# B\n'));
 
-      await waitFor(() => expect(savedSettings(platform).transitions).toEqual({ '/w/a.md': { '/w/notes/b.md': 1 } }));
+      await waitFor(() =>
+        expect(savedSettings(platform).transitions).toEqual({ '/w/a.md': { '/w/notes/b.md': 1 } })
+      );
       const stored = savedSettings(platform);
       expect(stored.visits['/w/a.md'].opens).toBe(1);
       expect(stored.visits['/w/notes/b.md'].opens).toBe(1);
@@ -632,7 +777,11 @@ describe('App', () => {
     });
 
     it('does not count the document brought back at launch', async () => {
-      const platform = setup({}, FILES, { lastFolder: '/w', lastFile: '/w/a.md', recentFolders: ['/w'] });
+      const platform = setup({}, FILES, {
+        lastFolder: '/w',
+        lastFile: '/w/a.md',
+        recentFolders: ['/w']
+      });
       await waitFor(() => expect(editor()).toHaveValue('# A\n'));
       // The stored settings are rewritten once the session is restored.
       await waitFor(() => expect(savedSettings(platform).mode).toBe('live'));
@@ -652,7 +801,10 @@ describe('App', () => {
     it('stops offering a document that is gone', async () => {
       const platform = setup({}, FILES, {
         recentFiles: ['/w/gone.md', '/w/a.md'],
-        visits: { '/w/gone.md': { opens: 5, last: Date.now() }, '/w/a.md': { opens: 1, last: Date.now() } },
+        visits: {
+          '/w/gone.md': { opens: 5, last: Date.now() },
+          '/w/a.md': { opens: 1, last: Date.now() }
+        },
         transitions: { '/w/a.md': { '/w/gone.md': 2 } }
       });
       await fireEvent.click(await screen.findByTitle('/w/gone.md'));
@@ -692,18 +844,26 @@ describe('App', () => {
       // A new document is saved into the workspace by default.
       await fireEvent.input(editor(), { target: { value: 'Chapter one' } });
       await click('Save');
-      await waitFor(() => expect(platform.files.get('/home/My Book/Untitled.md')).toBe('Chapter one'));
+      await waitFor(() =>
+        expect(platform.files.get('/home/My Book/Untitled.md')).toBe('Chapter one')
+      );
     });
 
     it('leaves things alone when naming or placing a workspace is cancelled', async () => {
       const platform = setup({ folder: null }, FILES);
       await click('New workspace…');
-      await fireEvent.keyDown(screen.getByRole('textbox', { name: 'Workspace name' }), { key: 'Escape' });
+      await fireEvent.keyDown(screen.getByRole('textbox', { name: 'Workspace name' }), {
+        key: 'Escape'
+      });
       expect(screen.queryByRole('textbox', { name: 'Workspace name' })).toBeNull();
 
       await click('New workspace…');
-      await fireEvent.input(screen.getByRole('textbox', { name: 'Workspace name' }), { target: { value: 'Book' } });
-      await fireEvent.submit(screen.getByRole('textbox', { name: 'Workspace name' }).closest('form')!);
+      await fireEvent.input(screen.getByRole('textbox', { name: 'Workspace name' }), {
+        target: { value: 'Book' }
+      });
+      await fireEvent.submit(
+        screen.getByRole('textbox', { name: 'Workspace name' }).closest('form')!
+      );
       await Promise.resolve();
       expect(platform.folders.size).toBe(0);
       expect(screen.getByRole('button', { name: 'New workspace…' })).toBeInTheDocument();
@@ -715,7 +875,9 @@ describe('App', () => {
         throw new Error('read-only disk');
       };
       await click('New workspace…');
-      await fireEvent.input(screen.getByRole('textbox', { name: 'Workspace name' }), { target: { value: 'Book' } });
+      await fireEvent.input(screen.getByRole('textbox', { name: 'Workspace name' }), {
+        target: { value: 'Book' }
+      });
       await click('Create');
       expect(await screen.findByRole('alert')).toHaveTextContent('read-only disk');
     });
@@ -762,7 +924,11 @@ describe('App', () => {
   });
 
   describe('menu', () => {
-    const FILES = { '/w/a.md': '# A\n\nSome **bold** text.\n', '/w/notes/b.md': '# B\n', '/x/c.md': '# C\n' };
+    const FILES = {
+      '/w/a.md': '# A\n\nSome **bold** text.\n',
+      '/w/notes/b.md': '# B\n',
+      '/x/c.md': '# C\n'
+    };
     const openMenu = () => click('Menu');
     const item = (name: string | RegExp) => screen.getByRole('menuitem', { name });
     const choose = async (name: string | RegExp) => {
@@ -773,7 +939,9 @@ describe('App', () => {
     it('lists the commands, disabling those that need a document', async () => {
       setup({}, FILES);
       await openMenu();
-      const labels = screen.getAllByRole('menuitem').map((entry) => entry.querySelector('.label')?.textContent);
+      const labels = screen
+        .getAllByRole('menuitem')
+        .map((entry) => entry.querySelector('.label')?.textContent);
       expect(labels).toEqual([
         'New document',
         'Open a file',
@@ -790,7 +958,17 @@ describe('App', () => {
         'Compare',
         'Toggle sidebar'
       ]);
-      for (const name of ['Start page', 'Save', 'Save as…', 'Copy Markdown source', 'Copy as rich text', 'Zoom in', 'Zoom out', 'Actual size', 'Compare']) {
+      for (const name of [
+        'Start page',
+        'Save',
+        'Save as…',
+        'Copy Markdown source',
+        'Copy as rich text',
+        'Zoom in',
+        'Zoom out',
+        'Actual size',
+        'Compare'
+      ]) {
         expect(item(name)).toBeDisabled();
       }
       expect(item('New document')).toHaveTextContent('Ctrl+N');
@@ -812,7 +990,9 @@ describe('App', () => {
       await choose('Save as…');
       await waitFor(() => expect(platform.files.get('/w/copy.md')).toBe('changed\n'));
       await choose('Start page');
-      await waitFor(() => expect(screen.getByText('Open a Markdown file or start a new one.')).toBeInTheDocument());
+      await waitFor(() =>
+        expect(screen.getByText('Open a Markdown file or start a new one.')).toBeInTheDocument()
+      );
     });
 
     it('moves through the items with the keyboard, skipping disabled ones', async () => {
@@ -847,11 +1027,16 @@ describe('App', () => {
       const platform = setup({}, FILES);
       await choose('Open a file');
       await waitFor(() => expect(editor()).toHaveValue(FILES['/w/a.md']));
-      await fireEvent.input(editor(), { target: { value: '# A\n\nSome **bold** text, edited.\n' } });
+      await fireEvent.input(editor(), {
+        target: { value: '# A\n\nSome **bold** text, edited.\n' }
+      });
 
       await choose('Copy Markdown source');
       await waitFor(() =>
-        expect(platform.clipboard).toEqual({ html: null, text: '# A\n\nSome **bold** text, edited.\n' })
+        expect(platform.clipboard).toEqual({
+          html: null,
+          text: '# A\n\nSome **bold** text, edited.\n'
+        })
       );
       expect(await screen.findByRole('status')).toHaveTextContent('Markdown copied');
 
@@ -878,11 +1063,11 @@ describe('App', () => {
       });
       await openMenu();
       const recent = within(screen.getByRole('group', { name: 'Recent documents' }));
-      expect(recent.getAllByRole('menuitem').map((entry) => entry.textContent?.replace(/\s+/g, ' ').trim())).toEqual([
-        'c.md /x',
-        'a.md /w',
-        'b.md /w/notes'
-      ]);
+      expect(
+        recent
+          .getAllByRole('menuitem')
+          .map((entry) => entry.textContent?.replace(/\s+/g, ' ').trim())
+      ).toEqual(['c.md /x', 'a.md /w', 'b.md /w/notes']);
       await fireEvent.click(recent.getByRole('menuitem', { name: /c\.md/ }));
       await waitFor(() => expect(editor()).toHaveValue('# C\n'));
       expect(await screen.findByRole('heading', { name: 'x' })).toBeInTheDocument();
@@ -913,7 +1098,9 @@ describe('App', () => {
     it('closes the workspace dialog with Escape or a click outside', async () => {
       const platform = setup({}, FILES);
       await choose('New workspace…');
-      await fireEvent.keyDown(screen.getByRole('dialog', { name: 'New workspace' }), { key: 'Escape' });
+      await fireEvent.keyDown(screen.getByRole('dialog', { name: 'New workspace' }), {
+        key: 'Escape'
+      });
       expect(screen.queryByRole('dialog', { name: 'New workspace' })).toBeNull();
       await choose('New workspace…');
       const dialog = screen.getByRole('dialog', { name: 'New workspace' });
@@ -994,7 +1181,9 @@ describe('App', () => {
       expect(scale()).toBe('1');
       await shortcut('-');
       expect(scale()).toBe('0.9');
-      await waitFor(() => expect(savedSettings(platform).zooms).toEqual({ '/w/a.md': 1.5, '/w/notes/b.md': 0.9 }));
+      await waitFor(() =>
+        expect(savedSettings(platform).zooms).toEqual({ '/w/a.md': 1.5, '/w/notes/b.md': 0.9 })
+      );
 
       await open(platform, '/w/a.md');
       expect(scale()).toBe('1.5');
@@ -1124,7 +1313,9 @@ describe('App', () => {
       setup({}, { '/w/a.md': long });
       await click('Open File');
       await waitFor(() => expect(editor()).toHaveValue(long));
-      await fireEvent.input(editor(), { target: { value: long.replace('line 15\n', 'changed\n') } });
+      await fireEvent.input(editor(), {
+        target: { value: long.replace('line 15\n', 'changed\n') }
+      });
       await click('Compare');
       expect(await screen.findByText('Unchanged lines: 11')).toBeInTheDocument();
       expect(screen.getByText('Unchanged lines: 12')).toBeInTheDocument();
@@ -1147,7 +1338,10 @@ describe('App', () => {
         );
       expect(side('left')).toEqual(['same:one', 'removed:two', 'same:three', 'empty:']);
       expect(side('right')).toEqual(['same:one', 'added:two words', 'same:three', 'added:four']);
-      expect(screen.getByRole('button', { name: 'Side by side' })).toHaveAttribute('aria-pressed', 'true');
+      expect(screen.getByRole('button', { name: 'Side by side' })).toHaveAttribute(
+        'aria-pressed',
+        'true'
+      );
 
       await click('Inline');
       expect(table()).toHaveAttribute('data-layout', 'inline');
@@ -1172,14 +1366,18 @@ describe('App', () => {
       // Blocks, not lines: one paragraph replaced, one added.
       expect(screen.getByTestId('diff-stats')).toHaveTextContent('+2 −1');
 
-      await waitFor(() => expect(dialog.querySelector('td[data-kind="removed"] strong')).toHaveTextContent('bold'));
+      await waitFor(() =>
+        expect(dialog.querySelector('td[data-kind="removed"] strong')).toHaveTextContent('bold')
+      );
       expect(dialog.querySelector('td[data-kind="added"] em')).toHaveTextContent('modest');
       expect(dialog.querySelector('td[data-kind="same"] h1')).toHaveTextContent('Title');
       expect(dialog.querySelectorAll('td[data-side="right"][data-kind="added"]')).toHaveLength(2);
       expect(dialog.textContent).not.toContain('**');
 
       await fireEvent.click(within(dialog).getByRole('button', { name: 'Inline' }));
-      await waitFor(() => expect(dialog.querySelector('tr[data-kind="added"] em')).toHaveTextContent('modest'));
+      await waitFor(() =>
+        expect(dialog.querySelector('tr[data-kind="added"] em')).toHaveTextContent('modest')
+      );
       await fireEvent.click(within(dialog).getByRole('button', { name: 'Source' }));
       expect(rows('removed')).toEqual(['A **bold** claim.']);
     });
@@ -1196,8 +1394,12 @@ describe('App', () => {
       const link = await within(dialog).findAllByRole('link', { name: 'the site' });
       // fireEvent returns false when the default action was prevented.
       expect(await fireEvent.click(link[0])).toBe(false);
-      expect(await fireEvent.click(within(dialog).getAllByRole('link', { name: 'notes' })[0])).toBe(false);
-      expect(await fireEvent.click(within(dialog).getByRole('button', { name: 'Source' }))).toBe(true);
+      expect(await fireEvent.click(within(dialog).getAllByRole('link', { name: 'notes' })[0])).toBe(
+        false
+      );
+      expect(await fireEvent.click(within(dialog).getByRole('button', { name: 'Source' }))).toBe(
+        true
+      );
     });
 
     it('reports a file that cannot be read and closes when another document opens', async () => {
@@ -1225,7 +1427,9 @@ describe('App', () => {
     it('lists the synced folders on the welcome screen and opens them', async () => {
       setup({ folder: null, cloud });
       expect(await screen.findByRole('heading', { name: 'Cloud folders' })).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: /Google Drive.*ada@example\.com/ })).toBeInTheDocument();
+      expect(
+        screen.getByRole('button', { name: /Google Drive.*ada@example\.com/ })
+      ).toBeInTheDocument();
       await fireEvent.click(screen.getByRole('button', { name: /iCloud Drive/ }));
       expect(await screen.findByRole('heading', { name: 'w' })).toBeInTheDocument();
       expect(screen.getByTestId('root-cloud')).toHaveAttribute('title', 'iCloud Drive');
@@ -1311,7 +1515,8 @@ describe('App', () => {
       await waitFor(() => expect(screen.getByRole('button', { name: 'Export' })).toBeEnabled());
       await click('Export');
     };
-    const choose = (label: RegExp) => fireEvent.click(screen.getByRole('menuitem', { name: label }));
+    const choose = (label: RegExp) =>
+      fireEvent.click(screen.getByRole('menuitem', { name: label }));
 
     it('is unavailable without a document', () => {
       setup();

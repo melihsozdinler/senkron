@@ -5,6 +5,7 @@
   import { detectLanguage, LANGUAGES, textDirection } from '$lib/core/i18n';
   import { DOCUMENT_CSS } from '$lib/core/export/theme';
   import { flattenTree } from '$lib/core/fuzzy';
+  import { editablePath, type ImageFormat } from '$lib/core/image-edit';
   import { imageUrl } from '$lib/core/images';
   import { currentHeading, outline, type OutlineItem } from '$lib/core/markdown/outline';
   import { basename, dirname, isFolderName, isInside, joinPath } from '$lib/core/paths';
@@ -42,10 +43,12 @@
   } from '$lib/state/exporter';
   import { i18n, t, tCount } from '$lib/state/i18n.svelte';
   import { compare, type Comparison } from '$lib/state/compare';
-  import { storeImages } from '$lib/state/images';
+  import { openImage, saveEdited, storeImages, type EditableImage } from '$lib/state/images';
   import { Workspace } from '$lib/state/workspace.svelte';
   import AppMenu, { type MenuSection } from './AppMenu.svelte';
   import DiffView from './DiffView.svelte';
+  import { browserCodec, type ImageCodec } from './image-codec';
+  import ImageDialog from './ImageDialog.svelte';
   import NameDialog from './NameDialog.svelte';
   import ExportMenu, { type ExportAction } from './ExportMenu.svelte';
   import FileTree from './FileTree.svelte';
@@ -56,7 +59,13 @@
   import ViewMenu, { type ViewOption } from './ViewMenu.svelte';
   import Welcome from './Welcome.svelte';
 
-  let { platform }: { platform: Platform } = $props();
+  interface Props {
+    platform: Platform;
+    /** Reads and writes image files for the image tools; tests pass their own. */
+    imageCodec?: ImageCodec;
+  }
+
+  let { platform, imageCodec = browserCodec }: Props = $props();
 
   // The platform is fixed for the lifetime of the app.
   // svelte-ignore state_referenced_locally
@@ -378,6 +387,52 @@
     // The comparison belongs to the document it was made for.
     void workspace.doc?.id;
     comparison = null;
+  });
+
+  /** The image open in the image tools, and how to tell the editor the outcome. */
+  let editing = $state.raw<{ image: EditableImage; done: (target: string | null) => void } | null>(
+    null
+  );
+
+  const canEditImage = (target: string) =>
+    editablePath(target, workspace.doc?.path ?? null) !== null;
+
+  /** Opens the image tools; resolves to the new Markdown target, or null when nothing changed. */
+  async function editImage(target: string): Promise<string | null> {
+    const doc = workspace.doc;
+    if (!doc || editing) return null;
+    try {
+      const image = await openImage(doc, target, platform);
+      if (workspace.doc?.id !== doc.id || editing) return null;
+      workspace.dismissError();
+      return await new Promise((done) => (editing = { image, done }));
+    } catch (error) {
+      workspace.report(error);
+      return null;
+    }
+  }
+
+  function closeImage(target: string | null = null) {
+    editing?.done(target);
+    editing = null;
+  }
+
+  async function saveImage(bytes: Uint8Array, format: ImageFormat) {
+    const current = editing;
+    if (!current) return;
+    try {
+      const target = await saveEdited(current.image, bytes, format, platform);
+      if (editing === current) closeImage(target);
+    } catch (error) {
+      workspace.report(error);
+      if (editing === current) closeImage();
+    }
+  }
+
+  $effect(() => {
+    // So do the image tools.
+    void workspace.doc?.id;
+    untrack(() => closeImage());
   });
 
   function removeWorkspace(folder: string) {
@@ -766,6 +821,8 @@
           onchange={(text) => workspace.setText(text)}
           oncursor={(position) => (cursor = position)}
           onimages={addImages}
+          {canEditImage}
+          onimageedit={editImage}
         />
         {#if comparison}
           <DiffView
@@ -856,6 +913,10 @@
     onsubmit={createWorkspace}
     onclose={() => (namingWorkspace = false)}
   />
+{/if}
+
+{#if editing}
+  <ImageDialog image={editing.image} codec={imageCodec} onsave={saveImage} onclose={() => closeImage()} />
 {/if}
 
 {#if quickOpen}

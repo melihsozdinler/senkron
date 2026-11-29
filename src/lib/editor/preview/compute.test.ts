@@ -1,7 +1,7 @@
 import { EditorState } from '@codemirror/state';
 import { markdownSupport } from './language';
 import { describe, expect, it } from 'vitest';
-import { computePreview, toggleTaskMarker, type PreviewItem } from './compute';
+import { computePreview, imageTargetRange, toggleTaskMarker, type PreviewItem } from './compute';
 
 /**
  * Builds a state from `source`, where `marker` marks the cursor (or two of
@@ -37,7 +37,10 @@ function preview(source: string, marker = '|') {
       .map((i) => [i.class, text(i)]),
     lines: items
       .filter((i): i is Extract<PreviewItem, { type: 'line' }> => i.type === 'line')
-      .map((i) => [i.class, doc.slice(i.pos, doc.indexOf('\n', i.pos) < 0 ? undefined : doc.indexOf('\n', i.pos))]),
+      .map((i) => [
+        i.class,
+        doc.slice(i.pos, doc.indexOf('\n', i.pos) < 0 ? undefined : doc.indexOf('\n', i.pos))
+      ]),
     widgets: items
       .filter((i): i is Extract<PreviewItem, { type: 'widget' }> => i.type === 'widget')
       .map((i) => ({ ...i.widget, replaces: text(i) }))
@@ -147,7 +150,12 @@ describe('images', () => {
   it('replaces the source with the image', () => {
     const result = preview('![A *cat*](img/cat.png "Cat")');
     expect(result.widgets).toEqual([
-      { kind: 'image', target: 'img/cat.png', alt: 'A *cat*', replaces: '![A *cat*](img/cat.png "Cat")' }
+      {
+        kind: 'image',
+        target: 'img/cat.png',
+        alt: 'A *cat*',
+        replaces: '![A *cat*](img/cat.png "Cat")'
+      }
     ]);
     // Nothing inside the replaced image is decorated separately.
     expect(result.hidden).toEqual([]);
@@ -291,7 +299,9 @@ describe('math', () => {
 
   it('keeps the source visible with the result after it while editing', () => {
     const result = preview('so $a^2| + b^2$ holds');
-    expect(result.widgets).toEqual([{ kind: 'math', tex: 'a^2 + b^2', display: false, replaces: '' }]);
+    expect(result.widgets).toEqual([
+      { kind: 'math', tex: 'a^2 + b^2', display: false, replaces: '' }
+    ]);
     expect(result.marks).toEqual([['cm-md-math-source', '$a^2 + b^2$']]);
   });
 
@@ -417,5 +427,34 @@ describe('toggleTaskMarker', () => {
     expect(toggleTaskMarker('[y]')).toBeNull();
     expect(toggleTaskMarker('abc')).toBeNull();
     expect(toggleTaskMarker('[]')).toBeNull();
+  });
+});
+
+describe('imageTargetRange', () => {
+  const state = (doc: string) => EditorState.create({ doc, extensions: [markdownSupport()] });
+
+  it('finds the target of the image drawn at a position', () => {
+    const doc = 'See ![a](one.png) and ![b](two.png).';
+    const first = doc.indexOf('![a]');
+    const range = imageTargetRange(state(doc), first, 'one.png');
+    expect(range && doc.slice(range.from, range.to)).toBe('one.png');
+    // While the cursor is inside, the image is drawn after its Markdown.
+    const end = doc.indexOf(' and');
+    expect(imageTargetRange(state(doc), end, 'one.png')).toEqual(range);
+  });
+
+  it('gives up when the text there is no longer that image', () => {
+    const doc = 'See ![a](one.png) and text.';
+    const first = doc.indexOf('![a]');
+    expect(imageTargetRange(state(doc), first, 'other.png')).toBeNull();
+    expect(imageTargetRange(state(doc), first + 3, 'one.png')).toBeNull();
+    expect(imageTargetRange(state(doc), doc.length, 'one.png')).toBeNull();
+    expect(imageTargetRange(state('![a]'), 0, '')).toBeNull();
+  });
+
+  it('prefers the image that starts at the position', () => {
+    const doc = '![a](x.png)![b](x.png)';
+    const second = doc.lastIndexOf('![');
+    expect(imageTargetRange(state(doc), second, 'x.png')?.from).toBe(doc.lastIndexOf('x.png'));
   });
 });

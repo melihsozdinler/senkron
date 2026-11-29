@@ -33,7 +33,8 @@ export default defineConfig({
         // These need a real browser layout engine; covered by Playwright.
         'src/lib/editor/Editor.svelte',
         'src/lib/editor/theme.ts',
-        'src/lib/editor/preview/widgets.ts'
+        'src/lib/editor/preview/widgets.ts',
+        'src/lib/ui/image-codec.ts'
       ],
       thresholds: {
         lines: 80,

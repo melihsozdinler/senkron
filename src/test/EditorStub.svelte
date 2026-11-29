@@ -9,6 +9,8 @@
     typewriter?: boolean;
     oncursor?: (position: number) => void;
     onimages?: (files: File[]) => Promise<string[]>;
+    canEditImage?: (target: string) => boolean;
+    onimageedit?: (target: string) => Promise<string | null>;
     resolveImage: (target: string) => string | null;
     onchange: (text: string) => void;
   }
@@ -23,8 +25,14 @@
     resolveImage,
     onchange,
     oncursor,
-    onimages
+    onimages,
+    canEditImage,
+    onimageedit
   }: Props = $props();
+
+  /** Stands in for pressing "Edit image" on the image with this target. */
+  let editTarget = $state('pic.png');
+  let edited = $state('');
 
   let went = $state(-1);
   let inserted = $state('');
@@ -55,3 +63,12 @@
     inserted = (await onimages?.(files))?.join('|') ?? '';
   }}
 ></textarea>
+<input aria-label="Image target" bind:value={editTarget} />
+<button
+  type="button"
+  data-editable={canEditImage?.(editTarget) ?? false}
+  data-edited={edited}
+  onclick={async () => (edited = String(await onimageedit?.(editTarget)))}
+>
+  Edit image in editor
+</button>

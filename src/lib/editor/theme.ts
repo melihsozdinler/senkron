@@ -33,9 +33,21 @@ export const editorTheme = EditorView.theme({
     fontSize: '13px'
   },
   '.cm-panels.cm-panels-top': { borderBottom: '1px solid var(--border)' },
-  '.cm-panel.cm-search': { padding: '6px 10px', display: 'flex', flexWrap: 'wrap', gap: '4px 6px', alignItems: 'center' },
+  '.cm-panel.cm-search': {
+    padding: '6px 10px',
+    display: 'flex',
+    flexWrap: 'wrap',
+    gap: '4px 6px',
+    alignItems: 'center'
+  },
   '.cm-panel.cm-search br': { flexBasis: '100%', height: '0', content: '""' },
-  '.cm-panel.cm-search label': { display: 'inline-flex', alignItems: 'center', gap: '3px', fontSize: '12px', color: 'var(--text-muted)' },
+  '.cm-panel.cm-search label': {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '3px',
+    fontSize: '12px',
+    color: 'var(--text-muted)'
+  },
   '.cm-textfield': {
     padding: '3px 7px',
     border: '1px solid var(--border-strong)',
@@ -56,7 +68,11 @@ export const editorTheme = EditorView.theme({
     cursor: 'pointer'
   },
   '.cm-button:hover': { backgroundColor: 'var(--hover)' },
-  '.cm-panel.cm-search [name=close]': { color: 'var(--text-muted)', fontSize: '18px', cursor: 'pointer' },
+  '.cm-panel.cm-search [name=close]': {
+    color: 'var(--text-muted)',
+    fontSize: '18px',
+    cursor: 'pointer'
+  },
   '.cm-searchMatch': { backgroundColor: 'var(--match)', borderRadius: '2px' },
   '.cm-searchMatch.cm-searchMatch-selected': { backgroundColor: 'var(--match-current)' },
   '.cm-selectionMatch': { backgroundColor: 'var(--match)' },
@@ -115,6 +131,28 @@ export const editorTheme = EditorView.theme({
     verticalAlign: 'middle',
     borderRadius: '6px'
   },
+  '.cm-md-image-frame': {
+    position: 'relative',
+    display: 'inline-block',
+    maxWidth: '100%',
+    verticalAlign: 'middle'
+  },
+  '.cm-md-image-edit': {
+    position: 'absolute',
+    top: '0.4rem',
+    insetInlineEnd: '0.4rem',
+    padding: '0.15em 0.6em',
+    border: '1px solid var(--border-strong)',
+    borderRadius: '6px',
+    background: 'var(--surface)',
+    color: 'var(--text)',
+    font: 'inherit',
+    fontSize: '0.8rem',
+    lineHeight: '1.4',
+    cursor: 'pointer',
+    opacity: '0'
+  },
+  '.cm-md-image-frame:hover .cm-md-image-edit, .cm-md-image-edit:focus-visible': { opacity: '1' },
   '.cm-md-math-source, .cm-md-table-source': {
     fontFamily: 'var(--font-mono)',
     fontSize: '0.92em',
@@ -195,7 +233,10 @@ const style = HighlightStyle.define([
   { tag: [tags.link, tags.url], color: 'var(--accent)' },
   { tag: tags.monospace, color: 'var(--code)', fontFamily: 'var(--font-mono)' },
   { tag: tags.quote, color: 'var(--text-muted)' },
-  { tag: [tags.processingInstruction, tags.meta, tags.contentSeparator], color: 'var(--text-muted)' }
+  {
+    tag: [tags.processingInstruction, tags.meta, tags.contentSeparator],
+    color: 'var(--text-muted)'
+  }
 ]);
 
 export const markdownHighlighting = syntaxHighlighting(style);

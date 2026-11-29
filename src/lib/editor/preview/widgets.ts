@@ -2,7 +2,7 @@ import { remoteHost } from '$lib/core/images';
 import { refreshPreview } from './refresh';
 import { EditorView, WidgetType } from '@codemirror/view';
 import { t } from '$lib/state/i18n.svelte';
-import { toggleTaskMarker } from './compute';
+import { imageTargetRange, toggleTaskMarker } from './compute';
 import { parseInline, type InlineNode } from '$lib/core/markdown/inline';
 import type { TableData } from './table';
 
@@ -17,7 +17,11 @@ export class ImageWidget extends WidgetType {
 
   constructor(
     readonly url: string | null,
-    readonly alt: string
+    readonly alt: string,
+    /** The target as written in the Markdown. */
+    readonly target = '',
+    /** Opens the image tools, when they can work on this image. */
+    readonly edit: ((target: string) => Promise<string | null>) | null = null
   ) {
     super();
     const host = url === null ? null : remoteHost(url);
@@ -26,7 +30,11 @@ export class ImageWidget extends WidgetType {
 
   eq(other: ImageWidget): boolean {
     return (
-      other.url === this.url && other.alt === this.alt && other.blockedHost === this.blockedHost
+      other.url === this.url &&
+      other.alt === this.alt &&
+      other.blockedHost === this.blockedHost &&
+      other.target === this.target &&
+      (other.edit === null) === (this.edit === null)
     );
   }
 
@@ -39,8 +47,45 @@ export class ImageWidget extends WidgetType {
     image.alt = this.alt;
     image.title = this.alt;
     image.draggable = false;
-    image.addEventListener('error', () => image.replaceWith(placeholder(this.alt)), { once: true });
-    return image;
+    if (this.edit === null) {
+      image.addEventListener('error', () => image.replaceWith(placeholder(this.alt)), {
+        once: true
+      });
+      return image;
+    }
+    // The frame is the widget; what is inside it is ours to change.
+    const frame = document.createElement('span');
+    frame.className = 'cm-md-image-frame';
+    const button = this.editButton(this.edit, frame, view);
+    image.addEventListener('error', () => frame.replaceChildren(placeholder(this.alt)), {
+      once: true
+    });
+    frame.append(image, button);
+    return frame;
+  }
+
+  /** A button over the image that opens the image tools. */
+  private editButton(
+    edit: (target: string) => Promise<string | null>,
+    frame: HTMLElement,
+    view: EditorView
+  ): HTMLElement {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'cm-md-image-edit';
+    button.textContent = t('image.edit');
+    button.addEventListener('mousedown', (event) => event.preventDefault());
+    button.addEventListener('click', (event) => {
+      event.preventDefault();
+      const target = this.target;
+      void edit(target).then((next) => {
+        if (next === null || next === target || !frame.isConnected) return;
+        // The text may have moved meanwhile: look for the image where it is drawn now.
+        const range = imageTargetRange(view.state, view.posAtDOM(frame), target);
+        if (range) view.dispatch({ changes: { ...range, insert: next }, userEvent: 'input' });
+      });
+    });
+    return button;
   }
 
   /** A button in place of a web image: nothing is fetched until it is pressed. */

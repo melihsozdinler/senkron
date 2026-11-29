@@ -16,6 +16,10 @@ import {
 export interface PreviewContext {
   /** Turns the target of `![alt](target)` into a loadable URL, or null. */
   resolveImage: (target: string) => string | null;
+  /** Whether the image tools can work on the image at `target`. */
+  canEditImage?: (target: string) => boolean;
+  /** Opens the image tools; resolves to the new target, or null when nothing changed. */
+  editImage?: (target: string) => Promise<string | null>;
 }
 
 const hidden = Decoration.replace({});
@@ -23,7 +27,12 @@ const hidden = Decoration.replace({});
 function toWidget(spec: PreviewWidget, context: PreviewContext): WidgetType {
   switch (spec.kind) {
     case 'image':
-      return new ImageWidget(context.resolveImage(spec.target), spec.alt);
+      return new ImageWidget(
+        context.resolveImage(spec.target),
+        spec.alt,
+        spec.target,
+        context.editImage && context.canEditImage?.(spec.target) ? context.editImage : null
+      );
     case 'checkbox':
       return new CheckboxWidget(spec.checked);
     case 'bullet':
