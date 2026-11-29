@@ -6,10 +6,12 @@ import {
   clampCrop,
   dragCrop,
   editableImage,
+  editablePath,
   editedName,
   formatBytes,
   formatMimeType,
   formatOf,
+  followCrop,
   fullCrop,
   hasQuality,
   isFullCrop,
@@ -30,6 +32,14 @@ describe('which images can be edited', () => {
     for (const name of ['a.svg', 'a.gif', 'a.ico', 'a', 'a.md']) {
       expect(editableImage(`/w/${name}`)).toBe(false);
     }
+  });
+
+  it('needs a file on this computer', () => {
+    expect(editablePath('assets/a.png', '/w/doc.md')).toBe('/w/assets/a.png');
+    expect(editablePath('assets/a.svg', '/w/doc.md')).toBeNull();
+    expect(editablePath('https://example.com/a.png', '/w/doc.md')).toBeNull();
+    expect(editablePath('data:image/png;base64,AAAA', '/w/doc.md')).toBeNull();
+    expect(editablePath('assets/a.png', null)).toBeNull();
   });
 
   it('starts from the format of the file where it can be written', () => {
@@ -83,9 +93,24 @@ describe('crop', () => {
 
   it('moves the frame without changing its size and stops at the edges', () => {
     const start = { x: 10, y: 10, width: 50, height: 40 };
-    expect(dragCrop(start, 'move', 20, 5, natural)).toEqual({ x: 30, y: 15, width: 50, height: 40 });
-    expect(dragCrop(start, 'move', 999, 999, natural)).toEqual({ x: 150, y: 60, width: 50, height: 40 });
-    expect(dragCrop(start, 'move', -999, -999, natural)).toEqual({ x: 0, y: 0, width: 50, height: 40 });
+    expect(dragCrop(start, 'move', 20, 5, natural)).toEqual({
+      x: 30,
+      y: 15,
+      width: 50,
+      height: 40
+    });
+    expect(dragCrop(start, 'move', 999, 999, natural)).toEqual({
+      x: 150,
+      y: 60,
+      width: 50,
+      height: 40
+    });
+    expect(dragCrop(start, 'move', -999, -999, natural)).toEqual({
+      x: 0,
+      y: 0,
+      width: 50,
+      height: 40
+    });
   });
 
   it('drags edges and corners', () => {
@@ -106,7 +131,12 @@ describe('crop', () => {
     expect(dragCrop(start, 'e', -500, 0, natural)).toEqual({ x: 10, y: 10, width: 1, height: 40 });
     expect(dragCrop(start, 'n', 0, 500, natural)).toEqual({ x: 10, y: 49, width: 50, height: 1 });
     expect(dragCrop(start, 's', 0, -500, natural)).toEqual({ x: 10, y: 10, width: 50, height: 1 });
-    expect(dragCrop(start, 'se', 500, 500, natural)).toEqual({ x: 10, y: 10, width: 190, height: 90 });
+    expect(dragCrop(start, 'se', 500, 500, natural)).toEqual({
+      x: 10,
+      y: 10,
+      width: 190,
+      height: 90
+    });
   });
 
   it('always yields a crop inside the image', () => {
@@ -153,6 +183,15 @@ describe('size', () => {
     expect(scaleSize(natural, current, { height: 30 }, false)).toEqual({ width: 80, height: 30 });
   });
 
+  it('keeps the scale when the crop changes', () => {
+    const half = { width: 100, height: 50 };
+    expect(followCrop(half, natural, { width: 80, height: 60 })).toEqual({ width: 40, height: 30 });
+    expect(followCrop({ width: 400, height: 50 }, natural, { width: 100, height: 100 })).toEqual({
+      width: 200,
+      height: 50
+    });
+  });
+
   it('never exceeds the largest canvas', () => {
     expect(scaleSize(natural, natural, { width: 99999 }, false).width).toBe(MAX_SIDE);
     expect(scaleSize({ width: 1, height: 4 }, natural, { width: MAX_SIDE }, true)).toEqual({
@@ -163,7 +202,10 @@ describe('size', () => {
       width: MAX_SIDE,
       height: MAX_SIDE / 4
     });
-    expect(scaleBy({ width: 10000, height: 5000 }, 4)).toEqual({ width: MAX_SIDE, height: MAX_SIDE / 2 });
+    expect(scaleBy({ width: 10000, height: 5000 }, 4)).toEqual({
+      width: MAX_SIDE,
+      height: MAX_SIDE / 2
+    });
   });
 });
 

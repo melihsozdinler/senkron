@@ -1,5 +1,7 @@
 /** Arithmetic and naming for the image tools. No canvas here; that is in the UI layer. */
 
+import { resolveImageSource } from './images';
+
 export interface Size {
   width: number;
   height: number;
@@ -50,6 +52,12 @@ export function editableImage(path: string): boolean {
   return EDITABLE.includes(extension(path));
 }
 
+/** The file behind a Markdown image target when the tools can work on it, else null. */
+export function editablePath(target: string, docPath: string | null): string | null {
+  const source = resolveImageSource(target, docPath);
+  return source.kind === 'file' && editableImage(source.path) ? source.path : null;
+}
+
 /** The format an edited copy of `path` starts out with: its own where we can write it. */
 export function formatOf(path: string): ImageFormat {
   const ext = extension(path);
@@ -90,7 +98,13 @@ export function isFullCrop(crop: Rect, natural: Size): boolean {
  * the drag began. Moving keeps the size; an edge stops one pixel short of
  * the opposite edge rather than crossing it.
  */
-export function dragCrop(start: Rect, handle: CropHandle, dx: number, dy: number, natural: Size): Rect {
+export function dragCrop(
+  start: Rect,
+  handle: CropHandle,
+  dx: number,
+  dy: number,
+  natural: Size
+): Rect {
   const from = clampCrop(start, natural);
   const full = fullCrop(natural);
   if (handle === 'move') {
@@ -127,6 +141,14 @@ function fit(size: Size): Size {
 export function scaleBy(crop: Size, factor: number): Size {
   const by = Number.isFinite(factor) && factor > 0 ? factor : 1;
   return fit({ width: crop.width * by, height: crop.height * by });
+}
+
+/** The output size after the crop changed: scaled the way it was before. */
+export function followCrop(size: Size, before: Size, after: Size): Size {
+  return fit({
+    width: (after.width * size.width) / before.width,
+    height: (after.height * size.height) / before.height
+  });
 }
 
 /**
