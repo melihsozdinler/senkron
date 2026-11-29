@@ -1,32 +1,166 @@
 # Senkron
 
+**English** · [Türkçe](#türkçe)
+
 A free, open-source, local-first Markdown editor for the desktop. No accounts, no telemetry, no paid tier.
 
-**Status:** early, but usable for writing. Image editing tools and import are planned (see the roadmap).
+**Status:** early, but usable for writing. There are no ready-made installers yet; build it from source (see [Develop](#develop)). Image editing tools and import are planned (see the [roadmap](#roadmap)).
 
 ## Features
 
-- **Live preview** of headings, emphasis, links, images, lists, task checkboxes, quotes, tables, KaTeX math and Mermaid diagrams, with a source mode one shortcut away.
-- **Files are never rewritten.** Only what you edit changes; line endings and byte-order mark are kept.
+### Writing
+
+- **Live preview.** Headings, emphasis, links, images, lists, task checkboxes, quotes, tables, KaTeX math and Mermaid diagrams render in place while you type. The Markdown source of a line appears when the cursor reaches it, and a full source mode is one shortcut away (`Cmd/Ctrl+E`).
+- **Files are never rewritten.** Only what you edit changes; line endings and the byte-order mark are kept, and saving replaces the file in one step so a crash cannot leave half a file.
+- **Editing helpers.** Paste an address over selected text to make a link, press `Tab` to nest list items, brackets close themselves, and bold, italic and link have shortcuts (`Cmd/Ctrl+B`, `I`, `K`).
+- **Images.** Paste or drop an image and it is stored in an `assets` folder next to the document.
 - **Find and replace**, with matches inside hidden markup revealed.
-- **Quick open** (`Cmd/Ctrl+P`): jump to any file in the folder by typing a few letters.
-- **Outline** of the document's headings that follows the cursor.
-- **Search across the folder** (`Cmd/Ctrl+Shift+F`), case-insensitive, including Turkish letters.
-- **Editing helpers:** paste an address over selected text to make a link, `Tab` to nest list items, automatic closing brackets, formatting shortcuts.
-- **Images:** paste or drop an image and it is stored in an `assets` folder next to the document.
-- **Focus mode and typewriter mode.**
-- **Auto-save** (off by default) and **session restore**: the last folder, file and cursor position come back on launch.
-- **Export** to a single self-contained HTML file, PDF through the print dialog, plain text, or the clipboard as rich text.
-- **40 interface languages**, including right-to-left ones (Arabic, Hebrew, Persian, Urdu). The translations were machine-written and have not been reviewed by native speakers; corrections are welcome.
-- **iCloud Drive, Google Drive, Dropbox and OneDrive folders** are found on the computer and offered on the start screen. Senkron opens the folder the storage app keeps in sync; it never signs in to an account or talks to a cloud service.
+- **Focus mode and typewriter mode** for long writing sessions.
+- **Word and character count** in the status bar.
+
+### Finding your way
+
 - **Start page** with suggested and recent documents. Suggestions are ranked on this computer from your own history: how often and how lately a document was opened, what you usually open after the current one, and whether it is in the open workspace. Nothing is sent anywhere.
-- **Workspaces**: every folder you open is remembered with the document it was last showing; switch between them from the sidebar, or create a new workspace folder and start writing in it.
-- **Menu** with every command in one place: new document, open, new workspace, recent documents, save, copy the Markdown source or the formatted text, zoom, compare.
-- **Zoom** the document from 50% to 300% (`Cmd/Ctrl +`, `-`, `0`, or pick a scale in the status bar). Each document remembers its own scale. The toolbar, sidebar and menus have a separate **interface size** in the view menu.
-- **Web images load only when you ask**: a button stands in for an image on another server until you press it, so opening a document tells nobody that you are reading it.
-- **Access only to what you open**: the app reads and writes inside folders you picked in a system dialog (or the folder of a file you picked) and your detected cloud folders, and nowhere else. The list is kept outside the window, so nothing running inside it can widen it.
-- **Compare** (`Cmd/Ctrl+D`): what you typed since the last save, or the document against any other file. Side by side or in one column, as Markdown source with the changed words marked or as the rendered documents block by block.
-- **Changes from other devices**: when a sync replaces the open file, it is reloaded as the window comes back. With unsaved text here nothing is replaced, and saving asks first.
+- **Workspaces.** Every folder you open is remembered with the document it was last showing. Switch between them from the sidebar, or create a new workspace folder and start writing in it.
+- **File browser** in the sidebar, with a filter box.
+- **Quick open** (`Cmd/Ctrl+P`): jump to any file in the folder by typing a few letters.
+- **Search across the folder** (`Cmd/Ctrl+Shift+F`), case-insensitive, including Turkish letters (`İ`/`ı`).
+- **Outline** of the document's headings that follows the cursor.
+- **Session restore**: the last folder, file and cursor position come back on launch.
+
+### Comparing and syncing
+
+- **Compare** (`Cmd/Ctrl+D`): what you typed since the last save, or the document against any other file. Side by side or in one column, as Markdown source with the changed words marked, or as the rendered documents block by block.
+- **iCloud Drive, Google Drive, Dropbox and OneDrive folders** are found on the computer and offered on the start page. Senkron opens the folder the storage app keeps in sync; it never signs in to an account or talks to a cloud service.
+- **Changes from other devices.** When a sync replaces the open file, it is reloaded as the window comes back. If you have unsaved text, nothing is replaced, and saving asks first.
+- **Auto-save** (off by default). It never overwrites a file that changed on disk.
+
+### Export and copy
+
+- **Export** to a single self-contained HTML file, to PDF through the print dialog, or to plain text.
+- **Copy** the Markdown source, or the formatted text as rich text for pasting into mail and word processors.
+
+### View
+
+- **Zoom** the document from 50% to 300% (`Cmd/Ctrl +`, `-`, `0`, or pick a scale in the status bar). Each document remembers its own scale.
+- **Interface size**: the toolbar, sidebar and menus have their own scale in the view menu, separate from the document zoom.
+- **Menu** with every command in one place: new document, open, new workspace, recent documents, save, copy, zoom, compare.
+- **40 interface languages**, including right-to-left ones (Arabic, Hebrew, Persian, Urdu). The app follows the system language until you pick one. The translations were machine-written and have not been reviewed by native speakers; corrections are welcome.
+
+### Privacy and safety
+
+- **Access only to what you open.** The app reads and writes inside folders you picked in a system dialog (or the folder of a file you picked) and your detected cloud folders, and nowhere else. The list is kept outside the window, so nothing running inside it can widen it.
+- **Web images load only when you ask.** A button stands in for an image on another server until you press it, so opening a document tells nobody that you are reading it.
+- **Links never navigate the app away**, and unsafe link types are dropped on export.
+- **No network use of its own**: no accounts, no telemetry, no update pings.
+
+### Shortcuts
+
+`Cmd` on macOS, `Ctrl` on Windows and Linux.
+
+| Shortcut | Action |
+|---|---|
+| `Cmd/Ctrl+N` | New document |
+| `Cmd/Ctrl+O` | Open a file |
+| `Cmd/Ctrl+Shift+O` | Open a folder |
+| `Cmd/Ctrl+S` / `Cmd/Ctrl+Shift+S` | Save / Save as |
+| `Cmd/Ctrl+P` | Quick open |
+| `Cmd/Ctrl+Shift+F` | Search across the folder |
+| `Cmd/Ctrl+E` | Switch between live preview and source |
+| `Cmd/Ctrl+D` | Compare |
+| `Cmd/Ctrl+B` / `I` / `K` | Bold / italic / link |
+| `Cmd/Ctrl +` / `-` / `0` | Zoom in / out / reset |
+| `Cmd/Ctrl+\` | Show or hide the sidebar |
+
+### Known limits
+
+- The file browser cannot create, rename or delete files yet.
+- Documents larger than about 1 MB are previewed only in part; source mode shows all of them.
+- The rendered comparison works block by block, not word by word.
+- Opening a single file gives the app access to that file's whole folder.
+- Links (symlinks) that point outside an opened folder are refused.
+
+## Türkçe
+
+[English](#senkron) · **Türkçe**
+
+Masaüstü için ücretsiz, açık kaynaklı, dosyalarınızı kendi bilgisayarınızda tutan bir Markdown editörü. Hesap yok, veri toplama yok, ücretli sürüm yok.
+
+**Durum:** erken aşamada, ama yazı yazmak için kullanılabilir. Henüz hazır kurulum paketi yok; kaynaktan derlemeniz gerekir ([Develop](#develop) bölümüne bakın). Görsel düzenleme araçları ve içe aktarma planlanıyor ([yol haritası](#roadmap)).
+
+### Yazma
+
+- **Canlı önizleme.** Başlıklar, vurgular, bağlantılar, görseller, listeler, görev kutuları, alıntılar, tablolar, KaTeX formülleri ve Mermaid diyagramları siz yazarken yerinde görüntülenir. İmleç bir satıra geldiğinde o satırın Markdown kaynağı görünür; tam kaynak görünümü tek kısayol uzaklıkta (`Cmd/Ctrl+E`).
+- **Dosyalar baştan yazılmaz.** Yalnızca düzenlediğiniz yer değişir; satır sonları ve bayt sıra işareti (BOM) korunur. Kaydetme dosyayı tek adımda değiştirir, bu yüzden bir çökme yarım dosya bırakamaz.
+- **Düzenleme yardımcıları.** Seçili metnin üzerine bir adres yapıştırınca bağlantı olur, `Tab` liste maddesini içeri alır, parantezler kendiliğinden kapanır; kalın, italik ve bağlantı için kısayollar vardır (`Cmd/Ctrl+B`, `I`, `K`).
+- **Görseller.** Yapıştırdığınız ya da sürükleyip bıraktığınız görsel, belgenin yanındaki `assets` klasörüne kaydedilir.
+- **Bul ve değiştir.** Gizlenmiş işaretlemenin içindeki eşleşmeler de gösterilir.
+- **Odak modu ve daktilo modu**, uzun yazı oturumları için.
+- **Sözcük ve karakter sayısı** durum çubuğunda.
+
+### Belgeler arasında gezinme
+
+- **Başlangıç sayfası**, önerilen ve son açılan belgelerle. Öneriler bu bilgisayarda, kendi geçmişinizden sıralanır: belgenin ne sıklıkla ve ne kadar yakın zamanda açıldığı, şu anki belgeden sonra genellikle hangisini açtığınız ve açık çalışma alanında olup olmadığı. Hiçbir şey dışarı gönderilmez.
+- **Çalışma alanları.** Açtığınız her klasör, en son gösterdiği belgeyle birlikte hatırlanır. Kenar çubuğundan aralarında geçiş yapabilir ya da yeni bir çalışma alanı klasörü oluşturup yazmaya başlayabilirsiniz.
+- **Dosya gezgini** kenar çubuğunda, süzme kutusuyla.
+- **Hızlı aç** (`Cmd/Ctrl+P`): birkaç harf yazarak klasördeki herhangi bir dosyaya atlayın.
+- **Klasörde arama** (`Cmd/Ctrl+Shift+F`): büyük/küçük harf ayırmaz, Türkçe harfleri (`İ`/`ı`) doğru eşler.
+- **Belge taslağı**: başlıkların listesi imleci izler.
+- **Oturumu geri yükleme**: son klasör, dosya ve imleç konumu açılışta geri gelir.
+
+### Karşılaştırma ve eşitleme
+
+- **Karşılaştır** (`Cmd/Ctrl+D`): son kayıttan beri yazdıklarınız ya da belgenin başka bir dosyayla farkı. Yan yana iki sütunda ya da tek sütunda; değişen sözcükleri işaretlenmiş Markdown kaynağı olarak ya da görüntülenmiş belgeler olarak blok blok.
+- **iCloud Drive, Google Drive, Dropbox ve OneDrive klasörleri** bilgisayarda bulunur ve başlangıç sayfasında sunulur. Senkron, depolama uygulamasının eşitlediği klasörü açar; hiçbir hesaba giriş yapmaz, hiçbir bulut servisiyle konuşmaz.
+- **Başka cihazlardan gelen değişiklikler.** Eşitleme açık dosyayı değiştirdiğinde, pencereye döndüğünüzde dosya yeniden yüklenir. Kaydedilmemiş metniniz varsa hiçbir şey değiştirilmez ve kaydetmeden önce size sorulur.
+- **Otomatik kaydetme** (varsayılan olarak kapalı). Diskte değişmiş bir dosyanın üzerine asla yazmaz.
+
+### Dışa aktarma ve kopyalama
+
+- **Dışa aktarma**: kendi kendine yeten tek bir HTML dosyasına, yazdırma penceresi üzerinden PDF'e ya da düz metne.
+- **Kopyalama**: Markdown kaynağını ya da biçimlendirilmiş metni (e-postaya ve kelime işlemcilere yapıştırmak için zengin metin olarak).
+
+### Görünüm
+
+- **Yakınlaştırma**: belgeyi %50 ile %300 arasında ölçekleyin (`Cmd/Ctrl +`, `-`, `0` ya da durum çubuğundan bir ölçek seçin). Her belge kendi ölçeğini hatırlar.
+- **Arayüz boyutu**: araç çubuğu, kenar çubuğu ve menülerin, belge yakınlaştırmasından bağımsız kendi ölçeği vardır (görünüm menüsünde).
+- **Menü**: bütün komutlar tek yerde; yeni belge, aç, yeni çalışma alanı, son belgeler, kaydet, kopyala, yakınlaştır, karşılaştır.
+- **40 arayüz dili**, sağdan sola yazılanlar dahil (Arapça, İbranice, Farsça, Urduca). Siz bir dil seçene kadar uygulama sistem dilini izler. Çeviriler makineyle yazıldı ve ana dili konuşanlarca gözden geçirilmedi; düzeltmeler memnuniyetle karşılanır.
+
+### Gizlilik ve güvenlik
+
+- **Yalnızca açtıklarınıza erişim.** Uygulama, sistem penceresinden seçtiğiniz klasörlerin (ya da seçtiğiniz dosyanın klasörünün) ve bulunan bulut klasörlerinizin içinde okur ve yazar; başka hiçbir yerde değil. Bu liste pencerenin dışında tutulur, yani pencerenin içinde çalışan hiçbir şey onu genişletemez.
+- **Web görselleri yalnızca siz isteyince yüklenir.** Başka bir sunucudaki görselin yerinde, siz basana kadar bir düğme durur; böylece bir belgeyi açmanız, onu okuduğunuzu kimseye bildirmez.
+- **Bağlantılar uygulamayı başka bir sayfaya götürmez**; güvenli olmayan bağlantı türleri dışa aktarmada çıkarılır.
+- **Kendi başına ağ kullanmaz**: hesap yok, veri toplama yok, güncelleme denetimi yok.
+
+### Kısayollar
+
+macOS'te `Cmd`, Windows ve Linux'ta `Ctrl`.
+
+| Kısayol | İşlem |
+|---|---|
+| `Cmd/Ctrl+N` | Yeni belge |
+| `Cmd/Ctrl+O` | Dosya aç |
+| `Cmd/Ctrl+Shift+O` | Klasör aç |
+| `Cmd/Ctrl+S` / `Cmd/Ctrl+Shift+S` | Kaydet / Farklı kaydet |
+| `Cmd/Ctrl+P` | Hızlı aç |
+| `Cmd/Ctrl+Shift+F` | Klasörde ara |
+| `Cmd/Ctrl+E` | Canlı önizleme ile kaynak arasında geç |
+| `Cmd/Ctrl+D` | Karşılaştır |
+| `Cmd/Ctrl+B` / `I` / `K` | Kalın / italik / bağlantı |
+| `Cmd/Ctrl +` / `-` / `0` | Yakınlaştır / uzaklaştır / sıfırla |
+| `Cmd/Ctrl+\` | Kenar çubuğunu göster ya da gizle |
+
+### Bilinen sınırlar
+
+- Dosya gezgini henüz dosya oluşturamaz, yeniden adlandıramaz ya da silemez.
+- Yaklaşık 1 MB'den büyük belgelerin önizlemesi kısmen yapılır; kaynak modu tamamını gösterir.
+- Görüntülenmiş karşılaştırma sözcük sözcük değil, blok blok çalışır.
+- Tek bir dosyayı açmak, uygulamaya o dosyanın bütün klasörüne erişim verir.
+- Açılan klasörün dışını gösteren sembolik bağlantılar reddedilir.
+
+Geliştirme, test ve mimari bölümleri aşağıda İngilizcedir.
 
 ## Develop
 
