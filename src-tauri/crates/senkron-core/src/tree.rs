@@ -52,8 +52,10 @@ pub fn is_markdown(path: &Path) -> bool {
 }
 
 /// Returns the Markdown files under `root`, folders first, sorted
-/// case-insensitively. Hidden entries, dependency folders, symlinked folders
-/// and folders without any Markdown inside are left out.
+/// case-insensitively. Hidden entries, dependency folders and symlinked
+/// folders are left out. So are folders without any Markdown inside, unless
+/// they hold nothing at all: a folder that was just made has to show up, or
+/// nothing could be put in it.
 pub fn list_tree(root: &Path, limits: TreeLimits) -> Result<Vec<FileEntry>> {
     if !root.is_dir() {
         return Err(CoreError::NotADirectory(root.to_path_buf()));
@@ -62,7 +64,7 @@ pub fn list_tree(root: &Path, limits: TreeLimits) -> Result<Vec<FileEntry>> {
         files: limits.max_entries,
         visited: limits.max_visited,
     };
-    walk(root, limits.max_depth, &mut budget, true)
+    walk(root, limits.max_depth, &mut budget, true).map(|listing| listing.entries)
 }
 
 /// What is left of the limits while walking.
@@ -71,17 +73,31 @@ struct Budget {
     visited: usize,
 }
 
-fn walk(dir: &Path, depth: usize, budget: &mut Budget, is_root: bool) -> Result<Vec<FileEntry>> {
+/// What one folder holds.
+struct Listing {
+    entries: Vec<FileEntry>,
+    /// True when the folder was read to the end and nothing visible is in it.
+    bare: bool,
+}
+
+fn walk(dir: &Path, depth: usize, budget: &mut Budget, is_root: bool) -> Result<Listing> {
     let read = match fs::read_dir(dir) {
         Ok(read) => read,
         // An unreadable subfolder should not break the whole listing.
-        Err(_) if !is_root => return Ok(Vec::new()),
+        Err(_) if !is_root => {
+            return Ok(Listing {
+                entries: Vec::new(),
+                bare: false,
+            });
+        }
         Err(e) => return Err(CoreError::io(dir, e)),
     };
 
     let mut entries = Vec::new();
+    let mut bare = true;
     for item in read.flatten() {
         if budget.files == 0 || budget.visited == 0 {
+            bare = false;
             break;
         }
         budget.visited -= 1;
@@ -89,6 +105,7 @@ fn walk(dir: &Path, depth: usize, budget: &mut Budget, is_root: bool) -> Result<
         if name.starts_with('.') {
             continue;
         }
+        bare = false;
         let Ok(file_type) = item.file_type() else {
             continue;
         };
@@ -97,13 +114,13 @@ fn walk(dir: &Path, depth: usize, budget: &mut Budget, is_root: bool) -> Result<
             if depth == 0 || SKIPPED_DIRS.contains(&name.as_str()) {
                 continue;
             }
-            let children = walk(&path, depth - 1, budget, false)?;
-            if !children.is_empty() {
+            let inside = walk(&path, depth - 1, budget, false)?;
+            if !inside.entries.is_empty() || inside.bare {
                 entries.push(FileEntry {
                     name,
                     path: path.to_string_lossy().into_owned(),
                     kind: EntryKind::Dir,
-                    children,
+                    children: inside.entries,
                 });
             }
         } else if is_markdown(&path) && path.is_file() {
@@ -123,7 +140,7 @@ fn walk(dir: &Path, depth: usize, budget: &mut Budget, is_root: bool) -> Result<
             .then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase()))
             .then_with(|| a.name.cmp(&b.name))
     });
-    Ok(entries)
+    Ok(Listing { entries, bare })
 }
 
 #[cfg(test)]
@@ -155,7 +172,7 @@ mod tests {
     }
 
     #[test]
-    fn skips_hidden_dependency_empty_and_non_markdown_entries() {
+    fn skips_hidden_dependency_and_non_markdown_entries() {
         let dir = tempdir().unwrap();
         for rel in [
             "keep.md",
@@ -168,9 +185,22 @@ mod tests {
         ] {
             touch(dir.path(), rel);
         }
-        fs::create_dir_all(dir.path().join("empty")).unwrap();
         let tree = list_tree(dir.path(), TreeLimits::default()).unwrap();
         assert_eq!(names(&tree), ["keep.md"]);
+    }
+
+    #[test]
+    fn shows_a_folder_with_nothing_in_it() {
+        let dir = tempdir().unwrap();
+        touch(dir.path(), "keep.md");
+        fs::create_dir_all(dir.path().join("fresh")).unwrap();
+        // What the system leaves behind does not count as contents.
+        touch(dir.path(), "visited/.DS_Store");
+        fs::create_dir_all(dir.path().join("outer/inner")).unwrap();
+        let tree = list_tree(dir.path(), TreeLimits::default()).unwrap();
+        assert_eq!(names(&tree), ["fresh", "outer", "visited", "keep.md"]);
+        assert!(tree[0].children.is_empty());
+        assert_eq!(names(&tree[1].children), ["inner"]);
     }
 
     #[test]

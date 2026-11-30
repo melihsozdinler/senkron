@@ -7,6 +7,7 @@
 pub mod access;
 pub mod assets;
 pub mod cloud;
+pub mod entries;
 pub mod files;
 pub mod search;
 pub mod tree;
@@ -27,6 +28,8 @@ pub enum CoreError {
     TooLarge { path: PathBuf, size: u64, max: u64 },
     #[error("\"{0}\" is not a valid file name")]
     InvalidName(String),
+    #[error("{0} already exists")]
+    Exists(PathBuf),
     #[error("{0} is not a folder")]
     NotADirectory(PathBuf),
     #[error("{0} is read-only")]

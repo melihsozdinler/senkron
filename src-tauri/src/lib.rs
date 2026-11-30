@@ -49,6 +49,12 @@ impl Granted {
         access.check(Path::new(path)).map_err(|e| e.to_string())
     }
 
+    /// For a file or folder about to be renamed or removed; see `Access::check_entry`.
+    fn check_entry(&self, path: &str) -> Result<PathBuf, String> {
+        let access = self.access.lock().map_err(|e| e.to_string())?;
+        access.check_entry(Path::new(path)).map_err(|e| e.to_string())
+    }
+
     /// Opens a folder the user chose, or the folder of a file they chose.
     fn grant(&self, app: &tauri::AppHandle, path: &Path, is_file: bool) -> Result<(), String> {
         let mut access = self.access.lock().map_err(|e| e.to_string())?;
@@ -173,6 +179,28 @@ fn write_text_file(
 fn create_folder(path: String, granted: tauri::State<Granted>) -> Result<(), String> {
     let path = granted.check(&path)?;
     senkron_core::files::create_folder(&path).map_err(|e| e.to_string())
+}
+
+/// Creates an empty document. A name that is taken is refused.
+#[tauri::command(async)]
+fn create_file(path: String, granted: tauri::State<Granted>) -> Result<(), String> {
+    let path = granted.check(&path)?;
+    senkron_core::entries::create_file(&path).map_err(|e| e.to_string())
+}
+
+/// Renames a file or folder. A name that is taken is refused.
+#[tauri::command(async)]
+fn rename_entry(from: String, to: String, granted: tauri::State<Granted>) -> Result<(), String> {
+    let from = granted.check_entry(&from)?;
+    let to = granted.check_entry(&to)?;
+    senkron_core::entries::rename(&from, &to).map_err(|e| e.to_string())
+}
+
+/// Moves a file or folder to the system's trash, where it can be restored from.
+#[tauri::command(async)]
+fn trash_entry(path: String, granted: tauri::State<Granted>) -> Result<(), String> {
+    let path = granted.check_entry(&path)?;
+    trash::delete(&path).map_err(|e| format!("{}: {e}", path.display()))
 }
 
 /// Largest file the webview may load in one piece (images embedded on export).
@@ -314,6 +342,9 @@ pub fn run() {
             write_text_file,
             read_binary_file,
             create_folder,
+            create_file,
+            rename_entry,
+            trash_entry,
             save_asset,
             search_folder,
             cloud_folders,

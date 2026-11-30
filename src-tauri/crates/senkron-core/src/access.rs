@@ -72,6 +72,19 @@ impl Access {
         }
     }
 
+    /// Checks a file or folder that is about to be renamed or removed, and
+    /// returns where it is. Unlike `check`, a link at the end of `path` is not
+    /// followed: the link is what gets renamed or removed, not its target.
+    /// A granted folder itself is never returned, only what lies inside one.
+    pub fn check_entry(&self, path: &Path) -> Result<PathBuf> {
+        let denied = || CoreError::NotAllowed(path.to_path_buf());
+        let Some(Component::Normal(name)) = path.components().next_back() else {
+            return Err(denied());
+        };
+        let parent = path.parent().ok_or_else(denied)?;
+        self.check(parent).map(|folder| folder.join(name)).map_err(|_| denied())
+    }
+
     /// Adds a resolved folder, most recent last. False when an existing folder
     /// already contains it (which then counts as used again).
     fn add(&mut self, folder: PathBuf) -> bool {
@@ -198,6 +211,44 @@ mod tests {
         assert!(denied(access.check(&notes.join("link/secret.md"))));
         assert!(denied(access.check(&notes.join("link/new.md"))));
         assert!(denied(access.check(&notes.join("alias.md"))));
+    }
+
+    #[test]
+    fn an_entry_to_rename_or_remove_lies_inside_a_folder() {
+        let dir = tempdir().unwrap();
+        let notes = mkdir(dir.path(), "notes");
+        let other = mkdir(dir.path(), "other");
+        fs::write(notes.join("a.md"), "x").unwrap();
+        let mut access = Access::default();
+        access.grant_folder(&notes).unwrap();
+
+        assert_eq!(access.check_entry(&notes.join("a.md")).unwrap(), notes.join("a.md"));
+        assert_eq!(access.check_entry(&notes.join("new.md")).unwrap(), notes.join("new.md"));
+        // The granted folder itself, and anything outside it.
+        assert!(denied(access.check_entry(&notes)));
+        assert!(denied(access.check_entry(&other)));
+        assert!(denied(access.check_entry(&notes.join("../other"))));
+        assert!(denied(access.check_entry(&notes.join(".."))));
+        assert!(denied(access.check_entry(Path::new("/"))));
+        assert!(denied(access.check_entry(Path::new("a.md"))));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn an_entry_that_is_a_link_is_not_followed() {
+        let dir = tempdir().unwrap();
+        let notes = mkdir(dir.path(), "notes");
+        let outside = mkdir(dir.path(), "outside");
+        fs::write(outside.join("secret.md"), "x").unwrap();
+        std::os::unix::fs::symlink(outside.join("secret.md"), notes.join("alias.md")).unwrap();
+        std::os::unix::fs::symlink(&outside, notes.join("link")).unwrap();
+        let mut access = Access::default();
+        access.grant_folder(&notes).unwrap();
+
+        assert_eq!(access.check_entry(&notes.join("alias.md")).unwrap(), notes.join("alias.md"));
+        assert_eq!(access.check_entry(&notes.join("link")).unwrap(), notes.join("link"));
+        // What lies behind a linked folder is outside.
+        assert!(denied(access.check_entry(&notes.join("link/secret.md"))));
     }
 
     #[test]
