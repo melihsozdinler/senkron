@@ -23,7 +23,7 @@ A free, open-source, local-first Markdown editor for the desktop. No accounts, n
 
 - **Start page** with suggested and recent documents. Suggestions are ranked on this computer from your own history: how often and how lately a document was opened, what you usually open after the current one, and whether it is in the open workspace. Nothing is sent anywhere.
 - **Workspaces.** Every folder you open is remembered with the document it was last showing. Switch between them from the sidebar, or create a new workspace folder and start writing in it.
-- **File browser** in the sidebar, with a filter box.
+- **File browser** in the sidebar, with a filter box. Create documents and folders, rename them, or move them to the trash: from the button on each row, a right click, or `F2` to rename. A name that is taken is never replaced, the open document follows a rename, and what you remove goes to the system trash, where it can be restored.
 - **Quick open** (`Cmd/Ctrl+P`): jump to any file in the folder by typing a few letters.
 - **Search across the folder** (`Cmd/Ctrl+Shift+F`), case-insensitive, including Turkish letters (`İ`/`ı`).
 - **Outline** of the document's headings that follows the cursor.
@@ -72,10 +72,12 @@ A free, open-source, local-first Markdown editor for the desktop. No accounts, n
 | `Cmd/Ctrl+B` / `I` / `K` | Bold / italic / link |
 | `Cmd/Ctrl +` / `-` / `0` | Zoom in / out / reset |
 | `Cmd/Ctrl+\` | Show or hide the sidebar |
+| `F2` | Rename the file or folder that has the focus in the sidebar |
 
 ### Known limits
 
-- The file browser cannot create, rename or delete files yet.
+- The file browser renames in place; it cannot move a file to another folder. Links and images in other documents are not updated when a file or folder is renamed.
+- The file browser lists Markdown files, and folders that hold some or hold nothing at all. A new folder disappears from the list once it holds only other kinds of files.
 - The image tools work on PNG, JPEG, WebP, BMP and AVIF files stored on the computer; not on SVG, GIF, web images or images written into the document as data. WebP can only be written where the system's web view can encode it, which the macOS one currently cannot, so there the choice is PNG or JPEG. The original image stays in the folder after editing; nothing removes it for you.
 - Documents larger than about 1 MB are previewed only in part; source mode shows all of them.
 - The rendered comparison works block by block, not word by word.
@@ -105,7 +107,7 @@ Masaüstü için ücretsiz, açık kaynaklı, dosyalarınızı kendi bilgisayar�
 
 - **Başlangıç sayfası**, önerilen ve son açılan belgelerle. Öneriler bu bilgisayarda, kendi geçmişinizden sıralanır: belgenin ne sıklıkla ve ne kadar yakın zamanda açıldığı, şu anki belgeden sonra genellikle hangisini açtığınız ve açık çalışma alanında olup olmadığı. Hiçbir şey dışarı gönderilmez.
 - **Çalışma alanları.** Açtığınız her klasör, en son gösterdiği belgeyle birlikte hatırlanır. Kenar çubuğundan aralarında geçiş yapabilir ya da yeni bir çalışma alanı klasörü oluşturup yazmaya başlayabilirsiniz.
-- **Dosya gezgini** kenar çubuğunda, süzme kutusuyla.
+- **Dosya gezgini** kenar çubuğunda, süzme kutusuyla. Belge ve klasör oluşturun, yeniden adlandırın ya da çöp kutusuna taşıyın: her satırdaki düğmeden, sağ tıklamayla ya da yeniden adlandırmak için `F2` ile. Kullanılan bir adın üzerine asla yazılmaz, açık belge yeni adını izler ve kaldırdığınız şey sistemin çöp kutusuna gider; oradan geri alınabilir.
 - **Hızlı aç** (`Cmd/Ctrl+P`): birkaç harf yazarak klasördeki herhangi bir dosyaya atlayın.
 - **Klasörde arama** (`Cmd/Ctrl+Shift+F`): büyük/küçük harf ayırmaz, Türkçe harfleri (`İ`/`ı`) doğru eşler.
 - **Belge taslağı**: başlıkların listesi imleci izler.
@@ -154,10 +156,12 @@ macOS'te `Cmd`, Windows ve Linux'ta `Ctrl`.
 | `Cmd/Ctrl+B` / `I` / `K` | Kalın / italik / bağlantı |
 | `Cmd/Ctrl +` / `-` / `0` | Yakınlaştır / uzaklaştır / sıfırla |
 | `Cmd/Ctrl+\` | Kenar çubuğunu göster ya da gizle |
+| `F2` | Kenar çubuğunda odaktaki dosyayı ya da klasörü yeniden adlandır |
 
 ### Bilinen sınırlar
 
-- Dosya gezgini henüz dosya oluşturamaz, yeniden adlandıramaz ya da silemez.
+- Dosya gezgini yerinde yeniden adlandırır; bir dosyayı başka klasöre taşıyamaz. Bir dosya ya da klasör yeniden adlandırıldığında başka belgelerdeki bağlantılar ve görseller güncellenmez.
+- Dosya gezgini Markdown dosyalarını ve içinde Markdown olan ya da hiçbir şey olmayan klasörleri listeler. Yeni bir klasör, içinde yalnızca başka türde dosyalar kalınca listeden kaybolur.
 - Görsel araçları bilgisayarda duran PNG, JPEG, WebP, BMP ve AVIF dosyalarında çalışır; SVG, GIF, web görselleri ve belgenin içine veri olarak yazılmış görsellerde çalışmaz. WebP yalnızca sistemin web görünümü kodlayabiliyorsa yazılabilir; macOS'teki şu an kodlayamıyor, orada seçenek PNG ya da JPEG'dir. Düzenlemeden sonra özgün görsel klasörde kalır; onu sizin yerinize hiçbir şey silmez.
 - Yaklaşık 1 MB'den büyük belgelerin önizlemesi kısmen yapılır; kaynak modu tamamını gösterir.
 - Görüntülenmiş karşılaştırma sözcük sözcük değil, blok blok çalışır.
@@ -226,7 +230,7 @@ Interface text lives in `src/lib/core/locales/`, one file per language. English 
 
 ## Roadmap
 
-1. Scaffold, open/save, folder sidebar, test architecture — **done**
+1. Scaffold, open/save, folder sidebar with file operations, test architecture — **done**
 2. Live preview: headings, emphasis, links, images, code, lists and task lists, quotes, tables, KaTeX math, Mermaid diagrams — **done**
 3. Export: single-file HTML, PDF through the print dialog, plain text, copy as rich text — **done**; DOCX and a Typst PDF engine still to come
 4. Image tools: paste and drag-drop, resize, crop, convert, compress — **done**

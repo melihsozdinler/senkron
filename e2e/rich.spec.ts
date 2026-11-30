@@ -7,7 +7,7 @@ const line = (page: Page, text: string) => page.locator('.cm-line', { hasText: t
 async function openRich(page: Page) {
   await page.goto('/');
   await page.getByRole('button', { name: 'Open Folder' }).click();
-  await page.getByRole('button', { name: 'Rich.md' }).click();
+  await page.getByRole('button', { name: 'Rich.md', exact: true }).click();
   await expect(editor(page)).toContainText('The end.');
   // The diagram loads asynchronously and shifts the layout; wait for it before clicking.
   await expect(page.locator('.cm-md-mermaid svg')).toBeVisible({ timeout: 20_000 });

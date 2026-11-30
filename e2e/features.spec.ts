@@ -64,7 +64,7 @@ test('folder search finds text in other files and opens the match', async ({ pag
   await expect(box).toBeFocused();
   await box.pressSequentially('image tools');
   await expect(page.getByRole('status')).toHaveText('1 match');
-  await expect(page.getByRole('heading', { name: 'Ideas.md' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Ideas.md', exact: true })).toBeVisible();
 
   await page.getByTitle('Ideas.md:4').click();
   await expect(docName(page)).toContainText('Ideas.md');
@@ -80,7 +80,7 @@ test('folder search finds text in other files and opens the match', async ({ pag
 
 test('focus mode dims other lines and typewriter mode centres the cursor', async ({ page }) => {
   await openFolder(page);
-  await page.getByRole('button', { name: 'Welcome.md' }).click();
+  await page.getByRole('button', { name: 'Welcome.md', exact: true }).click();
   await editor(page).click();
 
   await viewOption(page, /Focus mode/);
@@ -101,7 +101,7 @@ test('focus mode dims other lines and typewriter mode centres the cursor', async
 
 test('auto-save writes the file shortly after typing stops', async ({ page }) => {
   await openFolder(page);
-  await page.getByRole('button', { name: 'Ideas.md' }).click();
+  await page.getByRole('button', { name: 'Ideas.md', exact: true }).click();
   await viewOption(page, /Auto-save/);
   await editor(page).click();
   await page.keyboard.press('ControlOrMeta+End');
@@ -114,7 +114,7 @@ test('auto-save writes the file shortly after typing stops', async ({ page }) =>
 
 test('the last file and cursor position come back after a reload', async ({ page }) => {
   await openFolder(page);
-  await page.getByRole('button', { name: 'Ideas.md' }).click();
+  await page.getByRole('button', { name: 'Ideas.md', exact: true }).click();
   await page.locator('.cm-line', { hasText: 'Image tools' }).click();
   await page.keyboard.press('Home');
   // Give the app a moment to note where the cursor rests.
@@ -129,7 +129,7 @@ test('the last file and cursor position come back after a reload', async ({ page
 
 test('a pasted image is stored in assets and shown in the document', async ({ page }) => {
   await openFolder(page);
-  await page.getByRole('button', { name: 'Ideas.md' }).click();
+  await page.getByRole('button', { name: 'Ideas.md', exact: true }).click();
   await editor(page).click();
   await page.keyboard.press('ControlOrMeta+End');
 

@@ -7,7 +7,7 @@ const line = (page: Page, text: string) => page.locator('.cm-line', { hasText: t
 async function openPreview(page: Page) {
   await page.goto('/');
   await page.getByRole('button', { name: 'Open Folder' }).click();
-  await page.getByRole('button', { name: 'Preview.md' }).click();
+  await page.getByRole('button', { name: 'Preview.md', exact: true }).click();
   await expect(editor(page)).toContainText('Live preview');
   await line(page, 'A quote').click();
 }

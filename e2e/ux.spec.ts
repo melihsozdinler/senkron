@@ -67,9 +67,11 @@ test('the sidebar can be hidden and filtered', async ({ page }) => {
   const files = page.getByRole('navigation', { name: 'Files' });
 
   await page.getByRole('searchbox', { name: 'Filter files' }).fill('ideas');
-  await expect(files.getByRole('button')).toHaveText(['Ideas.md']);
+  // The documents themselves, not the buttons that act on them.
+  const documents = files.locator('button.file');
+  await expect(documents).toHaveText(['Ideas.md']);
   await page.getByRole('searchbox', { name: 'Filter files' }).fill('');
-  await expect(files.getByRole('button')).toHaveCount(5);
+  await expect(documents).toHaveCount(5);
 
   await page.getByRole('button', { name: 'Toggle sidebar' }).click();
   await expect(files).toBeHidden();

@@ -5,7 +5,7 @@ const editor = (page: Page) => page.getByRole('textbox', { name: 'Markdown edito
 async function openRich(page: Page) {
   await page.goto('/');
   await page.getByRole('button', { name: 'Open Folder' }).click();
-  await page.getByRole('button', { name: 'Rich.md' }).click();
+  await page.getByRole('button', { name: 'Rich.md', exact: true }).click();
   await expect(editor(page)).toContainText('The end.');
 }
 
@@ -44,7 +44,7 @@ test('exports one self-contained HTML file that renders on its own', async ({ pa
 test('embeds images in the exported HTML', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Open Folder' }).click();
-  await page.getByRole('button', { name: 'Preview.md' }).click();
+  await page.getByRole('button', { name: 'Preview.md', exact: true }).click();
   await chooseExport(page, /HTML file/);
   await expect(page.getByRole('status')).toHaveText('Exported Preview.html');
   const html = (await savedFile(page, '/demo/Preview.html')) ?? '';
@@ -55,7 +55,7 @@ test('embeds images in the exported HTML', async ({ page }) => {
 test('exports plain text', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Open Folder' }).click();
-  await page.getByRole('button', { name: 'Ideas.md' }).click();
+  await page.getByRole('button', { name: 'Ideas.md', exact: true }).click();
   await chooseExport(page, /Plain text/);
   await expect(page.getByRole('status')).toHaveText('Exported Ideas.txt');
   expect(await savedFile(page, '/demo/notes/Ideas.txt')).toBe(
@@ -104,7 +104,7 @@ test('copies the document as rich text', async ({ page, context, browserName }) 
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await page.goto('/');
   await page.getByRole('button', { name: 'Open Folder' }).click();
-  await page.getByRole('button', { name: 'Ideas.md' }).click();
+  await page.getByRole('button', { name: 'Ideas.md', exact: true }).click();
   await chooseExport(page, /Copy as rich text/);
   await expect(page.getByRole('status')).toHaveText('Copied as rich text');
 

@@ -8,7 +8,7 @@ const photo = (page: Page) => page.locator('img.cm-md-image');
 async function pastePhoto(page: Page, name = 'Photo.png', type = 'image/png') {
   await page.goto('/');
   await page.getByRole('button', { name: 'Open Folder' }).click();
-  await page.getByRole('button', { name: 'Ideas.md' }).click();
+  await page.getByRole('button', { name: 'Ideas.md', exact: true }).click();
   await editor(page).click();
   await page.keyboard.press('ControlOrMeta+End');
   await page.keyboard.press('Enter');
@@ -202,7 +202,7 @@ test('a vector image has no tools', async ({ page }) => {
 test('an image written into the document itself has no tools', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Open Folder' }).click();
-  await page.getByRole('button', { name: 'Preview.md' }).click();
+  await page.getByRole('button', { name: 'Preview.md', exact: true }).click();
   const inline = page.getByRole('img', { name: 'Blue box' });
   await expect(inline).toBeVisible();
   await inline.hover();

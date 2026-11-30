@@ -5,9 +5,9 @@ test('the menu opens recent documents and copies the source', async ({ page, bro
   await page.getByRole('button', { name: 'Open Folder', exact: true }).click();
   const tree = page.getByRole('navigation');
   const editor = page.getByRole('textbox', { name: 'Markdown editor' });
-  await tree.getByRole('button', { name: 'Welcome.md' }).click();
+  await tree.getByRole('button', { name: 'Welcome.md', exact: true }).click();
   await expect(editor).toContainText('Welcome to Senkron');
-  await tree.getByRole('button', { name: 'Preview.md' }).click();
+  await tree.getByRole('button', { name: 'Preview.md', exact: true }).click();
   await expect(editor).toContainText('Live preview');
 
   await page.getByRole('button', { name: 'Menu', exact: true }).click();
@@ -81,20 +81,20 @@ test('each document keeps its own zoom across a restart', async ({ page }) => {
   const zoom = page.getByTestId('zoom');
   const checked = zoom.locator('option:checked');
 
-  await tree.getByRole('button', { name: 'Welcome.md' }).click();
+  await tree.getByRole('button', { name: 'Welcome.md', exact: true }).click();
   await expect(editor).toContainText('Welcome to Senkron');
   await zoom.selectOption({ label: '150%' });
-  await tree.getByRole('button', { name: 'Preview.md' }).click();
+  await tree.getByRole('button', { name: 'Preview.md', exact: true }).click();
   await expect(editor).toContainText('Live preview');
   await expect(checked).toHaveText('100%');
   await zoom.selectOption({ label: '75%' });
 
-  await tree.getByRole('button', { name: 'Welcome.md' }).click();
+  await tree.getByRole('button', { name: 'Welcome.md', exact: true }).click();
   await expect(checked).toHaveText('150%');
   await page.reload();
   await expect(editor).toContainText('Welcome to Senkron');
   await expect(checked).toHaveText('150%');
-  await tree.getByRole('button', { name: 'Preview.md' }).click();
+  await tree.getByRole('button', { name: 'Preview.md', exact: true }).click();
   await expect(checked).toHaveText('75%');
 });
 

@@ -23,7 +23,7 @@ test('opens a folder and shows a file in the editor', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'demo' })).toBeVisible();
   await expect(page.getByText('5 Markdown files')).toBeVisible();
 
-  await page.getByRole('button', { name: 'Welcome.md' }).click();
+  await page.getByRole('button', { name: 'Welcome.md', exact: true }).click();
   await expect(editor(page)).toContainText('Welcome to Senkron');
   await expect(state(page)).toHaveText('Saved');
   await expect(page).toHaveTitle('Welcome.md — Senkron');
@@ -75,12 +75,12 @@ test('switching files with unsaved changes asks first', async ({ page }) => {
   await page.keyboard.type('draft ');
 
   page.once('dialog', (dialog) => dialog.dismiss());
-  await page.getByRole('button', { name: 'Welcome.md' }).click();
+  await page.getByRole('button', { name: 'Welcome.md', exact: true }).click();
   await expect(page.getByTestId('doc-name')).toContainText('Ideas.md');
   await expect(editor(page)).toContainText('draft');
 
   page.once('dialog', (dialog) => dialog.accept());
-  await page.getByRole('button', { name: 'Welcome.md' }).click();
+  await page.getByRole('button', { name: 'Welcome.md', exact: true }).click();
   await expect(page.getByTestId('doc-name')).toContainText('Welcome.md');
   await expect(editor(page)).toContainText('Welcome to Senkron');
   expect(await savedFile(page, '/demo/notes/Ideas.md')).not.toContain('draft');
@@ -97,6 +97,6 @@ test('a new document is saved into the open folder and appears in the sidebar', 
   await page.getByRole('button', { name: 'Save' }).click();
 
   await expect(state(page)).toHaveText('Saved');
-  await expect(page.getByRole('button', { name: 'Untitled.md' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Untitled.md', exact: true })).toBeVisible();
   expect(await savedFile(page, '/demo/Untitled.md')).toBe('# Fresh');
 });

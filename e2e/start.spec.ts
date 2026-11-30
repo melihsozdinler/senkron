@@ -7,12 +7,12 @@ test('the start page offers recent documents and workspaces', async ({ page }) =
 
   await page.getByRole('button', { name: 'Open Folder', exact: true }).click();
   const tree = page.getByRole('navigation');
-  await tree.getByRole('button', { name: 'Welcome.md' }).click();
+  await tree.getByRole('button', { name: 'Welcome.md', exact: true }).click();
   const editor = page.getByRole('textbox', { name: 'Markdown editor' });
   await expect(editor).toContainText('Welcome to Senkron');
-  await tree.getByRole('button', { name: 'Preview.md' }).click();
+  await tree.getByRole('button', { name: 'Preview.md', exact: true }).click();
   await expect(editor).toContainText('Live preview');
-  await tree.getByRole('button', { name: 'Welcome.md' }).click();
+  await tree.getByRole('button', { name: 'Welcome.md', exact: true }).click();
   await expect(editor).toContainText('Welcome to Senkron');
 
   await page.getByRole('button', { name: 'Start page' }).click();
@@ -44,7 +44,7 @@ test('a new workspace is a folder ready to write in', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'My Book' })).toBeVisible();
   await page.keyboard.type('# Chapter one');
   await page.keyboard.press('ControlOrMeta+s');
-  await expect(page.getByRole('navigation').getByRole('button', { name: 'Untitled.md' })).toBeVisible();
+  await expect(page.getByRole('navigation').getByRole('button', { name: 'Untitled.md', exact: true })).toBeVisible();
   expect(await page.evaluate(() => [...window.__senkronFake!.folders])).toEqual(['/demo/My Book']);
 
   // Two workspaces now: the sidebar can switch between them.
