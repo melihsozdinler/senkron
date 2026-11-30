@@ -117,6 +117,8 @@ export const locale: Locale = {
     'tree.folderName': '폴더 이름',
     'tree.confirmTrash': '“{name}”을(를) 휴지통으로 이동할까요?',
     'tree.confirmTrashFolder': '“{name}” 폴더와 그 안의 모든 항목을 휴지통으로 이동할까요?',
+    'export.docx': 'Word 문서…',
+    'export.docxHint': 'Word, Pages 또는 Google 문서용',
     'language.label': '언어',
     'sidebar.tabFiles': '파일',
     'sidebar.tabOutline': '개요',

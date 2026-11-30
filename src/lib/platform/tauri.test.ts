@@ -116,6 +116,11 @@ describe('TauriPlatform', () => {
     expect(mocks.invoke).toHaveBeenLastCalledWith('search_folder', { root: '/w', query: 'needle' });
     await platform.createFolder('/w/new');
     expect(mocks.invoke).toHaveBeenLastCalledWith('create_folder', { path: '/w/new' });
+    await platform.writeBinaryFile('/w/out.docx', new Uint8Array([1, 2, 3]));
+    expect(mocks.invoke).toHaveBeenLastCalledWith('write_binary_file', {
+      path: '/w/out.docx',
+      data: 'AQID'
+    });
     await platform.createFile('/w/new.md');
     expect(mocks.invoke).toHaveBeenLastCalledWith('create_file', { path: '/w/new.md' });
     await platform.renameEntry('/w/a.md', '/w/b.md');

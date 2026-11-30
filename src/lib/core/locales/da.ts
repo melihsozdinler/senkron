@@ -118,6 +118,8 @@ export const locale: Locale = {
     'tree.folderName': 'Mappenavn',
     'tree.confirmTrash': 'Flyt “{name}” til papirkurven?',
     'tree.confirmTrashFolder': 'Flyt mappen “{name}” og alt dens indhold til papirkurven?',
+    'export.docx': 'Word-dokument…',
+    'export.docxHint': 'Til Word, Pages eller Google Docs',
     'language.label': 'Sprog',
     'sidebar.tabFiles': 'Filer',
     'sidebar.tabOutline': 'Disposition',

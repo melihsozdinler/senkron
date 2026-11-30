@@ -117,6 +117,8 @@ export const locale: Locale = {
     'tree.folderName': 'שם התיקייה',
     'tree.confirmTrash': 'להעביר את "{name}" לאשפה?',
     'tree.confirmTrashFolder': 'להעביר את התיקייה "{name}" וכל מה שבתוכה לאשפה?',
+    'export.docx': 'מסמך Word…',
+    'export.docxHint': 'עבור Word, Pages או Google Docs',
     'language.label': 'שפה',
     'sidebar.tabFiles': 'קבצים',
     'sidebar.tabOutline': 'מתאר',

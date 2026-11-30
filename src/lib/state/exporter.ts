@@ -12,8 +12,9 @@ export interface ExportContext {
   renderDiagram?: RenderOptions['renderDiagram'];
 }
 
-// The renderer is sizeable and only needed when exporting.
+// The renderers are sizeable and only needed when exporting.
 const loadRenderer = () => import('$lib/core/export/render');
+const loadDocx = () => import('$lib/core/export/docx');
 
 /** `notes.md` -> `notes.html` */
 export function exportName(doc: Doc, extension: string): string {
@@ -56,12 +57,14 @@ async function saveAs(
   context: ExportContext,
   kind: FileKind,
   extension: string,
-  contents: () => Promise<string>
+  contents: () => Promise<string | Uint8Array>
 ): Promise<string | null> {
   const folder = doc.path === null ? null : dirname(doc.path);
   const path = await context.platform.pickSavePath(exportName(doc, extension), folder, kind);
   if (path === null) return null;
-  await context.platform.writeTextFile(path, await contents());
+  const made = await contents();
+  if (typeof made === 'string') await context.platform.writeTextFile(path, made);
+  else await context.platform.writeBinaryFile(path, made);
   return t('export.saved', { name: basename(path) });
 }
 
@@ -75,7 +78,38 @@ export function exportHtml(doc: Doc, context: ExportContext): Promise<string | n
 }
 
 export function exportText(doc: Doc, context: ExportContext): Promise<string | null> {
-  return saveAs(doc, context, 'text', 'txt', async () => (await loadRenderer()).renderText(doc.text));
+  return saveAs(doc, context, 'text', 'txt', async () =>
+    (await loadRenderer()).renderText(doc.text)
+  );
+}
+
+/** The bytes of an image written into the document as a base64 `data:` address. */
+function dataUriBytes(url: string): Uint8Array | null {
+  const encoded = /^data:[^,]*;base64,(.*)$/is.exec(url)?.[1];
+  if (encoded === undefined) return null;
+  try {
+    return Uint8Array.from(atob(encoded.replace(/\s/g, '')), (char) => char.charCodeAt(0));
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * A Word document. Pictures stored beside the document are put inside the
+ * file; those on the web are not fetched and appear as their description.
+ */
+export function exportDocx(doc: Doc, context: ExportContext): Promise<string | null> {
+  return saveAs(doc, context, 'docx', 'docx', async () => {
+    const { renderDocx } = await loadDocx();
+    return renderDocx(doc.text, {
+      title: exportName(doc, '').slice(0, -1),
+      async loadImage(target) {
+        const source = resolveImageSource(target, doc.path);
+        if (source.kind === 'file') return context.platform.readBinaryFile(source.path);
+        return source.kind === 'url' ? dataUriBytes(source.url) : null;
+      }
+    });
+  });
 }
 
 export async function copyRichText(doc: Doc, context: ExportContext): Promise<string | null> {

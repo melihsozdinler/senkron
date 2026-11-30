@@ -117,6 +117,8 @@ export const locale: Locale = {
     'tree.folderName': 'ফোল্ডারের নাম',
     'tree.confirmTrash': '“{name}” ট্র্যাশে সরাবেন?',
     'tree.confirmTrashFolder': '“{name}” ফোল্ডার ও তার ভেতরের সবকিছু ট্র্যাশে সরাবেন?',
+    'export.docx': 'Word নথি…',
+    'export.docxHint': 'Word, Pages বা Google Docs-এর জন্য',
     'language.label': 'ভাষা',
     'sidebar.tabFiles': 'ফাইল',
     'sidebar.tabOutline': 'রূপরেখা',

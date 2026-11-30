@@ -117,6 +117,8 @@ export const locale: Locale = {
     'tree.folderName': 'Mappanév',
     'tree.confirmTrash': 'Áthelyezi a kukába ezt: „{name}”?',
     'tree.confirmTrashFolder': 'Áthelyezi a kukába a(z) „{name}” mappát és annak teljes tartalmát?',
+    'export.docx': 'Word-dokumentum…',
+    'export.docxHint': 'Wordhöz, Pageshez vagy a Google Dokumentumokhoz',
     'language.label': 'Nyelv',
     'sidebar.tabFiles': 'Fájlok',
     'sidebar.tabOutline': 'Vázlat',

@@ -121,6 +121,8 @@ export const locale: Locale = {
     'tree.folderName': 'Naziv mape',
     'tree.confirmTrash': 'Premjestiti „{name}” u smeće?',
     'tree.confirmTrashFolder': 'Premjestiti mapu „{name}” i sve u njoj u smeće?',
+    'export.docx': 'Word dokument…',
+    'export.docxHint': 'Za Word, Pages ili Google dokumente',
     'language.label': 'Jezik',
     'sidebar.tabFiles': 'Datoteke',
     'sidebar.tabOutline': 'Struktura',

@@ -1666,6 +1666,26 @@ describe('App', () => {
       expect(screen.getByRole('button', { name: 'Export' })).toBeDisabled();
     });
 
+    it('saves a Word document and confirms it', async () => {
+      const platform = setup();
+      await openMenu();
+      expect(
+        screen.getAllByRole('menuitem').map((item) => item.querySelector('.label')?.textContent)
+      ).toEqual([
+        'HTML file…',
+        'Word document…',
+        'PDF or print…',
+        'Plain text…',
+        'Copy as rich text'
+      ]);
+      await choose(/Word document/);
+      expect(await screen.findByRole('status')).toHaveTextContent('Exported a.docx');
+      const bytes = platform.binaries.get('/w/a.docx') as Uint8Array;
+      // A Word file is a ZIP archive.
+      expect([...bytes.subarray(0, 4)]).toEqual([0x50, 0x4b, 3, 4]);
+      expect(platform.saveDialogs.at(-1)).toMatchObject({ suggestedName: 'a.docx', kind: 'docx' });
+    });
+
     it('saves a self-contained HTML file and confirms it', async () => {
       const platform = setup();
       await openMenu();

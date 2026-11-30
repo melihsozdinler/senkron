@@ -1,7 +1,7 @@
 <script lang="ts" module>
-  export type ExportAction = 'html' | 'pdf' | 'text' | 'copy';
+  export type ExportAction = 'html' | 'docx' | 'pdf' | 'text' | 'copy';
 
-  const ACTIONS: ExportAction[] = ['html', 'pdf', 'text', 'copy'];
+  const ACTIONS: ExportAction[] = ['html', 'docx', 'pdf', 'text', 'copy'];
 </script>
 
 <script lang="ts">

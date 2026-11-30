@@ -119,6 +119,8 @@ export const locale: Locale = {
     'tree.confirmTrash': '„{name}“ in den Papierkorb legen?',
     'tree.confirmTrashFolder':
       'Den Ordner „{name}“ mit seinem gesamten Inhalt in den Papierkorb legen?',
+    'export.docx': 'Word-Dokument…',
+    'export.docxHint': 'Für Word, Pages oder Google Docs',
     'language.label': 'Sprache',
     'sidebar.tabFiles': 'Dateien',
     'sidebar.tabOutline': 'Gliederung',

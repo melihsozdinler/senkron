@@ -119,6 +119,8 @@ export const locale: Locale = {
     'tree.confirmTrash': 'کیا ”{name}“ کو ردی کی ٹوکری میں ڈالنا ہے؟',
     'tree.confirmTrashFolder':
       'کیا فولڈر ”{name}“ اور اس میں موجود ہر چیز کو ردی کی ٹوکری میں ڈالنا ہے؟',
+    'export.docx': 'Word دستاویز…',
+    'export.docxHint': 'Word، Pages یا Google Docs کے لیے',
     'language.label': 'زبان',
     'sidebar.tabFiles': 'فائلیں',
     'sidebar.tabOutline': 'سرخیاں',

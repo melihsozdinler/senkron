@@ -118,6 +118,8 @@ export const locale: Locale = {
     'tree.folderName': 'Nombre de la carpeta',
     'tree.confirmTrash': '¿Mover «{name}» a la papelera?',
     'tree.confirmTrashFolder': '¿Mover la carpeta «{name}» y todo su contenido a la papelera?',
+    'export.docx': 'Documento de Word…',
+    'export.docxHint': 'Para Word, Pages o Google Docs',
     'language.label': 'Idioma',
     'sidebar.tabFiles': 'Archivos',
     'sidebar.tabOutline': 'Esquema',

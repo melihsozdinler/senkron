@@ -173,6 +173,17 @@ describe('MemoryPlatform', () => {
     expect((await platform.listTree('/w')).map((entry) => entry.name)).toEqual(['new', 'a.md']);
   });
 
+  it('writes files that are not text', async () => {
+    const platform = new MemoryPlatform({ '/w/out.docx': 'old text' });
+    await platform.writeBinaryFile('/w/out.docx', new Uint8Array([1, 2]));
+    expect(await platform.readBinaryFile('/w/out.docx')).toEqual(new Uint8Array([1, 2]));
+    expect(platform.files.has('/w/out.docx')).toBe(false);
+    platform.failNext = 'disk full';
+    await expect(platform.writeBinaryFile('/w/x.docx', new Uint8Array())).rejects.toThrow(
+      'disk full'
+    );
+  });
+
   it('creates an empty file unless the name is taken', async () => {
     const platform = new MemoryPlatform({ '/w/a.md': 'a' });
     await platform.createFile('/w/new.md');

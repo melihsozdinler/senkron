@@ -121,6 +121,8 @@ export const locale: Locale = {
     'tree.folderName': 'Název složky',
     'tree.confirmTrash': 'Přesunout „{name}“ do koše?',
     'tree.confirmTrashFolder': 'Přesunout složku „{name}“ a vše, co obsahuje, do koše?',
+    'export.docx': 'Dokument Word…',
+    'export.docxHint': 'Pro Word, Pages nebo Dokumenty Google',
     'language.label': 'Jazyk',
     'sidebar.tabFiles': 'Soubory',
     'sidebar.tabOutline': 'Osnova',

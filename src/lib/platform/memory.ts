@@ -153,6 +153,12 @@ export class MemoryPlatform implements Platform {
     return new TextEncoder().encode(text);
   }
 
+  async writeBinaryFile(path: string, bytes: Uint8Array): Promise<void> {
+    this.throwIfFailing();
+    this.files.delete(path);
+    this.binaries.set(path, bytes);
+  }
+
   async saveAsset(folder: string, name: string, bytes: Uint8Array): Promise<string> {
     this.throwIfFailing();
     const dot = name.lastIndexOf('.');

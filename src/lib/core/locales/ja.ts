@@ -117,6 +117,8 @@ export const locale: Locale = {
     'tree.folderName': 'フォルダ名',
     'tree.confirmTrash': '「{name}」をゴミ箱に入れますか？',
     'tree.confirmTrashFolder': 'フォルダ「{name}」とその中身をすべてゴミ箱に入れますか？',
+    'export.docx': 'Word 文書…',
+    'export.docxHint': 'Word、Pages、Google ドキュメント向け',
     'language.label': '言語',
     'sidebar.tabFiles': 'ファイル',
     'sidebar.tabOutline': 'アウトライン',

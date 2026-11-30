@@ -38,7 +38,8 @@ A free, open-source, local-first Markdown editor for the desktop. No accounts, n
 
 ### Export and copy
 
-- **Export** to a single self-contained HTML file, to PDF through the print dialog, or to plain text.
+- **Export** to a single self-contained HTML file, to a Word document (.docx), to PDF through the print dialog, or to plain text.
+- **Word documents** keep the structure: headings use Word's own heading styles, lists are real lists, tables are tables, links work, and pictures stored beside the document are put inside the file.
 - **Copy** the Markdown source, or the formatted text as rich text for pasting into mail and word processors.
 
 ### View
@@ -79,6 +80,7 @@ A free, open-source, local-first Markdown editor for the desktop. No accounts, n
 - The file browser renames in place; it cannot move a file to another folder. Links and images in other documents are not updated when a file or folder is renamed.
 - The file browser lists Markdown files, and folders that hold some or hold nothing at all. A new folder disappears from the list once it holds only other kinds of files.
 - The image tools work on PNG, JPEG, WebP, BMP and AVIF files stored on the computer; not on SVG, GIF, web images or images written into the document as data. WebP can only be written where the system's web view can encode it, which the macOS one currently cannot, so there the choice is PNG or JPEG. The original image stays in the folder after editing; nothing removes it for you.
+- In a Word export, formulas are kept as their TeX source and Mermaid diagrams as their code; neither is drawn. Footnotes are listed at the end instead of at the foot of the page. Pictures on the web, and SVG, WebP and AVIF pictures, are not embedded: their description is written in their place. Code is not coloured.
 - Documents larger than about 1 MB are previewed only in part; source mode shows all of them.
 - The rendered comparison works block by block, not word by word.
 - Opening a single file gives the app access to that file's whole folder.
@@ -122,7 +124,8 @@ Masaüstü için ücretsiz, açık kaynaklı, dosyalarınızı kendi bilgisayar�
 
 ### Dışa aktarma ve kopyalama
 
-- **Dışa aktarma**: kendi kendine yeten tek bir HTML dosyasına, yazdırma penceresi üzerinden PDF'e ya da düz metne.
+- **Dışa aktarma**: kendi kendine yeten tek bir HTML dosyasına, Word belgesine (.docx), yazdırma penceresi üzerinden PDF'e ya da düz metne.
+- **Word belgeleri** yapıyı korur: başlıklar Word'ün kendi başlık stillerini kullanır, listeler gerçek listedir, tablolar tablodur, bağlantılar çalışır ve belgenin yanında duran görseller dosyanın içine konur.
 - **Kopyalama**: Markdown kaynağını ya da biçimlendirilmiş metni (e-postaya ve kelime işlemcilere yapıştırmak için zengin metin olarak).
 
 ### Görünüm
@@ -163,6 +166,7 @@ macOS'te `Cmd`, Windows ve Linux'ta `Ctrl`.
 - Dosya gezgini yerinde yeniden adlandırır; bir dosyayı başka klasöre taşıyamaz. Bir dosya ya da klasör yeniden adlandırıldığında başka belgelerdeki bağlantılar ve görseller güncellenmez.
 - Dosya gezgini Markdown dosyalarını ve içinde Markdown olan ya da hiçbir şey olmayan klasörleri listeler. Yeni bir klasör, içinde yalnızca başka türde dosyalar kalınca listeden kaybolur.
 - Görsel araçları bilgisayarda duran PNG, JPEG, WebP, BMP ve AVIF dosyalarında çalışır; SVG, GIF, web görselleri ve belgenin içine veri olarak yazılmış görsellerde çalışmaz. WebP yalnızca sistemin web görünümü kodlayabiliyorsa yazılabilir; macOS'teki şu an kodlayamıyor, orada seçenek PNG ya da JPEG'dir. Düzenlemeden sonra özgün görsel klasörde kalır; onu sizin yerinize hiçbir şey silmez.
+- Word dışa aktarımında formüller TeX kaynağı, Mermaid diyagramları kod olarak kalır; ikisi de çizilmez. Dipnotlar sayfa altında değil, belgenin sonunda listelenir. Web'deki görseller ile SVG, WebP ve AVIF görselleri gömülmez; yerlerine açıklamaları yazılır. Kod renklendirilmez.
 - Yaklaşık 1 MB'den büyük belgelerin önizlemesi kısmen yapılır; kaynak modu tamamını gösterir.
 - Görüntülenmiş karşılaştırma sözcük sözcük değil, blok blok çalışır.
 - Tek bir dosyayı açmak, uygulamaya o dosyanın bütün klasörüne erişim verir.
@@ -232,7 +236,7 @@ Interface text lives in `src/lib/core/locales/`, one file per language. English 
 
 1. Scaffold, open/save, folder sidebar with file operations, test architecture — **done**
 2. Live preview: headings, emphasis, links, images, code, lists and task lists, quotes, tables, KaTeX math, Mermaid diagrams — **done**
-3. Export: single-file HTML, PDF through the print dialog, plain text, copy as rich text — **done**; DOCX and a Typst PDF engine still to come
+3. Export: single-file HTML, Word (.docx), PDF through the print dialog, plain text, copy as rich text — **done**; a Typst PDF engine still to come
 4. Image tools: paste and drag-drop, resize, crop, convert, compress — **done**
 5. AI enhance through any local HTTP endpoint (request templates, presets, ComfyUI adapter)
 6. Import: HTML and paste, DOCX, CSV/XLSX, URL, basic PDF

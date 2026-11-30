@@ -8,7 +8,7 @@ import type { FileEntry } from '$lib/core/tree';
  * implements it in memory for tests and the browser preview.
  */
 /** What a save dialog is for; decides the file-type filter it offers. */
-export type FileKind = 'markdown' | 'html' | 'text';
+export type FileKind = 'markdown' | 'html' | 'text' | 'docx';
 
 export interface Platform {
   readonly kind: 'tauri' | 'memory';
@@ -28,6 +28,8 @@ export interface Platform {
   readTextFile(path: string): Promise<string>;
   writeTextFile(path: string, contents: string): Promise<void>;
   readBinaryFile(path: string): Promise<Uint8Array>;
+  /** Writes a file that is not text, replacing what is there. */
+  writeBinaryFile(path: string, bytes: Uint8Array): Promise<void>;
   /** Creates a folder, with any missing parents. An existing folder is left as it is. */
   createFolder(path: string): Promise<void>;
   /** Creates an empty file. Rejects when a file or folder is already there. */

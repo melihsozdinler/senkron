@@ -118,6 +118,8 @@ export const locale: Locale = {
     'tree.folderName': 'Nome da pasta',
     'tree.confirmTrash': 'Mover «{name}» para o lixo?',
     'tree.confirmTrashFolder': 'Mover a pasta «{name}» e todo o seu conteúdo para o lixo?',
+    'export.docx': 'Documento Word…',
+    'export.docxHint': 'Para Word, Pages ou Google Docs',
     'language.label': 'Idioma',
     'sidebar.tabFiles': 'Ficheiros',
     'sidebar.tabOutline': 'Estrutura',

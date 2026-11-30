@@ -38,7 +38,9 @@ test('exports one self-contained HTML file that renders on its own', async ({ pa
   await expect(viewer.locator('td strong')).toHaveText('Pen');
   await expect(viewer.locator('figure.diagram svg')).toBeVisible();
   await expect(viewer.locator('figure.diagram')).toContainText('Review');
-  expect(requests.filter((url) => !url.startsWith('about:') && !url.startsWith('data:'))).toEqual([]);
+  expect(requests.filter((url) => !url.startsWith('about:') && !url.startsWith('data:'))).toEqual(
+    []
+  );
 });
 
 test('embeds images in the exported HTML', async ({ page }) => {
@@ -124,7 +126,59 @@ test('the export menu is unavailable until a document is open', async ({ page })
   await expect(page.getByRole('button', { name: 'Export' })).toBeDisabled();
   await page.getByRole('button', { name: 'Blank document' }).click();
   await page.getByRole('button', { name: 'Export' }).click();
-  await expect(page.getByRole('menuitem')).toHaveCount(4);
+  await expect(page.getByRole('menuitem')).toHaveCount(5);
   await page.keyboard.press('Escape');
   await expect(page.getByRole('menu')).toBeHidden();
+});
+
+test('exports a Word document with its text, list and picture', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Open Folder' }).click();
+  await page.getByRole('button', { name: 'Ideas.md', exact: true }).click();
+  await editor(page).click();
+  await page.keyboard.press('ControlOrMeta+End');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Enter');
+
+  // Paste a small picture, which is stored beside the document.
+  await page.evaluate(async () => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 60;
+    canvas.height = 30;
+    canvas.getContext('2d')!.fillRect(0, 0, 60, 30);
+    const blob = await new Promise<Blob>((done) => canvas.toBlob((b) => done(b!), 'image/png'));
+    const data = new DataTransfer();
+    data.items.add(new File([blob], 'Box.png', { type: 'image/png' }));
+    document
+      .querySelector('.cm-content')
+      ?.dispatchEvent(
+        new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true })
+      );
+  });
+  await expect(page.locator('img.cm-md-image')).toBeVisible();
+
+  await chooseExport(page, /Word document/);
+  await expect(page.getByRole('status')).toHaveText('Exported Ideas.docx', { timeout: 20_000 });
+
+  // Read the archive back: its names are stored as plain text between the parts.
+  const file = await page.evaluate(() => {
+    const bytes = window.__senkronFake!.binaries.get('/demo/notes/Ideas.docx')!;
+    const text = new TextDecoder('latin1').decode(bytes);
+    return {
+      signature: [...bytes.subarray(0, 4)],
+      first: text.slice(30, 49),
+      heading: text.includes('<w:pStyle w:val="Heading1"/>'),
+      numbered: (text.match(/<w:numPr>/g) ?? []).length,
+      picture: text.includes('<wp:extent cx="571500" cy="285750"/>'),
+      media: text.includes('word/media/image1.png')
+    };
+  });
+  expect(file).toEqual({
+    signature: [0x50, 0x4b, 3, 4],
+    first: '[Content_Types].xml',
+    heading: true,
+    numbered: 2,
+    picture: true,
+    media: true
+  });
 });

@@ -116,6 +116,8 @@ export const locale: Locale = {
     'tree.folderName': 'ชื่อโฟลเดอร์',
     'tree.confirmTrash': 'ย้าย “{name}” ไปถังขยะหรือไม่',
     'tree.confirmTrashFolder': 'ย้ายโฟลเดอร์ “{name}” และทุกอย่างในนั้นไปถังขยะหรือไม่',
+    'export.docx': 'เอกสาร Word…',
+    'export.docxHint': 'สำหรับ Word, Pages หรือ Google เอกสาร',
     'language.label': 'ภาษา',
     'sidebar.tabFiles': 'ไฟล์',
     'sidebar.tabOutline': 'เค้าร่าง',

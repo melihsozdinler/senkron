@@ -129,6 +129,8 @@ export const locale: Locale = {
     'tree.folderName': 'اسم المجلد',
     'tree.confirmTrash': 'هل تريد نقل «{name}» إلى سلة المهملات؟',
     'tree.confirmTrashFolder': 'هل تريد نقل المجلد «{name}» وكل ما فيه إلى سلة المهملات؟',
+    'export.docx': 'مستند Word…',
+    'export.docxHint': 'لـ Word أو Pages أو مستندات Google',
     'language.label': 'اللغة',
     'sidebar.tabFiles': 'الملفات',
     'sidebar.tabOutline': 'العناوين',

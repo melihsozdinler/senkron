@@ -119,6 +119,8 @@ export const locale: Locale = {
     'tree.confirmTrash': 'Μετακίνηση του «{name}» στον κάδο;',
     'tree.confirmTrashFolder':
       'Μετακίνηση του φακέλου «{name}» και όλων των περιεχομένων του στον κάδο;',
+    'export.docx': 'Έγγραφο Word…',
+    'export.docxHint': 'Για Word, Pages ή Έγγραφα Google',
     'language.label': 'Γλώσσα',
     'sidebar.tabFiles': 'Αρχεία',
     'sidebar.tabOutline': 'Διάρθρωση',

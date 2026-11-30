@@ -123,6 +123,8 @@ export const locale: Locale = {
     'tree.folderName': 'Имя папки',
     'tree.confirmTrash': 'Переместить «{name}» в корзину?',
     'tree.confirmTrashFolder': 'Переместить папку «{name}» со всем содержимым в корзину?',
+    'export.docx': 'Документ Word…',
+    'export.docxHint': 'Для Word, Pages или Google Документов',
     'language.label': 'Язык',
     'sidebar.tabFiles': 'Файлы',
     'sidebar.tabOutline': 'Структура',

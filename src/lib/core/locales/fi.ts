@@ -117,6 +117,8 @@ export const locale: Locale = {
     'tree.folderName': 'Kansion nimi',
     'tree.confirmTrash': 'Siirretäänkö ”{name}” roskakoriin?',
     'tree.confirmTrashFolder': 'Siirretäänkö kansio ”{name}” ja kaikki sen sisältö roskakoriin?',
+    'export.docx': 'Word-asiakirja…',
+    'export.docxHint': 'Wordiin, Pagesiin tai Google Docsiin',
     'language.label': 'Kieli',
     'sidebar.tabFiles': 'Tiedostot',
     'sidebar.tabOutline': 'Jäsennys',

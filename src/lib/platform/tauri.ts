@@ -50,6 +50,10 @@ export class TauriPlatform implements Platform {
     return new Uint8Array(await invoke<ArrayBuffer>('read_binary_file', { path }));
   }
 
+  async writeBinaryFile(path: string, bytes: Uint8Array): Promise<void> {
+    await invoke('write_binary_file', { path, data: toBase64(bytes) });
+  }
+
   async createFolder(path: string): Promise<void> {
     await invoke('create_folder', { path });
   }

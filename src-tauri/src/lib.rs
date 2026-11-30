@@ -126,7 +126,7 @@ fn pick_file(
     Ok(Some(text_of(path)))
 }
 
-/// Asks the user where to save. `kind` is `markdown`, `html` or `text`.
+/// Asks the user where to save. `kind` is `markdown`, `html`, `text` or `docx`.
 #[tauri::command(async)]
 fn pick_save_path(
     app: tauri::AppHandle,
@@ -143,6 +143,7 @@ fn pick_save_path(
     dialog = match kind.as_str() {
         "html" => dialog.add_filter("HTML", &["html"]),
         "text" => dialog.add_filter("Plain text", &["txt"]),
+        "docx" => dialog.add_filter("Word document", &["docx"]),
         _ => dialog.add_filter("Markdown", &MARKDOWN_EXTENSIONS),
     };
     let Some(path) = dialog.blocking_save_file().and_then(|path| path.into_path().ok()) else {
@@ -173,6 +174,22 @@ fn write_text_file(
 ) -> Result<(), String> {
     let path = granted.check(&path)?;
     senkron_core::files::write_text_atomic(&path, &contents).map_err(|e| e.to_string())
+}
+
+/// Writes a file that is not text, such as an exported Word document. The
+/// data arrives base64-encoded.
+#[tauri::command(async)]
+fn write_binary_file(
+    path: String,
+    data: String,
+    granted: tauri::State<Granted>,
+) -> Result<(), String> {
+    use base64::Engine;
+    let path = granted.check(&path)?;
+    let bytes = base64::engine::general_purpose::STANDARD
+        .decode(data)
+        .map_err(|e| e.to_string())?;
+    senkron_core::files::write_atomic(&path, &bytes).map_err(|e| e.to_string())
 }
 
 #[tauri::command(async)]
@@ -341,6 +358,7 @@ pub fn run() {
             read_text_file,
             write_text_file,
             read_binary_file,
+            write_binary_file,
             create_folder,
             create_file,
             rename_entry,

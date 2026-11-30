@@ -117,6 +117,8 @@ export const locale: Locale = {
     'tree.folderName': 'Klasör adı',
     'tree.confirmTrash': '“{name}” çöp kutusuna taşınsın mı?',
     'tree.confirmTrashFolder': '“{name}” klasörü ve içindeki her şey çöp kutusuna taşınsın mı?',
+    'export.docx': 'Word belgesi…',
+    'export.docxHint': 'Word, Pages ya da Google Dokümanlar için',
     'language.label': 'Dil',
     'sidebar.tabFiles': 'Dosyalar',
     'sidebar.tabOutline': 'Ana hatlar',

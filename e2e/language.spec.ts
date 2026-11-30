@@ -22,6 +22,7 @@ test('switching the language translates the interface and survives a reload', as
   await page.getByRole('button', { name: 'Dışa aktar' }).click();
   await expect(page.getByRole('menuitem')).toHaveText([
     /HTML dosyası/,
+    /Word belgesi/,
     /PDF veya yazdır/,
     /Düz metin/,
     /Zengin metin olarak kopyala/

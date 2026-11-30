@@ -94,6 +94,8 @@ export const messages = {
   'tree.folderName': 'Folder name',
   'tree.confirmTrash': 'Move “{name}” to the trash?',
   'tree.confirmTrashFolder': 'Move the folder “{name}” and everything in it to the trash?',
+  'export.docx': 'Word document…',
+  'export.docxHint': 'For Word, Pages or Google Docs',
   'language.label': 'Language',
   'sidebar.tabFiles': 'Files',
   'sidebar.tabOutline': 'Outline',

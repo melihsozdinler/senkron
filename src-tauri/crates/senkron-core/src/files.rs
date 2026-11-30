@@ -65,10 +65,15 @@ fn link_target(path: &Path) -> PathBuf {
     }
 }
 
+/// Writes text to `path`; see `write_atomic`.
+pub fn write_text_atomic(path: &Path, contents: &str) -> Result<()> {
+    write_atomic(path, contents.as_bytes())
+}
+
 /// Writes `contents` to `path` without ever leaving a half-written file:
 /// the data goes to a temporary sibling first and is then renamed over the
 /// target. Symlinks are followed and existing permissions are preserved.
-pub fn write_text_atomic(path: &Path, contents: &str) -> Result<()> {
+pub fn write_atomic(path: &Path, contents: &[u8]) -> Result<()> {
     // Write through symlinks instead of replacing the link itself.
     let target = link_target(path);
     let existing = fs::metadata(&target).ok();
@@ -103,7 +108,7 @@ pub fn write_text_atomic(path: &Path, contents: &str) -> Result<()> {
             options.mode(meta.permissions().mode());
         }
         let mut file = options.open(&tmp).map_err(|e| CoreError::io(&tmp, e))?;
-        file.write_all(contents.as_bytes())
+        file.write_all(contents)
             .map_err(|e| CoreError::io(&tmp, e))?;
         file.sync_all().map_err(|e| CoreError::io(&tmp, e))?;
         drop(file);
@@ -163,6 +168,18 @@ mod tests {
         }
         let leftovers = fs::read_dir(dir.path()).unwrap().count();
         assert_eq!(leftovers, 1, "temporary files were left behind");
+    }
+
+    #[test]
+    fn writes_bytes_that_are_not_text() {
+        let dir = tempdir().unwrap();
+        let path = dir.path().join("export.docx");
+        let bytes = [0x50, 0x4b, 0x03, 0x04, 0x00, 0xff, 0xfe];
+        write_atomic(&path, &bytes).unwrap();
+        assert_eq!(fs::read(&path).unwrap(), bytes);
+        write_atomic(&path, &[]).unwrap();
+        assert_eq!(fs::read(&path).unwrap(), [0u8; 0]);
+        assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 1);
     }
 
     #[test]

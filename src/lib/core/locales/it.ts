@@ -119,6 +119,8 @@ export const locale: Locale = {
     'tree.confirmTrash': 'Spostare «{name}» nel cestino?',
     'tree.confirmTrashFolder':
       'Spostare la cartella «{name}» e tutto il suo contenuto nel cestino?',
+    'export.docx': 'Documento Word…',
+    'export.docxHint': 'Per Word, Pages o Google Docs',
     'language.label': 'Lingua',
     'sidebar.tabFiles': 'File',
     'sidebar.tabOutline': 'Struttura',

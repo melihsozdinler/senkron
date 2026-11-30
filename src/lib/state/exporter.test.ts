@@ -1,8 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 import { newDoc, openDoc } from '$lib/core/document';
 import { MemoryPlatform } from '$lib/platform/memory';
+import { unzip } from '../../test/unzip';
 import {
   copyRichText,
+  exportDocx,
   exportHtml,
   exportName,
   exportText,
@@ -38,7 +40,9 @@ describe('renderForExport', () => {
 
   it('uses the file name as the title when there is no heading', async () => {
     const { context } = setup();
-    expect((await renderForExport(openDoc('/w/notes/todo.md', 'text'), context)).title).toBe('todo');
+    expect((await renderForExport(openDoc('/w/notes/todo.md', 'text'), context)).title).toBe(
+      'todo'
+    );
   });
 
   it('leaves images it cannot embed as written', async () => {
@@ -128,5 +132,55 @@ describe('printDocument', () => {
     expect(await printDocument(doc, context, mount)).toBeNull();
     expect(order).toEqual(['mount', 'print']);
     expect(platform.printed).toBe(1);
+  });
+});
+
+describe('exportDocx', () => {
+  const PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52];
+  const png = new Uint8Array([...PNG, 0, 0, 0, 8, 0, 0, 0, 4, 8]);
+  const media = (platform: MemoryPlatform, path: string) =>
+    unzip(platform.binaries.get(path) as Uint8Array)
+      .filter((entry) => entry.name.startsWith('word/media/'))
+      .map((entry) => [entry.name, entry.data]);
+
+  it('saves a Word file beside the document, with its pictures inside', async () => {
+    const { platform, doc, context } = setup();
+    platform.binaries.set('/w/notes/img/p.png', png);
+    expect(await exportDocx(doc, context)).toBe('Exported report.docx');
+    expect(platform.saveDialogs).toEqual([
+      { suggestedName: 'report.docx', folder: '/w/notes', kind: 'docx' }
+    ]);
+    const entries = unzip(platform.binaries.get('/w/notes/report.docx') as Uint8Array);
+    const read = (name: string) =>
+      new TextDecoder().decode(entries.find((entry) => entry.name === name)?.data);
+    expect(read('word/document.xml')).toContain('<w:pStyle w:val="Heading1"/>');
+    expect(read('docProps/core.xml')).toContain('<dc:title>report</dc:title>');
+    // The picture on the web is not fetched; the one beside the document is embedded.
+    expect(media(platform, '/w/notes/report.docx')).toEqual([['word/media/image1.png', png]]);
+    expect(platform.writes).toEqual([]);
+  });
+
+  it('embeds pictures written into the document, and skips what it cannot read', async () => {
+    const data = `data:image/png;base64,${btoa(String.fromCharCode(...png))}`;
+    const markdown = `![in](${data}) ![bad](data:image/png;base64,%%%) ![text](data:image/svg+xml,<svg/>) ![gone](gone.png)`;
+    const platform = new MemoryPlatform({}, { folder: '/w' });
+    const doc = newDoc();
+    doc.text = markdown;
+    expect(await exportDocx(doc, { platform })).toBe('Exported Untitled.docx');
+    expect(platform.saveDialogs[0]).toMatchObject({ suggestedName: 'Untitled.docx', folder: null });
+    expect(media(platform, '/w/Untitled.docx')).toEqual([['word/media/image1.png', png]]);
+  });
+
+  it('writes nothing when the dialog is cancelled, and reports a failed write', async () => {
+    const { platform, doc, context } = setup();
+    platform.options.savePath = null;
+    expect(await exportDocx(doc, context)).toBeNull();
+    expect(platform.binaries.has('/w/notes/report.docx')).toBe(false);
+
+    platform.options.savePath = '/w/out.docx';
+    platform.writeBinaryFile = async () => {
+      throw new Error('disk full');
+    };
+    await expect(exportDocx(doc, context)).rejects.toThrow('disk full');
   });
 });

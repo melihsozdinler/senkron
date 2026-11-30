@@ -118,6 +118,8 @@ export const locale: Locale = {
     'tree.folderName': 'Nom du dossier',
     'tree.confirmTrash': 'Mettre « {name} » à la corbeille ?',
     'tree.confirmTrashFolder': 'Mettre le dossier « {name} » et tout son contenu à la corbeille ?',
+    'export.docx': 'Document Word…',
+    'export.docxHint': 'Pour Word, Pages ou Google Docs',
     'language.label': 'Langue',
     'sidebar.tabFiles': 'Fichiers',
     'sidebar.tabOutline': 'Plan',

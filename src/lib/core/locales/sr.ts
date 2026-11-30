@@ -121,6 +121,8 @@ export const locale: Locale = {
     'tree.folderName': 'Назив фасцикле',
     'tree.confirmTrash': 'Преместити „{name}“ у отпад?',
     'tree.confirmTrashFolder': 'Преместити фасциклу „{name}“ и све у њој у отпад?',
+    'export.docx': 'Word документ…',
+    'export.docxHint': 'За Word, Pages или Google документе',
     'language.label': 'Језик',
     'sidebar.tabFiles': 'Датотеке',
     'sidebar.tabOutline': 'Структура',

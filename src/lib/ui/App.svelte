@@ -43,6 +43,7 @@
   import type { Platform } from '$lib/platform/port';
   import {
     copyRichText,
+    exportDocx,
     exportHtml,
     exportText,
     printDocument,
@@ -355,6 +356,7 @@
     try {
       const message = await {
         html: () => exportHtml(doc, exportContext),
+        docx: () => exportDocx(doc, exportContext),
         text: () => exportText(doc, exportContext),
         copy: () => copyRichText(doc, exportContext),
         pdf: () =>
