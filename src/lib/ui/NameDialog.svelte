@@ -1,28 +1,41 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import { t } from '$lib/state/i18n.svelte';
 
   interface Props {
     title: string;
     /** The label of the field, also shown as its placeholder. */
     label: string;
+    /** The name to start from, as when renaming. */
+    value?: string;
+    /** What the button says; "Create" unless told otherwise. */
+    action?: string;
     isValid: (name: string) => boolean;
     onsubmit: (name: string) => void;
     onclose: () => void;
   }
 
-  let { title, label, isValid, onsubmit, onclose }: Props = $props();
+  let { title, label, value = '', action, isValid, onsubmit, onclose }: Props = $props();
 
-  let name = $state('');
+  // The dialog is made anew for every name, so the first value is the only one.
+  let name = $state(untrack(() => value));
   let input: HTMLInputElement;
   const valid = $derived(isValid(name));
 
-  $effect(() => input.focus());
+  $effect(() => {
+    input.focus();
+    // Typing replaces the name and leaves the extension.
+    const dot = untrack(() => value).lastIndexOf('.');
+    if (dot > 0) input.setSelectionRange(0, dot);
+    else input.select();
+  });
 
   function submit(event: SubmitEvent) {
     event.preventDefault();
     if (!valid) return;
-    onclose();
+    // The owner may still need what it opened the dialog for.
     onsubmit(name);
+    onclose();
   }
 
   function onkeydown(event: KeyboardEvent) {
@@ -54,7 +67,7 @@
         bind:value={name}
         bind:this={input}
       />
-      <button type="submit" disabled={!valid}>{t('workspace.create')}</button>
+      <button type="submit" disabled={!valid}>{action ?? t('workspace.create')}</button>
     </form>
   </div>
 </div>

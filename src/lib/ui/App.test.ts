@@ -1113,6 +1113,149 @@ describe('App', () => {
     });
   });
 
+  describe('files in the sidebar', () => {
+    const FILES = { '/w/a.md': '# A\n', '/w/notes/b.md': '# B\n' };
+
+    async function opened(options: MemoryOptions = {}, settings?: Record<string, unknown>) {
+      const platform = setup(options, FILES, settings);
+      await click('Open Folder');
+      await screen.findByRole('button', { name: 'a.md' });
+      return platform;
+    }
+
+    async function act(entry: string, action: string) {
+      await click(`Actions for ${entry}`);
+      await fireEvent.click(screen.getByRole('menuitem', { name: action }));
+    }
+
+    async function name(title: string, label: string, value: string, button = 'Create') {
+      const dialog = screen.getByRole('dialog', { name: title });
+      await fireEvent.input(within(dialog).getByRole('textbox', { name: label }), {
+        target: { value }
+      });
+      await fireEvent.click(within(dialog).getByRole('button', { name: button }));
+    }
+
+    const tree = () =>
+      within(screen.getByRole('tree'))
+        .getAllByRole('treeitem')
+        .map((item) =>
+          item.querySelector(':scope > .file, :scope > details > summary')?.textContent?.trim()
+        );
+
+    it('creates a document in the folder and opens it', async () => {
+      const platform = await opened();
+      await click('New file');
+      const dialog = screen.getByRole('dialog', { name: 'New file' });
+      const field = within(dialog).getByRole('textbox', { name: 'File name' });
+      expect(field).toHaveFocus();
+      await fireEvent.input(field, { target: { value: '.hidden' } });
+      expect(within(dialog).getByRole('button', { name: 'Create' })).toBeDisabled();
+
+      await name('New file', 'File name', 'Plan');
+      await waitFor(() => expect(screen.getByTestId('doc-name')).toHaveTextContent('Plan.md'));
+      expect(platform.files.get('/w/Plan.md')).toBe('');
+      expect(tree()).toEqual(['notes', 'b.md', 'a.md', 'Plan.md']);
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+
+    it('creates a folder and a document inside it', async () => {
+      const platform = await opened();
+      await click('New folder');
+      await name('New folder', 'Folder name', 'drafts');
+      await waitFor(() => expect(tree()).toEqual(['drafts', 'notes', 'b.md', 'a.md']));
+
+      await act('drafts', 'New folder');
+      await name('New folder', 'Folder name', 'old');
+      await waitFor(() => expect(platform.folders.has('/w/drafts/old')).toBe(true));
+
+      await act('drafts', 'New file');
+      await name('New file', 'File name', 'one.md');
+      await waitFor(() => expect(editor()).toBeInTheDocument());
+      expect(platform.files.has('/w/drafts/one.md')).toBe(true);
+      expect(tree()).toEqual(['drafts', 'old', 'one.md', 'notes', 'b.md', 'a.md']);
+    });
+
+    it('says so when the name is taken', async () => {
+      const platform = await opened();
+      await click('New file');
+      await name('New file', 'File name', 'a');
+      expect(await screen.findByRole('alert')).toHaveTextContent('/w/a.md already exists');
+      expect(platform.files.get('/w/a.md')).toBe('# A\n');
+    });
+
+    it('renames the open document and remembers it by its new name', async () => {
+      const platform = await opened({}, { recentFiles: ['/w/notes/b.md', '/w/a.md'] });
+      await click('a.md');
+      await waitFor(() => expect(editor()).toHaveValue('# A\n'));
+      await act('a.md', 'Rename');
+      const dialog = screen.getByRole('dialog', { name: 'Rename' });
+      const field = within(dialog).getByRole('textbox', { name: 'File name' }) as HTMLInputElement;
+      expect(field).toHaveValue('a.md');
+      // Only the name is selected, so typing leaves the extension.
+      expect([field.selectionStart, field.selectionEnd]).toEqual([0, 1]);
+
+      await name('Rename', 'File name', 'first', 'Rename');
+      await waitFor(() => expect(screen.getByTestId('doc-name')).toHaveTextContent('first.md'));
+      expect(platform.files.has('/w/a.md')).toBe(false);
+      expect(editor()).toHaveValue('# A\n');
+      await waitFor(() => expect(platform.title).toBe('first.md — Senkron'));
+      await waitFor(() =>
+        expect(savedSettings(platform).recentFiles).toEqual(['/w/first.md', '/w/notes/b.md'])
+      );
+    });
+
+    it('renames a folder, or leaves it when the name does not change', async () => {
+      const platform = await opened({}, { recentFiles: ['/w/notes/b.md', '/w/a.md'] });
+      await act('notes', 'Rename');
+      const dialog = screen.getByRole('dialog', { name: 'Rename' });
+      const field = within(dialog).getByRole('textbox', {
+        name: 'Folder name'
+      }) as HTMLInputElement;
+      expect([field.selectionStart, field.selectionEnd]).toEqual([0, 5]);
+      await fireEvent.click(within(dialog).getByRole('button', { name: 'Rename' }));
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(platform.files.has('/w/notes/b.md')).toBe(true);
+
+      await fireEvent.keyDown(screen.getByText('notes'), { key: 'F2' });
+      await name('Rename', 'Folder name', 'ideas', 'Rename');
+      await waitFor(() => expect(tree()).toEqual(['ideas', 'b.md', 'a.md']));
+      await waitFor(() =>
+        expect(savedSettings(platform).recentFiles).toEqual(['/w/ideas/b.md', '/w/a.md'])
+      );
+    });
+
+    it('moves the open document to the trash and stops offering it', async () => {
+      const platform = await opened({}, { recentFiles: ['/w/notes/b.md', '/w/a.md'] });
+      await click('b.md');
+      await waitFor(() => expect(editor()).toHaveValue('# B\n'));
+      await act('notes', 'Move to trash');
+      await waitFor(() => expect(platform.trashed).toEqual(['/w/notes']));
+      expect(platform.confirmations).toEqual([
+        'Move the folder “notes” and everything in it to the trash?'
+      ]);
+      await waitFor(() => expect(screen.queryByLabelText('Markdown editor')).toBeNull());
+      await waitFor(() => expect(tree()).toEqual(['a.md']));
+      await waitFor(() => expect(savedSettings(platform).recentFiles).toEqual(['/w/a.md']));
+    });
+
+    it('keeps the file when the answer is no', async () => {
+      const platform = await opened({ confirm: () => false });
+      await act('a.md', 'Move to trash');
+      await waitFor(() => expect(platform.confirmations).toEqual(['Move “a.md” to the trash?']));
+      expect(platform.trashed).toEqual([]);
+      expect(tree()).toEqual(['notes', 'b.md', 'a.md']);
+    });
+
+    it('closes the name dialog without doing anything', async () => {
+      const platform = await opened();
+      await act('a.md', 'Rename');
+      await fireEvent.keyDown(screen.getByRole('dialog', { name: 'Rename' }), { key: 'Escape' });
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(platform.files.has('/w/a.md')).toBe(true);
+    });
+  });
+
   describe('zoom', () => {
     const FILES = { '/w/a.md': '# A\n', '/w/notes/b.md': '# B\n' };
     const page = () => document.querySelector('.document') as HTMLElement;

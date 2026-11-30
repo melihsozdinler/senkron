@@ -8,7 +8,15 @@
   import { editablePath, type ImageFormat } from '$lib/core/image-edit';
   import { imageUrl } from '$lib/core/images';
   import { currentHeading, outline, type OutlineItem } from '$lib/core/markdown/outline';
-  import { basename, dirname, isFolderName, isInside, joinPath } from '$lib/core/paths';
+  import {
+    basename,
+    dirname,
+    isEntryName,
+    isFolderName,
+    isInside,
+    joinPath,
+    movedPath
+  } from '$lib/core/paths';
   import { formatZoom, rememberZoom, zoomChoices, zoomIn, zoomOut } from '$lib/core/zoom';
   import {
     forgetVisit,
@@ -29,7 +37,7 @@
   import { hasModifier, isMacPlatform, shortcutLabel } from '$lib/core/shortcuts';
   import { describeStats, textStats } from '$lib/core/stats';
   import { describeFormat } from '$lib/core/text-format';
-  import { countFiles, filterTree } from '$lib/core/tree';
+  import { countFiles, filterTree, type FileEntry } from '$lib/core/tree';
   import Editor from '$lib/editor/Editor.svelte';
   import { renderDiagram } from '$lib/editor/preview/widgets';
   import type { Platform } from '$lib/platform/port';
@@ -51,7 +59,7 @@
   import ImageDialog from './ImageDialog.svelte';
   import NameDialog from './NameDialog.svelte';
   import ExportMenu, { type ExportAction } from './ExportMenu.svelte';
-  import FileTree from './FileTree.svelte';
+  import FileTree, { type TreeAction } from './FileTree.svelte';
   import Icon, { type IconName } from './Icon.svelte';
   import OutlinePanel from './OutlinePanel.svelte';
   import QuickOpen from './QuickOpen.svelte';
@@ -126,6 +134,10 @@
     });
   });
   let namingWorkspace = $state(false);
+  /** The file or folder being named: a new one in `folder`, or `entry` getting another name. */
+  let naming = $state<
+    { kind: 'newFile' | 'newFolder'; folder: string } | { kind: 'rename'; entry: FileEntry } | null
+  >(null);
   let cloudFolders = $state<CloudFolder[]>([]);
 
   type SidebarTab = 'files' | 'outline' | 'search';
@@ -485,6 +497,46 @@
     }
   }
 
+  /** What the menu of a file or folder in the sidebar was asked to do. */
+  async function treeAction(action: TreeAction, entry: FileEntry) {
+    if (action === 'rename') naming = { kind: 'rename', entry };
+    else if (action !== 'trash') naming = { kind: action, folder: entry.path };
+    else if (await workspace.trashEntry(entry)) {
+      for (const path of recentFiles.filter((path) => isInside(entry.path, path))) {
+        visits = forgetVisit(visits, path);
+      }
+      recentFiles = recentFiles.filter((path) => !isInside(entry.path, path));
+      transitions = pruneTransitions(transitions, visits);
+    }
+  }
+
+  /** Carries out what the name dialog was opened for. */
+  async function applyName(name: string) {
+    const task = naming;
+    if (task === null) return;
+    if (task.kind === 'rename') {
+      const from = task.entry.path;
+      const to = await workspace.renameEntry(task.entry, name);
+      if (to === null) return;
+      // Recent documents are remembered by path, so they follow the new name.
+      recentFiles = [...new Set(recentFiles.map((path) => movedPath(path, from, to) ?? path))];
+    } else if (task.kind === 'newFile') await workspace.createFile(task.folder, name);
+    else await workspace.createFolder(task.folder, name);
+  }
+
+  /** What the name dialog shows for the file or folder being named. */
+  const namingDialog = $derived.by(() => {
+    if (naming === null) return null;
+    const renamed = naming.kind === 'rename' ? naming.entry : null;
+    const folder = naming.kind === 'newFolder' || renamed?.kind === 'dir';
+    return {
+      title: t(`tree.${naming.kind}`),
+      label: t(folder ? 'tree.folderName' : 'tree.fileName'),
+      value: renamed?.name,
+      action: renamed ? t('tree.rename') : undefined
+    };
+  });
+
   /** Copies the Markdown exactly as written. */
   async function copySource() {
     const doc = workspace.doc;
@@ -765,6 +817,17 @@
               {/if}
               {basename(workspace.root)}
             </h2>
+            {#each ['newFile', 'newFolder'] as const as kind (kind)}
+              <button
+                type="button"
+                class="root-action"
+                aria-label={t(`tree.${kind}`)}
+                title={t(`tree.${kind}`)}
+                onclick={() => (naming = { kind, folder: workspace.root ?? '' })}
+              >
+                <Icon name={kind} size={15} />
+              </button>
+            {/each}
             {#if recentFolders.length > 1}
               <select
                 class="switcher"
@@ -798,6 +861,7 @@
                   entries={visibleTree}
                   activePath={workspace.doc?.path ?? null}
                   onopen={(path) => workspace.openFile(path)}
+                  onaction={treeAction}
                 />
               {/if}
             {/if}
@@ -912,6 +976,18 @@
     isValid={isFolderName}
     onsubmit={createWorkspace}
     onclose={() => (namingWorkspace = false)}
+  />
+{/if}
+
+{#if namingDialog}
+  <NameDialog
+    title={namingDialog.title}
+    label={namingDialog.label}
+    value={namingDialog.value}
+    action={namingDialog.action}
+    isValid={isEntryName}
+    onsubmit={applyName}
+    onclose={() => (naming = null)}
   />
 {/if}
 
@@ -1190,6 +1266,31 @@
   .root h2 {
     flex: 1;
     min-width: 0;
+  }
+  .root-action {
+    flex: 0 0 auto;
+    display: grid;
+    place-items: center;
+    width: 1.5rem;
+    height: 1.5rem;
+    margin-bottom: 0.3rem;
+    padding: 0;
+    border: 0;
+    border-radius: 5px;
+    background: none;
+    color: var(--text-muted);
+    cursor: pointer;
+  }
+  .root-action:last-child {
+    margin-inline-end: 0.4rem;
+  }
+  .root-action:hover {
+    background: var(--hover);
+    color: var(--text);
+  }
+  .root-action:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -1px;
   }
   /* Only the arrow shows: the heading beside it already names the workspace. */
   .switcher {
