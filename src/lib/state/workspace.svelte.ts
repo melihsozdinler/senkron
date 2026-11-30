@@ -7,7 +7,7 @@ import {
   windowTitle,
   type Doc
 } from '$lib/core/document';
-import { dirname, isInside } from '$lib/core/paths';
+import { dirname, isInside, joinPath, markdownName, movedPath } from '$lib/core/paths';
 import type { FileEntry } from '$lib/core/tree';
 import type { Platform } from '$lib/platform/port';
 import { t } from './i18n.svelte';
@@ -74,6 +74,78 @@ export class Workspace {
     await this.run(async () => {
       this.tree = await this.platform.listTree(root);
     });
+  }
+
+  /** Makes an empty document in `folder` and opens it. A name that is taken is an error. */
+  async createFile(folder: string, name: string): Promise<void> {
+    const path = joinPath(folder, markdownName(name));
+    if (await this.change(() => this.platform.createFile(path))) await this.openFile(path);
+  }
+
+  async createFolder(parent: string, name: string): Promise<void> {
+    await this.change(() => this.platform.createFolder(joinPath(parent, name)));
+  }
+
+  /**
+   * Renames a file or folder where it is. A document keeps a Markdown
+   * extension, so it stays in the list. The open document follows along.
+   * Resolves to the new path, or null when nothing was renamed.
+   */
+  async renameEntry(entry: FileEntry, name: string): Promise<string | null> {
+    const to = joinPath(
+      dirname(entry.path),
+      entry.kind === 'file' ? markdownName(name, entry.name) : name
+    );
+    if (to === entry.path) return null;
+    const renamed = await this.change(async () => {
+      await this.platform.renameEntry(entry.path, to);
+      const doc = this.doc;
+      const moved = doc?.path ? movedPath(doc.path, entry.path, to) : null;
+      if (doc && moved !== null) doc.path = moved;
+    });
+    return renamed ? to : null;
+  }
+
+  /**
+   * Moves a file or folder to the trash after asking. The open document is
+   * put away when it goes with it. Resolves to whether it was moved.
+   */
+  async trashEntry(entry: FileEntry): Promise<boolean> {
+    const holdsDoc = () => {
+      const path = this.doc?.path ?? null;
+      return path !== null && isInside(entry.path, path);
+    };
+    const question = entry.kind === 'dir' ? 'tree.confirmTrashFolder' : 'tree.confirmTrash';
+    try {
+      if (!(await this.platform.confirm(t(question, { name: entry.name })))) return false;
+      if (holdsDoc() && !(await this.confirmDiscard())) return false;
+    } catch (error) {
+      this.error = messageOf(error);
+      return false;
+    }
+    return this.change(async () => {
+      await this.platform.trashEntry(entry.path);
+      if (holdsDoc()) this.show(null, null);
+    });
+  }
+
+  /**
+   * Changes files in the folder, then lists it again. The change waits for
+   * any write under way, so a save cannot bring back what was just renamed
+   * or removed. Resolves to false, with the error shown, when it failed.
+   */
+  private async change(action: () => Promise<void>): Promise<boolean> {
+    const step = this.writing.then(action);
+    this.writing = step.catch(() => {});
+    try {
+      await step;
+    } catch (error) {
+      this.error = messageOf(error);
+      return false;
+    }
+    this.error = null;
+    await this.refreshTree();
+    return true;
   }
 
   /** Opens `path`, or asks the user to pick a file when no path is given. */
@@ -150,7 +222,7 @@ export class Workspace {
     if (!doc) return false;
     if (doc.path === null) return this.saveAs();
     if (!(await this.mayOverwrite(doc, doc.path))) return false;
-    return this.write(doc, doc.path);
+    return this.write(doc, null);
   }
 
   /**
@@ -160,14 +232,16 @@ export class Workspace {
   async autoSave(): Promise<boolean> {
     const doc = this.doc;
     if (!doc || doc.path === null || this.conflict) return false;
-    const disk = await this.readDisk(doc.path);
-    if (this.doc !== doc) return false;
+    const path = doc.path;
+    const disk = await this.readDisk(path);
+    // The document may have been closed or renamed while the file was read.
+    if (this.doc !== doc || doc.path !== path) return false;
     // Unreadable counts as changed here: nothing is overwritten on a guess.
     if (disk.state !== 'same') {
       this.conflict = true;
       return false;
     }
-    return this.write(doc, doc.path);
+    return this.write(doc, null);
   }
 
   /**
@@ -211,7 +285,8 @@ export class Workspace {
   /** Asks before replacing a file that changed or disappeared since it was opened. */
   private async mayOverwrite(doc: Doc, path: string): Promise<boolean> {
     const disk = await this.readDisk(path);
-    if (disk.state === 'same') return true;
+    // A file renamed meanwhile is not a file changed by somebody else.
+    if (disk.state === 'same' || doc.path !== path) return true;
     if (this.doc === doc) this.conflict = true;
     return this.platform.confirm(t('confirm.overwrite'));
   }
@@ -248,9 +323,13 @@ export class Workspace {
     this.error = null;
   }
 
-  /** Writes `doc` to `path` after any write already under way has finished. */
-  private write(doc: Doc, path: string): Promise<boolean> {
-    const result = this.writing.then(() => this.writeNow(doc, path));
+  /**
+   * Writes `doc` after any write already under way has finished: to `path`,
+   * or with null to wherever the document is by then (it may be renamed
+   * while it waits).
+   */
+  private write(doc: Doc, path: string | null): Promise<boolean> {
+    const result = this.writing.then(() => this.writeNow(doc, path ?? (doc.path as string)));
     this.writing = result;
     return result;
   }

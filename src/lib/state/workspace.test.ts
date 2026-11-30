@@ -642,3 +642,187 @@ describe('things that happen at the same time', () => {
     expect(platform.writes).toEqual([]);
   });
 });
+
+describe('file operations', () => {
+  const entry = (path: string, kind: 'file' | 'dir' = 'file') => ({
+    path,
+    kind,
+    name: path.slice(path.lastIndexOf('/') + 1)
+  });
+  const names = (workspace: Workspace) => workspace.tree.map((item) => item.name);
+
+  async function opened(options: MemoryOptions = {}) {
+    const made = setup(options);
+    await made.workspace.openFolder();
+    return made;
+  }
+
+  it('creates a document, lists it and opens it', async () => {
+    const { platform, workspace } = await opened();
+    await workspace.createFile('/w/notes', 'Plan');
+    expect(platform.files.get('/w/notes/Plan.md')).toBe('');
+    expect(workspace.doc?.path).toBe('/w/notes/Plan.md');
+    expect(workspace.tree[0].children?.map((item) => item.name)).toEqual(['b.md', 'Plan.md']);
+    expect(workspace.error).toBeNull();
+  });
+
+  it('does not replace a document that has the name already', async () => {
+    const { platform, workspace } = await opened();
+    await workspace.createFile('/w', 'a.md');
+    expect(workspace.error).toBe('/w/a.md already exists');
+    expect(platform.files.get('/w/a.md')).toBe('# A\n');
+    expect(workspace.doc).toBeNull();
+  });
+
+  it('keeps unsaved text when the new document may not take its place', async () => {
+    const { workspace } = await opened({ confirm: () => false });
+    await workspace.openFile('/w/a.md');
+    workspace.setText('changed');
+    await workspace.createFile('/w', 'new');
+    expect(workspace.doc?.path).toBe('/w/a.md');
+    expect(names(workspace)).toEqual(['notes', 'a.md', 'new.md']);
+  });
+
+  it('creates a folder and shows it', async () => {
+    const { platform, workspace } = await opened();
+    await workspace.createFolder('/w', 'drafts');
+    expect(names(workspace)).toEqual(['drafts', 'notes', 'a.md']);
+    platform.failNext = 'denied';
+    await workspace.createFolder('/w', 'more');
+    expect(workspace.error).toBe('denied');
+    expect(names(workspace)).toEqual(['drafts', 'notes', 'a.md']);
+  });
+
+  it('renames a document and keeps it Markdown', async () => {
+    const { platform, workspace } = await opened();
+    expect(await workspace.renameEntry(entry('/w/a.md'), 'first')).toBe('/w/first.md');
+    expect(names(workspace)).toEqual(['notes', 'first.md']);
+    expect(await workspace.renameEntry(entry('/w/first.md'), 'first.markdown')).toBe(
+      '/w/first.markdown'
+    );
+    expect(platform.files.get('/w/first.markdown')).toBe('# A\n');
+    // The same name again is not a rename.
+    expect(await workspace.renameEntry(entry('/w/first.markdown'), 'first')).toBeNull();
+  });
+
+  it('refuses a name that is taken', async () => {
+    const { platform, workspace } = await opened();
+    platform.files.set('/w/c.md', 'c');
+    expect(await workspace.renameEntry(entry('/w/a.md'), 'c')).toBeNull();
+    expect(workspace.error).toBe('/w/c.md already exists');
+    expect(platform.files.get('/w/a.md')).toBe('# A\n');
+    expect(platform.files.get('/w/c.md')).toBe('c');
+  });
+
+  it('takes the open document along when it or its folder is renamed', async () => {
+    const { platform, workspace } = await opened();
+    await workspace.openFile('/w/notes/b.md');
+    workspace.setText('edited');
+    expect(await workspace.renameEntry(entry('/w/notes', 'dir'), 'ideas')).toBe('/w/ideas');
+    expect(workspace.doc?.path).toBe('/w/ideas/b.md');
+    expect(workspace.dirty).toBe(true);
+    expect(workspace.title).toContain('b.md');
+
+    expect(await workspace.save()).toBe(true);
+    expect(platform.files.get('/w/ideas/b.md')).toBe('edited');
+    expect(platform.files.has('/w/notes/b.md')).toBe(false);
+    expect(workspace.conflict).toBe(false);
+
+    await workspace.renameEntry(entry('/w/a.md'), 'z');
+    expect(workspace.doc?.path).toBe('/w/ideas/b.md');
+  });
+
+  it('does not bring the old name back with a save that was waiting', async () => {
+    const { platform, workspace } = await opened();
+    await workspace.openFile('/w/a.md');
+    workspace.setText('edited');
+    // The save, the automatic save and the rename all start at once.
+    const saved = workspace.save();
+    const auto = workspace.autoSave();
+    const renamed = workspace.renameEntry(entry('/w/a.md'), 'b');
+    workspace.setText('edited more');
+    const later = workspace.save();
+    expect(await Promise.all([saved, auto, renamed, later])).toEqual([true, true, '/w/b.md', true]);
+    expect(platform.files.has('/w/a.md')).toBe(false);
+    expect(platform.files.get('/w/b.md')).toBe('edited more');
+    expect(workspace.conflict).toBe(false);
+    expect(platform.confirmations).toEqual([]);
+  });
+
+  it('skips an automatic save that was reading the file while it was renamed', async () => {
+    const { platform, workspace } = await opened();
+    await workspace.openFile('/w/a.md');
+    workspace.setText('edited');
+    const read = platform.readTextFile.bind(platform);
+    let release = () => {};
+    platform.readTextFile = (path) =>
+      new Promise((resolve, reject) => (release = () => read(path).then(resolve, reject)));
+    const auto = workspace.autoSave();
+    platform.readTextFile = read;
+    await workspace.renameEntry(entry('/w/a.md'), 'b');
+    release();
+    expect(await auto).toBe(false);
+    expect(workspace.conflict).toBe(false);
+    expect(platform.files.has('/w/a.md')).toBe(false);
+    expect(await workspace.autoSave()).toBe(true);
+    expect(platform.files.get('/w/b.md')).toBe('edited');
+  });
+
+  it('moves a document to the trash after asking', async () => {
+    const { platform, workspace } = await opened();
+    expect(await workspace.trashEntry(entry('/w/a.md'))).toBe(true);
+    expect(platform.confirmations).toEqual(['Move “a.md” to the trash?']);
+    expect(platform.trashed).toEqual(['/w/a.md']);
+    expect(names(workspace)).toEqual(['notes']);
+  });
+
+  it('leaves everything in place when the answer is no', async () => {
+    const { platform, workspace } = await opened({ confirm: () => false });
+    expect(await workspace.trashEntry(entry('/w/notes', 'dir'))).toBe(false);
+    expect(platform.confirmations).toEqual([
+      'Move the folder “notes” and everything in it to the trash?'
+    ]);
+    expect(platform.trashed).toEqual([]);
+    expect(names(workspace)).toEqual(['notes', 'a.md']);
+  });
+
+  it('puts the open document away when it goes to the trash', async () => {
+    const { platform, workspace } = await opened();
+    await workspace.openFile('/w/notes/b.md');
+    expect(await workspace.trashEntry(entry('/w/a.md'))).toBe(true);
+    expect(workspace.doc?.path).toBe('/w/notes/b.md');
+    expect(await workspace.trashEntry(entry('/w/notes', 'dir'))).toBe(true);
+    expect(workspace.doc).toBeNull();
+    expect(platform.confirmations).toHaveLength(2);
+  });
+
+  it('asks about unsaved text before its file goes to the trash', async () => {
+    const answers = [true, false, true, true];
+    const { platform, workspace } = await opened({ confirm: () => answers.shift() ?? false });
+    await workspace.openFile('/w/a.md');
+    workspace.setText('unsaved');
+    expect(await workspace.trashEntry(entry('/w/a.md'))).toBe(false);
+    expect(platform.confirmations[1]).toBe('You have unsaved changes. Discard them?');
+    expect(workspace.doc?.text).toBe('unsaved');
+    expect(platform.files.has('/w/a.md')).toBe(true);
+
+    expect(await workspace.trashEntry(entry('/w/a.md'))).toBe(true);
+    expect(workspace.doc).toBeNull();
+    expect(platform.files.has('/w/a.md')).toBe(false);
+  });
+
+  it('reports what could not be moved to the trash or asked', async () => {
+    const { platform, workspace } = await opened();
+    await workspace.openFile('/w/a.md');
+    platform.failNext = 'in use';
+    expect(await workspace.trashEntry(entry('/w/a.md'))).toBe(false);
+    expect(workspace.error).toBe('in use');
+    expect(workspace.doc?.path).toBe('/w/a.md');
+
+    platform.confirm = async () => {
+      throw new Error('no dialog');
+    };
+    expect(await workspace.trashEntry(entry('/w/a.md'))).toBe(false);
+    expect(workspace.error).toBe('no dialog');
+  });
+});

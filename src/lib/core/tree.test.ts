@@ -31,6 +31,17 @@ describe('buildTree', () => {
     expect(names(tree[0].children ?? [])).toEqual(['a.md', 'b.md']);
   });
 
+  it('shows folders with nothing in them', () => {
+    const tree = buildTree(
+      '/w',
+      ['/w/a.md'],
+      ['/w/new', '/w/notes/deep', '/w/.hidden', '/x', '/w']
+    );
+    expect(names(tree)).toEqual(['new', 'notes', 'a.md']);
+    expect(tree[0]).toEqual({ name: 'new', path: '/w/new', kind: 'dir', children: [] });
+    expect(names(tree[1].children ?? [])).toEqual(['deep']);
+  });
+
   it('returns an empty tree for no files', () => {
     expect(buildTree('/w', [])).toEqual([]);
   });
@@ -53,7 +64,12 @@ describe('countFiles', () => {
 });
 
 describe('filterTree', () => {
-  const tree = buildTree('/w', ['/w/Readme.md', '/w/notes/Ideas.md', '/w/notes/todo.md', '/w/log/a.md']);
+  const tree = buildTree('/w', [
+    '/w/Readme.md',
+    '/w/notes/Ideas.md',
+    '/w/notes/todo.md',
+    '/w/log/a.md'
+  ]);
 
   it('returns everything for an empty query', () => {
     expect(filterTree(tree, '  ')).toBe(tree);

@@ -30,6 +30,12 @@ export interface Platform {
   readBinaryFile(path: string): Promise<Uint8Array>;
   /** Creates a folder, with any missing parents. An existing folder is left as it is. */
   createFolder(path: string): Promise<void>;
+  /** Creates an empty file. Rejects when a file or folder is already there. */
+  createFile(path: string): Promise<void>;
+  /** Renames a file or folder. Rejects when the new name is taken. */
+  renameEntry(from: string, to: string): Promise<void>;
+  /** Moves a file or folder to the system trash, from where it can be restored. */
+  trashEntry(path: string): Promise<void>;
   /**
    * Stores a file in `folder` (created if needed) without overwriting
    * anything; resolves to the path it ended up at.

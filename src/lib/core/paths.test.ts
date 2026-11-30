@@ -7,7 +7,10 @@ import {
   isMarkdownPath,
   joinPath,
   resolvePath,
-  isFolderName
+  isFolderName,
+  isEntryName,
+  markdownName,
+  movedPath
 } from './paths';
 
 describe('basename', () => {
@@ -123,5 +126,47 @@ describe('isFolderName', () => {
     ]) {
       expect([name, isFolderName(name)]).toEqual([name, false]);
     }
+  });
+});
+
+describe('isEntryName', () => {
+  it('accepts names the file list will show', () => {
+    expect(isEntryName('Notes')).toBe(true);
+    expect(isEntryName('plan.v2.md')).toBe(true);
+  });
+
+  it('rejects hidden and invalid names', () => {
+    for (const name of ['.drafts', '.md', '', 'a/b', '..', 'name.']) {
+      expect([name, isEntryName(name)]).toEqual([name, false]);
+    }
+  });
+});
+
+describe('markdownName', () => {
+  it.each([
+    ['Plan', undefined, 'Plan.md'],
+    ['Plan.md', undefined, 'Plan.md'],
+    ['Plan.MARKDOWN', 'old.md', 'Plan.MARKDOWN'],
+    ['Plan', 'old.mdx', 'Plan.mdx'],
+    ['Plan.txt', 'old.Markdown', 'Plan.txt.Markdown'],
+    ['v1.2', 'folder', 'v1.2.md']
+  ])('%s (was %s) -> %s', (typed, like, expected) => {
+    expect(markdownName(typed, like)).toBe(expected);
+  });
+});
+
+describe('movedPath', () => {
+  it('follows a renamed file or folder', () => {
+    expect(movedPath('/w/a.md', '/w/a.md', '/w/b.md')).toBe('/w/b.md');
+    expect(movedPath('/w/notes/deep/a.md', '/w/notes', '/w/ideas')).toBe('/w/ideas/deep/a.md');
+    expect(movedPath('C:\\w\\notes\\a.md', 'C:\\w\\notes', 'C:\\w\\ideas')).toBe(
+      'C:\\w\\ideas\\a.md'
+    );
+    expect(movedPath('/w/notes/a.md', '/w/notes/', '/w/ideas')).toBe('/w/ideas/a.md');
+  });
+
+  it('leaves everything else alone', () => {
+    expect(movedPath('/w/notes-old/a.md', '/w/notes', '/w/ideas')).toBeNull();
+    expect(movedPath('/w/a.md', '/w/b.md', '/w/c.md')).toBeNull();
   });
 });

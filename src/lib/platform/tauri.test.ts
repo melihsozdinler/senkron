@@ -65,7 +65,10 @@ describe('TauriPlatform', () => {
   });
 
   it('forwards file operations to the Rust commands', async () => {
-    mocks.invoke.mockResolvedValueOnce([]).mockResolvedValueOnce('text').mockResolvedValueOnce(null);
+    mocks.invoke
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce('text')
+      .mockResolvedValueOnce(null);
     expect(await platform.listTree('/w')).toEqual([]);
     expect(mocks.invoke).toHaveBeenLastCalledWith('list_tree', { root: '/w' });
     expect(await platform.readTextFile('/w/a.md')).toBe('text');
@@ -86,7 +89,9 @@ describe('TauriPlatform', () => {
   });
 
   it('reads binary files, prints and copies through the shell', async () => {
-    mocks.invoke.mockResolvedValueOnce(new Uint8Array([1, 2, 3]).buffer).mockResolvedValueOnce(null);
+    mocks.invoke
+      .mockResolvedValueOnce(new Uint8Array([1, 2, 3]).buffer)
+      .mockResolvedValueOnce(null);
     expect(await platform.readBinaryFile('/w/a.png')).toEqual(new Uint8Array([1, 2, 3]));
     expect(mocks.invoke).toHaveBeenLastCalledWith('read_binary_file', { path: '/w/a.png' });
     await platform.print();
@@ -111,6 +116,15 @@ describe('TauriPlatform', () => {
     expect(mocks.invoke).toHaveBeenLastCalledWith('search_folder', { root: '/w', query: 'needle' });
     await platform.createFolder('/w/new');
     expect(mocks.invoke).toHaveBeenLastCalledWith('create_folder', { path: '/w/new' });
+    await platform.createFile('/w/new.md');
+    expect(mocks.invoke).toHaveBeenLastCalledWith('create_file', { path: '/w/new.md' });
+    await platform.renameEntry('/w/a.md', '/w/b.md');
+    expect(mocks.invoke).toHaveBeenLastCalledWith('rename_entry', {
+      from: '/w/a.md',
+      to: '/w/b.md'
+    });
+    await platform.trashEntry('/w/b.md');
+    expect(mocks.invoke).toHaveBeenLastCalledWith('trash_entry', { path: '/w/b.md' });
     mocks.invoke.mockResolvedValueOnce([]);
     expect(await platform.cloudFolders()).toEqual([]);
     expect(mocks.invoke).toHaveBeenLastCalledWith('cloud_folders');

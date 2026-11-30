@@ -1,6 +1,6 @@
 import type { CloudFolder } from '$lib/core/cloud';
 import { imageMimeType } from '$lib/core/export/assets';
-import { basename, isInside, isMarkdownPath, joinPath } from '$lib/core/paths';
+import { basename, isInside, isMarkdownPath, joinPath, movedPath } from '$lib/core/paths';
 import { searchText, type FileMatches } from '$lib/core/search';
 import { buildTree, type FileEntry } from '$lib/core/tree';
 import type { FileKind, Platform } from './port';
@@ -30,6 +30,8 @@ export class MemoryPlatform implements Platform {
   readonly settings = new Map<string, string>();
   readonly binaries = new Map<string, Uint8Array>();
   readonly folders = new Set<string>();
+  /** What was moved to the trash, in order. */
+  readonly trashed: string[] = [];
   readonly saveDialogs: { suggestedName: string; folder: string | null; kind: FileKind }[] = [];
   printed = 0;
   /** What was copied last; `html` is null for plain text. */
@@ -74,7 +76,11 @@ export class MemoryPlatform implements Platform {
   }
 
   async listTree(root: string): Promise<FileEntry[]> {
-    return buildTree(root, this.files.keys());
+    const stored = [...this.files.keys(), ...this.binaries.keys()];
+    const empty = [...this.folders].filter(
+      (folder) => !stored.some((path) => isInside(folder, path))
+    );
+    return buildTree(root, this.files.keys(), empty);
   }
 
   async readTextFile(path: string): Promise<string> {
@@ -93,6 +99,49 @@ export class MemoryPlatform implements Platform {
   async createFolder(path: string): Promise<void> {
     this.throwIfFailing();
     this.folders.add(path);
+  }
+
+  async createFile(path: string): Promise<void> {
+    this.throwIfFailing();
+    if (this.exists(path)) throw new Error(`${path} already exists`);
+    this.files.set(path, '');
+  }
+
+  async renameEntry(from: string, to: string): Promise<void> {
+    this.throwIfFailing();
+    if (!this.exists(from)) throw new Error(`${from}: No such file`);
+    if (this.exists(to)) throw new Error(`${to} already exists`);
+    const move = <T>(map: Map<string, T>) => {
+      for (const [path, value] of [...map]) {
+        const moved = movedPath(path, from, to);
+        if (moved === null) continue;
+        map.delete(path);
+        map.set(moved, value);
+      }
+    };
+    move(this.files);
+    move(this.binaries);
+    for (const folder of [...this.folders]) {
+      const moved = movedPath(folder, from, to);
+      if (moved === null) continue;
+      this.folders.delete(folder);
+      this.folders.add(moved);
+    }
+  }
+
+  async trashEntry(path: string): Promise<void> {
+    this.throwIfFailing();
+    if (!this.exists(path)) throw new Error(`${path}: No such file`);
+    for (const stored of [this.files, this.binaries, this.folders]) {
+      for (const key of [...stored.keys()]) if (isInside(path, key)) stored.delete(key);
+    }
+    this.trashed.push(path);
+  }
+
+  /** Whether a file or folder is at `path`. */
+  private exists(path: string): boolean {
+    const known = [...this.files.keys(), ...this.binaries.keys(), ...this.folders];
+    return known.some((key) => isInside(path, key));
   }
 
   async readBinaryFile(path: string): Promise<Uint8Array> {

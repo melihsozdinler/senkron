@@ -54,6 +54,18 @@ export class TauriPlatform implements Platform {
     await invoke('create_folder', { path });
   }
 
+  async createFile(path: string): Promise<void> {
+    await invoke('create_file', { path });
+  }
+
+  async renameEntry(from: string, to: string): Promise<void> {
+    await invoke('rename_entry', { from, to });
+  }
+
+  async trashEntry(path: string): Promise<void> {
+    await invoke('trash_entry', { path });
+  }
+
   async saveAsset(folder: string, name: string, bytes: Uint8Array): Promise<string> {
     return invoke<string>('save_asset', { dir: folder, name, data: toBase64(bytes) });
   }

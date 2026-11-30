@@ -66,7 +66,10 @@ describe('MemoryPlatform', () => {
     const calls: string[] = [];
     const platform = new MemoryPlatform(
       {},
-      { print: () => void calls.push('print'), copy: (html, text) => void calls.push(html ?? `plain:${text}`) }
+      {
+        print: () => void calls.push('print'),
+        copy: (html, text) => void calls.push(html ?? `plain:${text}`)
+      }
     );
     await platform.print();
     await platform.copyRich('<b>x</b>', 'x');
@@ -84,9 +87,15 @@ describe('MemoryPlatform', () => {
 
   it('stores assets without overwriting', async () => {
     const platform = new MemoryPlatform({ '/w/assets/notes.md': '' });
-    expect(await platform.saveAsset('/w/assets', 'p.png', new Uint8Array([1]))).toBe('/w/assets/p.png');
-    expect(await platform.saveAsset('/w/assets', 'p.png', new Uint8Array([2]))).toBe('/w/assets/p-2.png');
-    expect(await platform.saveAsset('/w/assets', 'p.png', new Uint8Array([3]))).toBe('/w/assets/p-3.png');
+    expect(await platform.saveAsset('/w/assets', 'p.png', new Uint8Array([1]))).toBe(
+      '/w/assets/p.png'
+    );
+    expect(await platform.saveAsset('/w/assets', 'p.png', new Uint8Array([2]))).toBe(
+      '/w/assets/p-2.png'
+    );
+    expect(await platform.saveAsset('/w/assets', 'p.png', new Uint8Array([3]))).toBe(
+      '/w/assets/p-3.png'
+    );
     expect(await platform.saveAsset('/w/assets', 'notes.md', new Uint8Array([4]))).toBe(
       '/w/assets/notes-2.md'
     );
@@ -137,7 +146,10 @@ describe('MemoryPlatform', () => {
 
   it('copies plain text', async () => {
     const calls: string[] = [];
-    const platform = new MemoryPlatform({}, { copy: (html, text) => void calls.push(`${html}|${text}`) });
+    const platform = new MemoryPlatform(
+      {},
+      { copy: (html, text) => void calls.push(`${html}|${text}`) }
+    );
     await platform.copyText('# A');
     expect(platform.clipboard).toEqual({ html: null, text: '# A' });
     expect(calls).toEqual(['null|# A']);
@@ -151,6 +163,57 @@ describe('MemoryPlatform', () => {
     expect(await platform.listTree('/w/new')).toEqual([]);
     platform.failNext = 'denied';
     await expect(platform.createFolder('/x')).rejects.toThrow('denied');
+  });
+
+  it('shows a new folder until something other than Markdown is in it', async () => {
+    const platform = new MemoryPlatform({ '/w/a.md': '' });
+    await platform.createFolder('/w/new');
+    await platform.createFolder('/w/assets');
+    await platform.saveAsset('/w/assets', 'p.png', new Uint8Array(1));
+    expect((await platform.listTree('/w')).map((entry) => entry.name)).toEqual(['new', 'a.md']);
+  });
+
+  it('creates an empty file unless the name is taken', async () => {
+    const platform = new MemoryPlatform({ '/w/a.md': 'a' });
+    await platform.createFile('/w/new.md');
+    expect(platform.files.get('/w/new.md')).toBe('');
+    await expect(platform.createFile('/w/a.md')).rejects.toThrow('/w/a.md already exists');
+    await platform.createFolder('/w/notes');
+    await expect(platform.createFile('/w/notes')).rejects.toThrow('already exists');
+    expect(platform.files.get('/w/a.md')).toBe('a');
+    platform.failNext = 'denied';
+    await expect(platform.createFile('/w/x.md')).rejects.toThrow('denied');
+  });
+
+  it('renames a file, or a folder with everything in it', async () => {
+    const platform = new MemoryPlatform({ '/w/a.md': 'a', '/w/n/b.md': 'b', '/w/n-old/c.md': 'c' });
+    await platform.saveAsset('/w/n/assets', 'p.png', new Uint8Array(2));
+    await platform.createFolder('/w/n/empty');
+    await platform.renameEntry('/w/a.md', '/w/z.md');
+    await platform.renameEntry('/w/n', '/w/m');
+    expect([...platform.files.keys()].sort()).toEqual(['/w/m/b.md', '/w/n-old/c.md', '/w/z.md']);
+    expect([...platform.binaries.keys()]).toEqual(['/w/m/assets/p.png']);
+    expect([...platform.folders]).toEqual(['/w/m/empty']);
+
+    await expect(platform.renameEntry('/w/z.md', '/w/m/b.md')).rejects.toThrow('already exists');
+    await expect(platform.renameEntry('/w/z.md', '/w/m')).rejects.toThrow('already exists');
+    await expect(platform.renameEntry('/w/gone.md', '/w/y.md')).rejects.toThrow('No such file');
+    platform.failNext = 'denied';
+    await expect(platform.renameEntry('/w/z.md', '/w/y.md')).rejects.toThrow('denied');
+    expect(platform.files.has('/w/z.md')).toBe(true);
+  });
+
+  it('moves a file or folder to the trash', async () => {
+    const platform = new MemoryPlatform({ '/w/a.md': 'a', '/w/n/b.md': 'b' });
+    await platform.saveAsset('/w/n/assets', 'p.png', new Uint8Array(2));
+    await platform.createFolder('/w/n/empty');
+    await platform.trashEntry('/w/n');
+    await platform.trashEntry('/w/a.md');
+    expect(platform.files.size + platform.binaries.size + platform.folders.size).toBe(0);
+    expect(platform.trashed).toEqual(['/w/n', '/w/a.md']);
+    await expect(platform.trashEntry('/w/a.md')).rejects.toThrow('No such file');
+    platform.failNext = 'denied';
+    await expect(platform.trashEntry('/w/x')).rejects.toThrow('denied');
   });
 
   it('reports the cloud folders it was given', async () => {

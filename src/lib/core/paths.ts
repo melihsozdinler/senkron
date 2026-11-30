@@ -67,3 +67,27 @@ export function isFolderName(name: string): boolean {
   // eslint-disable-next-line no-control-regex
   return !/[\\/:*?"<>|\u0000-\u001f]/.test(trimmed);
 }
+
+/** Whether `name` can be given to a file or folder that the file list shows. */
+export function isEntryName(name: string): boolean {
+  // A leading dot would hide it from the list straight away.
+  return isFolderName(name) && !name.startsWith('.');
+}
+
+/**
+ * The file name for a document the user called `typed`: a name that is not
+ * Markdown gets the extension of `like` (the name it had before), or `.md`.
+ */
+export function markdownName(typed: string, like = ''): string {
+  if (isMarkdownPath(typed)) return typed;
+  const extension = isMarkdownPath(like) ? like.slice(like.lastIndexOf('.')) : '.md';
+  return typed + extension;
+}
+
+/**
+ * Where `path` is after the file or folder `from` became `to`; null when
+ * `path` is neither `from` nor inside it.
+ */
+export function movedPath(path: string, from: string, to: string): string | null {
+  return isInside(from, path) ? to + path.slice(trimTrailing(from).length) : null;
+}
