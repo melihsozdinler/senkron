@@ -8,6 +8,9 @@
   --border: #e2e1de;
   --border-strong: #c9c7c2;
   --code-bg: #f1f0ee;
+  /* The same shade as --code-bg over --surface, but see-through: in the editor the
+     selection is drawn underneath the text and must show through it. */
+  --code-tint: rgb(40 34 20 / 6.5%);
   --hover: #ebeae7;
   --selection: #d9e6ff;
   --text: #2b2a28;
@@ -33,6 +36,7 @@
     --border: #353533;
     --border-strong: #4d4c49;
     --code-bg: #2a2a28;
+    --code-tint: rgb(255 255 240 / 6.2%);
     --hover: #2e2e2c;
     --selection: #2b3f6b;
     --text: #dddbd6;

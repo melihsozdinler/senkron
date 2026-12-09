@@ -90,14 +90,14 @@ export const editorTheme = EditorView.theme({
   '.cm-md-code': {
     fontFamily: 'var(--font-mono)',
     fontSize: '0.92em',
-    backgroundColor: 'var(--code-bg)',
+    backgroundColor: 'var(--code-tint)',
     borderRadius: '4px',
     padding: '0.1em 0.3em'
   },
   '.cm-md-codeblock': {
     fontFamily: 'var(--font-mono)',
     fontSize: '0.92em',
-    backgroundColor: 'var(--code-bg)',
+    backgroundColor: 'var(--code-tint)',
     paddingLeft: '0.9em',
     paddingRight: '0.9em'
   },

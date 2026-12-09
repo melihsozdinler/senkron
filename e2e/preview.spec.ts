@@ -188,3 +188,26 @@ test('a code block is copied with its button, without its fences', async ({
   await page.getByRole('button', { name: 'Source' }).click();
   await expect(copy).toHaveCount(0);
 });
+
+test('a selection stays visible inside code', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Blank document' }).click();
+  await editor(page).click();
+  await page.keyboard.insertText('Some `inline` code\n\n```\nfirst\nsecond\n```\n\nAfter');
+  await page.keyboard.press('ControlOrMeta+a');
+  await expect(page.locator('.cm-selectionBackground').first()).toBeVisible();
+
+  // The selection is drawn under the text, so what lies over it must let it through.
+  const alpha = (selector: string) =>
+    page
+      .locator(selector)
+      .first()
+      .evaluate((element) => {
+        const colour = getComputedStyle(element).backgroundColor;
+        const parts = colour.match(/[\d.]+/g) ?? [];
+        return parts.length === 4 ? Number(parts[3]) : 1;
+      });
+  expect(await alpha('.cm-md-codeblock')).toBeLessThan(0.2);
+  expect(await alpha('.cm-md-code')).toBeLessThan(0.2);
+  expect(await alpha('.cm-md-codeblock')).toBeGreaterThan(0);
+});
