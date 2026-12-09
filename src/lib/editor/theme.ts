@@ -101,6 +101,24 @@ export const editorTheme = EditorView.theme({
     paddingLeft: '0.9em',
     paddingRight: '0.9em'
   },
+  // The copy button sits on the end of the block's first line.
+  '.cm-md-codeblock:has(.cm-md-copy)': { position: 'relative' },
+  '.cm-md-copy': {
+    position: 'absolute',
+    top: '0.15rem',
+    insetInlineEnd: '0.3rem',
+    padding: '0.05em 0.6em',
+    border: '1px solid var(--border-strong)',
+    borderRadius: '6px',
+    background: 'var(--surface)',
+    color: 'var(--text-muted)',
+    fontFamily: 'var(--font-ui, inherit)',
+    fontSize: '0.75rem',
+    lineHeight: '1.5',
+    cursor: 'pointer',
+    userSelect: 'none'
+  },
+  '.cm-md-copy:hover, .cm-md-copy:focus-visible, .cm-md-copy-done': { color: 'var(--text)' },
   '.cm-md-quote': {
     borderLeft: '3px solid var(--border-strong)',
     paddingLeft: '0.9em',

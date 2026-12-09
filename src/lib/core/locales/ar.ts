@@ -131,6 +131,8 @@ export const locale: Locale = {
     'tree.confirmTrashFolder': 'هل تريد نقل المجلد «{name}» وكل ما فيه إلى سلة المهملات؟',
     'export.docx': 'مستند Word…',
     'export.docxHint': 'لـ Word أو Pages أو مستندات Google',
+    'preview.copyCode': 'نسخ',
+    'preview.copied': 'تم النسخ',
     'language.label': 'اللغة',
     'sidebar.tabFiles': 'الملفات',
     'sidebar.tabOutline': 'العناوين',

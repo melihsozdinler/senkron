@@ -10,7 +10,7 @@ A free, open-source, local-first Markdown editor for the desktop. No accounts, n
 
 ### Writing
 
-- **Live preview.** Headings, emphasis, links, images, lists, task checkboxes, quotes, tables, KaTeX math and Mermaid diagrams render in place while you type. The Markdown source of a line appears when the cursor reaches it, and a full source mode is one shortcut away (`Cmd/Ctrl+E`).
+- **Live preview.** Headings, emphasis, links, images, lists, task checkboxes, quotes, tables, KaTeX math and Mermaid diagrams render in place while you type. The Markdown source of a line appears when the cursor reaches it, and a full source mode is one shortcut away (`Cmd/Ctrl+E`). Every code block has a **Copy** button that puts its code on the clipboard, without the fences.
 - **Files are never rewritten.** Only what you edit changes; line endings and the byte-order mark are kept, and saving replaces the file in one step so a crash cannot leave half a file.
 - **Editing helpers.** Paste an address over selected text to make a link, press `Tab` to nest list items, brackets close themselves, and bold, italic and link have shortcuts (`Cmd/Ctrl+B`, `I`, `K`).
 - **Images.** Paste or drop an image and it is stored in an `assets` folder next to the document.
@@ -96,7 +96,7 @@ Masaüstü için ücretsiz, açık kaynaklı, dosyalarınızı kendi bilgisayar�
 
 ### Yazma
 
-- **Canlı önizleme.** Başlıklar, vurgular, bağlantılar, görseller, listeler, görev kutuları, alıntılar, tablolar, KaTeX formülleri ve Mermaid diyagramları siz yazarken yerinde görüntülenir. İmleç bir satıra geldiğinde o satırın Markdown kaynağı görünür; tam kaynak görünümü tek kısayol uzaklıkta (`Cmd/Ctrl+E`).
+- **Canlı önizleme.** Başlıklar, vurgular, bağlantılar, görseller, listeler, görev kutuları, alıntılar, tablolar, KaTeX formülleri ve Mermaid diyagramları siz yazarken yerinde görüntülenir. İmleç bir satıra geldiğinde o satırın Markdown kaynağı görünür; tam kaynak görünümü tek kısayol uzaklıkta (`Cmd/Ctrl+E`). Her kod bloğunda, kodu çitleri olmadan panoya alan bir **Kopyala** düğmesi bulunur.
 - **Dosyalar baştan yazılmaz.** Yalnızca düzenlediğiniz yer değişir; satır sonları ve bayt sıra işareti (BOM) korunur. Kaydetme dosyayı tek adımda değiştirir, bu yüzden bir çökme yarım dosya bırakamaz.
 - **Düzenleme yardımcıları.** Seçili metnin üzerine bir adres yapıştırınca bağlantı olur, `Tab` liste maddesini içeri alır, parantezler kendiliğinden kapanır; kalın, italik ve bağlantı için kısayollar vardır (`Cmd/Ctrl+B`, `I`, `K`).
 - **Görseller.** Yapıştırdığınız ya da sürükleyip bıraktığınız görsel, belgenin yanındaki `assets` klasörüne kaydedilir.

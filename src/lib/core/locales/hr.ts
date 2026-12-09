@@ -123,6 +123,8 @@ export const locale: Locale = {
     'tree.confirmTrashFolder': 'Premjestiti mapu „{name}” i sve u njoj u smeće?',
     'export.docx': 'Word dokument…',
     'export.docxHint': 'Za Word, Pages ili Google dokumente',
+    'preview.copyCode': 'Kopiraj',
+    'preview.copied': 'Kopirano',
     'language.label': 'Jezik',
     'sidebar.tabFiles': 'Datoteke',
     'sidebar.tabOutline': 'Struktura',

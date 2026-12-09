@@ -119,6 +119,52 @@ function placeholder(alt: string): HTMLElement {
   return element;
 }
 
+/** How long the copy button says that it has copied. */
+const COPIED_MS = 1500;
+
+/** A button on a code block that copies its code. */
+export class CopyWidget extends WidgetType {
+  constructor(
+    readonly code: string,
+    readonly copy: (text: string) => Promise<void>
+  ) {
+    super();
+  }
+
+  eq(other: CopyWidget): boolean {
+    return other.code === this.code;
+  }
+
+  toDOM(): HTMLElement {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'cm-md-copy';
+    button.textContent = t('preview.copyCode');
+    // Keeps the cursor where it is, so the block does not change under the pointer.
+    button.addEventListener('mousedown', (event) => event.preventDefault());
+    button.addEventListener('click', (event) => {
+      event.preventDefault();
+      void this.copy(this.code).then(
+        () => {
+          button.textContent = t('preview.copied');
+          button.classList.add('cm-md-copy-done');
+          setTimeout(() => {
+            button.textContent = t('preview.copyCode');
+            button.classList.remove('cm-md-copy-done');
+          }, COPIED_MS);
+        },
+        // The app reports the failure; the button simply stays as it was.
+        () => {}
+      );
+    });
+    return button;
+  }
+
+  ignoreEvent(): boolean {
+    return true;
+  }
+}
+
 export class BulletWidget extends WidgetType {
   eq(): boolean {
     return true;

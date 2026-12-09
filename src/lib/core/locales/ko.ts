@@ -119,6 +119,8 @@ export const locale: Locale = {
     'tree.confirmTrashFolder': '“{name}” 폴더와 그 안의 모든 항목을 휴지통으로 이동할까요?',
     'export.docx': 'Word 문서…',
     'export.docxHint': 'Word, Pages 또는 Google 문서용',
+    'preview.copyCode': '복사',
+    'preview.copied': '복사됨',
     'language.label': '언어',
     'sidebar.tabFiles': '파일',
     'sidebar.tabOutline': '개요',

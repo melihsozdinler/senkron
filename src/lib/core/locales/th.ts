@@ -118,6 +118,8 @@ export const locale: Locale = {
     'tree.confirmTrashFolder': 'ย้ายโฟลเดอร์ “{name}” และทุกอย่างในนั้นไปถังขยะหรือไม่',
     'export.docx': 'เอกสาร Word…',
     'export.docxHint': 'สำหรับ Word, Pages หรือ Google เอกสาร',
+    'preview.copyCode': 'คัดลอก',
+    'preview.copied': 'คัดลอกแล้ว',
     'language.label': 'ภาษา',
     'sidebar.tabFiles': 'ไฟล์',
     'sidebar.tabOutline': 'เค้าร่าง',

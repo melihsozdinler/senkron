@@ -151,3 +151,40 @@ test('web images are fetched only when asked for', async ({ page }) => {
   await expect(diff.locator('.remote-image')).toHaveText(['One', 'Two', 'Three']);
   expect(requests).toHaveLength(2);
 });
+
+test('a code block is copied with its button, without its fences', async ({
+  page,
+  context,
+  browserName
+}) => {
+  // Chromium asks for permission before a page may write to the clipboard.
+  if (browserName === 'chromium') await context.grantPermissions(['clipboard-write']);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Blank document' }).click();
+  await editor(page).click();
+  await page.keyboard.insertText('Intro\n\n```js\nlet a = 1;\n  let b = 2;\n```\n\nAfter');
+
+  const copy = page.getByRole('button', { name: 'Copy', exact: true });
+  await expect(copy).toHaveCount(1);
+  // The button sits inside the block, at the end of its first line.
+  const block = await line(page, '```js').boundingBox();
+  const button = await copy.boundingBox();
+  expect(button!.y).toBeGreaterThanOrEqual(block!.y);
+  expect(button!.x + button!.width).toBeLessThanOrEqual(block!.x + block!.width);
+  expect(button!.x).toBeGreaterThan(block!.x + block!.width / 2);
+
+  await copy.click();
+  await expect(copy).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Copied', exact: true })).toBeVisible();
+  expect(await page.evaluate(() => window.__senkronFake?.clipboard)).toEqual({
+    html: null,
+    text: 'let a = 1;\n  let b = 2;'
+  });
+  // Pressing it neither moves the cursor nor changes the text.
+  await page.keyboard.insertText('!');
+  await expect(line(page, 'After')).toHaveText('After!');
+  await expect(copy).toBeVisible({ timeout: 5_000 });
+
+  await page.getByRole('button', { name: 'Source' }).click();
+  await expect(copy).toHaveCount(0);
+});

@@ -123,6 +123,8 @@ export const locale: Locale = {
     'tree.confirmTrashFolder': 'Преместити фасциклу „{name}“ и све у њој у отпад?',
     'export.docx': 'Word документ…',
     'export.docxHint': 'За Word, Pages или Google документе',
+    'preview.copyCode': 'Копирај',
+    'preview.copied': 'Копирано',
     'language.label': 'Језик',
     'sidebar.tabFiles': 'Датотеке',
     'sidebar.tabOutline': 'Структура',

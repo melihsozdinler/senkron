@@ -124,6 +124,8 @@ export const locale: Locale = {
     'tree.confirmTrashFolder': 'Muți dosarul „{name}” și tot ce conține la coș?',
     'export.docx': 'Document Word…',
     'export.docxHint': 'Pentru Word, Pages sau Google Docs',
+    'preview.copyCode': 'Copiază',
+    'preview.copied': 'Copiat',
     'language.label': 'Limbă',
     'sidebar.tabFiles': 'Fișiere',
     'sidebar.tabOutline': 'Structură',

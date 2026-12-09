@@ -120,6 +120,8 @@ export const locale: Locale = {
     'tree.confirmTrashFolder': '¿Mover la carpeta «{name}» y todo su contenido a la papelera?',
     'export.docx': 'Documento de Word…',
     'export.docxHint': 'Para Word, Pages o Google Docs',
+    'preview.copyCode': 'Copiar',
+    'preview.copied': 'Copiado',
     'language.label': 'Idioma',
     'sidebar.tabFiles': 'Archivos',
     'sidebar.tabOutline': 'Esquema',

@@ -21,6 +21,8 @@ export type PreviewWidget =
   | { kind: 'rule' }
   | { kind: 'math'; tex: string; display: boolean }
   | { kind: 'mermaid'; code: string }
+  /** A button that copies the code of a code block. */
+  | { kind: 'copy'; code: string }
   | { kind: 'table'; table: TableData };
 
 export type PreviewItem =
@@ -116,6 +118,17 @@ export function computePreview(
     }
   };
   /** Block widgets may only replace ranges made of complete lines. */
+  /** Offers the code of a block for copying, from the end of its first line. */
+  const copyButton = (node: SyntaxNode) => {
+    // Inside a quote or a list the code comes in pieces, without the markers.
+    const code = node
+      .getChildren('CodeText')
+      .map((part) => doc.sliceString(part.from, part.to))
+      .join('');
+    if (code.trim() === '') return;
+    const pos = doc.lineAt(node.from).to;
+    items.push({ type: 'widget', from: pos, to: pos, widget: { kind: 'copy', code } });
+  };
   const wholeLines = (node: { from: number; to: number }) =>
     doc.lineAt(node.from).from === node.from && doc.lineAt(node.to).to === node.to;
   /** End of the run of spaces and tabs that starts at `pos`, within its line. */
@@ -283,11 +296,13 @@ export function computePreview(
             return false;
           }
           classLines(ref.from, ref.to, 'cm-md-codeblock');
+          copyButton(ref.node);
           return;
         }
 
         case 'CodeBlock':
           classLines(ref.from, ref.to, 'cm-md-codeblock');
+          copyButton(ref.node);
           return;
 
         case 'Table': {

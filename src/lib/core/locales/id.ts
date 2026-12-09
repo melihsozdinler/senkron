@@ -119,6 +119,8 @@ export const locale: Locale = {
     'tree.confirmTrashFolder': 'Pindahkan folder “{name}” beserta semua isinya ke tempat sampah?',
     'export.docx': 'Dokumen Word…',
     'export.docxHint': 'Untuk Word, Pages, atau Google Dokumen',
+    'preview.copyCode': 'Salin',
+    'preview.copied': 'Tersalin',
     'language.label': 'Bahasa',
     'sidebar.tabFiles': 'File',
     'sidebar.tabOutline': 'Kerangka',

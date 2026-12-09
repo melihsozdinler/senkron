@@ -282,11 +282,59 @@ describe('rules and code blocks', () => {
   it('leaves Markdown inside code alone', () => {
     const result = preview('```\n# not a heading *x*\n```');
     expect(result.hidden).toEqual([]);
-    expect(result.widgets).toEqual([]);
+    expect(result.widgets).toEqual([{ kind: 'copy', code: '# not a heading *x*', replaces: '' }]);
   });
 
   it('styles indented code blocks', () => {
     expect(preview('text\n\n    code').lines).toEqual([['cm-md-codeblock', '    code']]);
+  });
+
+  it('offers the code for copying from the end of the first line', () => {
+    const source = '```js\nlet a = 1;\n\n  b\n```';
+    const [item] = preview(source).items.filter((i) => i.type === 'widget');
+    expect(item).toEqual({
+      type: 'widget',
+      from: 5,
+      to: 5,
+      widget: { kind: 'copy', code: 'let a = 1;\n\n  b' }
+    });
+  });
+
+  it('keeps the offer while the cursor is in the block', () => {
+    expect(preview('```\nco|de\n```').widgets).toEqual([
+      { kind: 'copy', code: 'code', replaces: '' }
+    ]);
+  });
+
+  it('copies the code without quote markers or list indentation', () => {
+    expect(preview('> ```\n> q1\n> q2\n> ```').widgets).toEqual([
+      { kind: 'copy', code: 'q1\nq2', replaces: '' }
+    ]);
+    expect(preview('- item\n\n  ```\n  l1\n  l2\n  ```').widgets).toContainEqual({
+      kind: 'copy',
+      code: 'l1\nl2',
+      replaces: ''
+    });
+  });
+
+  it('copies indented code without its indentation', () => {
+    expect(preview('text\n\n    one\n      two').widgets).toEqual([
+      { kind: 'copy', code: 'one\n  two', replaces: '' }
+    ]);
+  });
+
+  it('offers nothing for a block without code', () => {
+    expect(preview('```\n```').widgets).toEqual([]);
+    expect(preview('```\n\n```').widgets).toEqual([]);
+  });
+
+  it('leaves a drawn diagram to its own widget and offers its source while it is edited', () => {
+    expect(preview('text\n\n```mermaid\ngraph TD\n```').widgets.map((w) => w.kind)).toEqual([
+      'mermaid'
+    ]);
+    expect(preview('```mermaid\ngra|ph TD\n```').widgets).toEqual([
+      { kind: 'copy', code: 'graph TD', replaces: '' }
+    ]);
   });
 });
 
@@ -345,17 +393,18 @@ describe('diagrams', () => {
 
   it('shows the source as a code block while the cursor is inside', () => {
     const result = preview('```mermaid\ngraph TD\n  A --|> B\n```');
-    expect(result.widgets).toEqual([]);
+    expect(result.widgets.map((w) => w.kind)).toEqual(['copy']);
     expect(result.lines).toHaveLength(4);
   });
 
   it('leaves other languages and empty diagrams as code', () => {
-    expect(preview('```js\ngraph TD\n```').widgets).toEqual([]);
+    expect(preview('```js\ngraph TD\n```').widgets.map((w) => w.kind)).toEqual(['copy']);
     expect(preview('```mermaid\n```').widgets).toEqual([]);
   });
 
   it('does not replace a diagram nested in a quote', () => {
-    expect(preview('> ```mermaid\n> graph TD\n> ```').widgets).toEqual([]);
+    const kinds = preview('> ```mermaid\n> graph TD\n> ```').widgets.map((w) => w.kind);
+    expect(kinds).toEqual(['copy']);
   });
 });
 

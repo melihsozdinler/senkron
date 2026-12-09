@@ -121,6 +121,8 @@ export const locale: Locale = {
       'Μετακίνηση του φακέλου «{name}» και όλων των περιεχομένων του στον κάδο;',
     'export.docx': 'Έγγραφο Word…',
     'export.docxHint': 'Για Word, Pages ή Έγγραφα Google',
+    'preview.copyCode': 'Αντιγραφή',
+    'preview.copied': 'Αντιγράφηκε',
     'language.label': 'Γλώσσα',
     'sidebar.tabFiles': 'Αρχεία',
     'sidebar.tabOutline': 'Διάρθρωση',

@@ -9,6 +9,7 @@ import { buildDecorations, livePreview } from './extension';
 import {
   BulletWidget,
   CheckboxWidget,
+  CopyWidget,
   ImageWidget,
   MathWidget,
   MermaidWidget,
@@ -67,6 +68,21 @@ describe('buildDecorations', () => {
     expect(image?.widget).toMatchObject({ url: 'asset://pic.png', alt: 'alt' });
     expect(DOC.slice(image?.from, image?.to)).toBe('![alt](pic.png)');
     expect(resolveImage).toHaveBeenCalledWith('pic.png');
+  });
+
+  it('puts a copy button on code blocks only when the text can be copied', () => {
+    const doc = 'text\n\n```js\nlet a = 1;\n```';
+    const state = EditorState.create({ doc, extensions: [markdownSupport()] });
+    const resolveImage = () => null;
+    const copyText = vi.fn(async () => {});
+
+    const found = describeSet(buildDecorations(state, { resolveImage, copyText }));
+    const button = found.find((d) => d.widget instanceof CopyWidget);
+    expect(button).toMatchObject({ from: 11, to: 11, widget: { code: 'let a = 1;' } });
+
+    const without = describeSet(buildDecorations(state, { resolveImage }));
+    expect(without.some((d) => d.widget instanceof CopyWidget)).toBe(false);
+    expect(without).toHaveLength(found.length - 1);
   });
 
   it('places the image after its source while the cursor is on it', () => {

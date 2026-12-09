@@ -120,6 +120,8 @@ export const locale: Locale = {
     'tree.confirmTrashFolder': 'پوشهٔ «{name}» و هرچه در آن است به سطل زباله منتقل شود؟',
     'export.docx': 'سند Word…',
     'export.docxHint': 'برای Word، Pages یا Google Docs',
+    'preview.copyCode': 'کپی',
+    'preview.copied': 'کپی شد',
     'language.label': 'زبان',
     'sidebar.tabFiles': 'فایل‌ها',
     'sidebar.tabOutline': 'فهرست',

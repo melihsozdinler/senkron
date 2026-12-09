@@ -36,6 +36,8 @@
     canEditImage?: (target: string) => boolean;
     /** Opens the image tools; resolves to the new target, or null when nothing changed. */
     onimageedit?: (target: string) => Promise<string | null>;
+    /** Puts the code of a code block on the clipboard. */
+    oncopycode?: (text: string) => Promise<void>;
   }
 
   let {
@@ -50,7 +52,8 @@
     oncursor,
     onimages,
     canEditImage,
-    onimageedit
+    onimageedit,
+    oncopycode
   }: Props = $props();
 
   let host: HTMLDivElement;
@@ -66,7 +69,8 @@
       ? livePreview({
           resolveImage: (target) => resolveImage(target),
           canEditImage: (target) => canEditImage?.(target) ?? false,
-          editImage: async (target) => (await onimageedit?.(target)) ?? null
+          editImage: async (target) => (await onimageedit?.(target)) ?? null,
+          copyText: async (text) => oncopycode?.(text)
         })
       : [];
   const phrasesFor = () => EditorState.phrases.of(editorPhrases(i18n.language));

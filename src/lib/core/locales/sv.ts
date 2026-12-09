@@ -119,6 +119,8 @@ export const locale: Locale = {
     'tree.confirmTrashFolder': 'Flytta mappen ”{name}” och allt i den till papperskorgen?',
     'export.docx': 'Word-dokument…',
     'export.docxHint': 'För Word, Pages eller Google Docs',
+    'preview.copyCode': 'Kopiera',
+    'preview.copied': 'Kopierat',
     'language.label': 'Språk',
     'sidebar.tabFiles': 'Filer',
     'sidebar.tabOutline': 'Disposition',

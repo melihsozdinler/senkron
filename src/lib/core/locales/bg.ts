@@ -120,6 +120,8 @@ export const locale: Locale = {
     'tree.confirmTrashFolder': 'Да се премести ли папката „{name}“ с всичко в нея в кошчето?',
     'export.docx': 'Документ на Word…',
     'export.docxHint': 'За Word, Pages или Google Документи',
+    'preview.copyCode': 'Копиране',
+    'preview.copied': 'Копирано',
     'language.label': 'Език',
     'sidebar.tabFiles': 'Файлове',
     'sidebar.tabOutline': 'Структура',

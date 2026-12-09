@@ -120,6 +120,8 @@ export const locale: Locale = {
     'tree.confirmTrashFolder': 'De map ‘{name}’ met alles erin naar de prullenbak verplaatsen?',
     'export.docx': 'Word-document…',
     'export.docxHint': 'Voor Word, Pages of Google Docs',
+    'preview.copyCode': 'Kopiëren',
+    'preview.copied': 'Gekopieerd',
     'language.label': 'Taal',
     'sidebar.tabFiles': 'Bestanden',
     'sidebar.tabOutline': 'Overzicht',

@@ -6,6 +6,7 @@ import { refreshPreview } from './refresh';
 import {
   BulletWidget,
   CheckboxWidget,
+  CopyWidget,
   ImageWidget,
   MathWidget,
   MermaidWidget,
@@ -20,11 +21,13 @@ export interface PreviewContext {
   canEditImage?: (target: string) => boolean;
   /** Opens the image tools; resolves to the new target, or null when nothing changed. */
   editImage?: (target: string) => Promise<string | null>;
+  /** Puts text on the clipboard; without it code blocks get no copy button. */
+  copyText?: (text: string) => Promise<void>;
 }
 
 const hidden = Decoration.replace({});
 
-function toWidget(spec: PreviewWidget, context: PreviewContext): WidgetType {
+function toWidget(spec: PreviewWidget, context: PreviewContext): WidgetType | null {
   switch (spec.kind) {
     case 'image':
       return new ImageWidget(
@@ -43,12 +46,14 @@ function toWidget(spec: PreviewWidget, context: PreviewContext): WidgetType {
       return new MathWidget(spec.tex, spec.display);
     case 'mermaid':
       return new MermaidWidget(spec.code);
+    case 'copy':
+      return context.copyText ? new CopyWidget(spec.code, context.copyText) : null;
     case 'table':
       return new TableWidget(spec.table);
   }
 }
 
-function toDecoration(item: PreviewItem, context: PreviewContext): Range<Decoration> {
+function toDecoration(item: PreviewItem, context: PreviewContext): Range<Decoration> | null {
   switch (item.type) {
     case 'hide':
       return hidden.range(item.from, item.to);
@@ -58,6 +63,7 @@ function toDecoration(item: PreviewItem, context: PreviewContext): Range<Decorat
       return Decoration.mark({ class: item.class }).range(item.from, item.to);
     case 'widget': {
       const widget = toWidget(item.widget, context);
+      if (widget === null) return null;
       return item.from === item.to
         ? Decoration.widget({ widget, side: 1 }).range(item.to)
         : Decoration.replace({ widget, block: item.block }).range(item.from, item.to);
@@ -65,11 +71,11 @@ function toDecoration(item: PreviewItem, context: PreviewContext): Range<Decorat
   }
 }
 
+const decorate = (items: PreviewItem[], context: PreviewContext): Range<Decoration>[] =>
+  items.map((item) => toDecoration(item, context)).filter((range) => range !== null);
+
 export function buildDecorations(state: EditorState, context: PreviewContext): DecorationSet {
-  return Decoration.set(
-    computePreview(state).map((item) => toDecoration(item, context)),
-    true
-  );
+  return Decoration.set(decorate(computePreview(state), context), true);
 }
 
 /**
@@ -90,7 +96,7 @@ function moveSelection(
       filterFrom: region.from,
       filterTo: region.to,
       filter: (from, to) => from < region.from || to > region.to,
-      add: computePreview(after, region).map((item) => toDecoration(item, context)),
+      add: decorate(computePreview(after, region), context),
       sort: true
     });
   }

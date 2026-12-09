@@ -539,6 +539,17 @@
     };
   });
 
+  /** Copies the code of a code block; the button on the block says when it is done. */
+  async function copyCode(text: string) {
+    try {
+      await platform.copyText(text);
+      workspace.dismissError();
+    } catch (error) {
+      workspace.report(error);
+      throw error;
+    }
+  }
+
   /** Copies the Markdown exactly as written. */
   async function copySource() {
     const doc = workspace.doc;
@@ -889,6 +900,7 @@
           onimages={addImages}
           {canEditImage}
           onimageedit={editImage}
+          oncopycode={copyCode}
         />
         {#if comparison}
           <DiffView

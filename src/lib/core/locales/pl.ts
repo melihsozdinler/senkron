@@ -126,6 +126,8 @@ export const locale: Locale = {
     'tree.confirmTrashFolder': 'Przenieść folder „{name}” i całą jego zawartość do kosza?',
     'export.docx': 'Dokument Word…',
     'export.docxHint': 'Dla Worda, Pages lub Dokumentów Google',
+    'preview.copyCode': 'Kopiuj',
+    'preview.copied': 'Skopiowano',
     'language.label': 'Język',
     'sidebar.tabFiles': 'Pliki',
     'sidebar.tabOutline': 'Konspekt',

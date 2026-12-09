@@ -126,6 +126,8 @@ export const locale: Locale = {
     'tree.confirmTrashFolder': 'Перемістити папку «{name}» з усім вмістом у кошик?',
     'export.docx': 'Документ Word…',
     'export.docxHint': 'Для Word, Pages або Google Документів',
+    'preview.copyCode': 'Копіювати',
+    'preview.copied': 'Скопійовано',
     'language.label': 'Мова',
     'sidebar.tabFiles': 'Файли',
     'sidebar.tabOutline': 'Структура',

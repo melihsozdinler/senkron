@@ -121,6 +121,8 @@ export const locale: Locale = {
       'Den Ordner „{name}“ mit seinem gesamten Inhalt in den Papierkorb legen?',
     'export.docx': 'Word-Dokument…',
     'export.docxHint': 'Für Word, Pages oder Google Docs',
+    'preview.copyCode': 'Kopieren',
+    'preview.copied': 'Kopiert',
     'language.label': 'Sprache',
     'sidebar.tabFiles': 'Dateien',
     'sidebar.tabOutline': 'Gliederung',

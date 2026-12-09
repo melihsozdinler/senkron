@@ -120,6 +120,8 @@ export const locale: Locale = {
     'tree.confirmTrashFolder': 'Chuyển thư mục “{name}” và mọi thứ bên trong vào thùng rác?',
     'export.docx': 'Tài liệu Word…',
     'export.docxHint': 'Dùng cho Word, Pages hoặc Google Tài liệu',
+    'preview.copyCode': 'Sao chép',
+    'preview.copied': 'Đã sao chép',
     'language.label': 'Ngôn ngữ',
     'sidebar.tabFiles': 'Tệp',
     'sidebar.tabOutline': 'Dàn ý',

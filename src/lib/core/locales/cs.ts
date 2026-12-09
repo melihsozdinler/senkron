@@ -123,6 +123,8 @@ export const locale: Locale = {
     'tree.confirmTrashFolder': 'Přesunout složku „{name}“ a vše, co obsahuje, do koše?',
     'export.docx': 'Dokument Word…',
     'export.docxHint': 'Pro Word, Pages nebo Dokumenty Google',
+    'preview.copyCode': 'Kopírovat',
+    'preview.copied': 'Zkopírováno',
     'language.label': 'Jazyk',
     'sidebar.tabFiles': 'Soubory',
     'sidebar.tabOutline': 'Osnova',

@@ -11,6 +11,7 @@
     onimages?: (files: File[]) => Promise<string[]>;
     canEditImage?: (target: string) => boolean;
     onimageedit?: (target: string) => Promise<string | null>;
+    oncopycode?: (text: string) => Promise<void>;
     resolveImage: (target: string) => string | null;
     onchange: (text: string) => void;
   }
@@ -27,12 +28,15 @@
     oncursor,
     onimages,
     canEditImage,
-    onimageedit
+    onimageedit,
+    oncopycode
   }: Props = $props();
 
   /** Stands in for pressing "Edit image" on the image with this target. */
   let editTarget = $state('pic.png');
   let edited = $state('');
+  /** How pressing "Copy" on a code block ended. */
+  let copied = $state('');
 
   let went = $state(-1);
   let inserted = $state('');
@@ -71,4 +75,15 @@
   onclick={async () => (edited = String(await onimageedit?.(editTarget)))}
 >
   Edit image in editor
+</button>
+<button
+  type="button"
+  data-copied={copied}
+  onclick={() =>
+    oncopycode?.('let a = 1;').then(
+      () => (copied = 'yes'),
+      () => (copied = 'failed')
+    )}
+>
+  Copy code in editor
 </button>

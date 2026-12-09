@@ -123,6 +123,8 @@ export const locale: Locale = {
     'tree.confirmTrashFolder': 'Perkelti aplanką „{name}“ ir viską, kas jame yra, į šiukšlinę?',
     'export.docx': 'Word dokumentas…',
     'export.docxHint': 'Skirta Word, Pages arba Google dokumentams',
+    'preview.copyCode': 'Kopijuoti',
+    'preview.copied': 'Nukopijuota',
     'language.label': 'Kalba',
     'sidebar.tabFiles': 'Failai',
     'sidebar.tabOutline': 'Struktūra',

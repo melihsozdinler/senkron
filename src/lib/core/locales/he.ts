@@ -119,6 +119,8 @@ export const locale: Locale = {
     'tree.confirmTrashFolder': 'להעביר את התיקייה "{name}" וכל מה שבתוכה לאשפה?',
     'export.docx': 'מסמך Word…',
     'export.docxHint': 'עבור Word, Pages או Google Docs',
+    'preview.copyCode': 'העתקה',
+    'preview.copied': 'הועתק',
     'language.label': 'שפה',
     'sidebar.tabFiles': 'קבצים',
     'sidebar.tabOutline': 'מתאר',

@@ -606,6 +606,32 @@ describe('App', () => {
     });
   });
 
+  describe('copying a code block', () => {
+    const copyButton = () => screen.getByRole('button', { name: 'Copy code in editor' });
+    const start = async () => {
+      const platform = new MemoryPlatform({ '/w/a.md': 'text\n' }, { file: '/w/a.md' });
+      render(App, { platform });
+      await click('Open File');
+      await waitFor(() => expect(editor().value).toBe('text\n'));
+      return platform;
+    };
+
+    it('puts the code on the clipboard as plain text', async () => {
+      const platform = await start();
+      await fireEvent.click(copyButton());
+      await waitFor(() => expect(copyButton().dataset.copied).toBe('yes'));
+      expect(platform.clipboard).toEqual({ html: null, text: 'let a = 1;' });
+    });
+
+    it('reports a clipboard that cannot be written and tells the editor', async () => {
+      const platform = await start();
+      platform.failNext = 'clipboard is busy';
+      await fireEvent.click(copyButton());
+      expect(await screen.findByRole('alert')).toHaveTextContent('clipboard is busy');
+      await waitFor(() => expect(copyButton().dataset.copied).toBe('failed'));
+    });
+  });
+
   describe('language', () => {
     const picker = () => screen.getByTestId('language') as HTMLSelectElement;
 
