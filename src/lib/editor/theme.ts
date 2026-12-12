@@ -16,9 +16,11 @@ export const editorTheme = EditorView.theme({
     overflow: 'auto'
   },
   '.cm-content': {
-    maxWidth: '46rem',
+    // The side margins are kept outside the content: the editor draws a selection
+    // as wide as the content, and it should not reach past a code block.
+    maxWidth: 'min(43rem, calc(100% - 3rem))',
     margin: '0 auto',
-    padding: '2rem 1.5rem 40vh',
+    padding: '2rem 0 40vh',
     caretColor: 'var(--accent)'
   },
   '.cm-cursor': { borderLeftColor: 'var(--accent)' },
@@ -101,6 +103,9 @@ export const editorTheme = EditorView.theme({
     paddingLeft: '0.9em',
     paddingRight: '0.9em'
   },
+  '.cm-md-code-info': { color: 'var(--text-muted)', fontSize: '0.85em' },
+  // The line of a hidden closing fence.
+  '.cm-md-codeblock-end': { lineHeight: '0.7' },
   // The copy button sits on the end of the block's first line.
   '.cm-md-codeblock:has(.cm-md-copy)': { position: 'relative' },
   '.cm-md-copy': {

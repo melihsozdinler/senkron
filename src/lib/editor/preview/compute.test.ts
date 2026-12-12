@@ -269,18 +269,41 @@ describe('rules and code blocks', () => {
     expect(preview('a\n\n--|-\n\nb').widgets).toEqual([]);
   });
 
-  it('styles every line of a fenced code block and hides nothing in it', () => {
-    const result = preview('```js\nconst a = `x`;\n```');
+  it('styles every line of a fenced code block and shows its source under the cursor', () => {
+    const result = preview('```js\nconst a = `x`;|\n```');
     expect(result.lines).toEqual([
       ['cm-md-codeblock', '```js'],
       ['cm-md-codeblock', 'const a = `x`;'],
       ['cm-md-codeblock', '```']
     ]);
     expect(result.hidden).toEqual([]);
+    expect(result.marks).toEqual([]);
+  });
+
+  it('hides the fences away from the cursor and keeps the language as a label', () => {
+    const result = preview('```js\nconst a = `x`;\n```\n\ntext|');
+    expect(result.hidden).toEqual(['```', '```']);
+    expect(result.marks).toEqual([['cm-md-code-info', 'js']]);
+    expect(result.lines).toEqual([
+      ['cm-md-codeblock', '```js'],
+      ['cm-md-codeblock', 'const a = `x`;'],
+      ['cm-md-codeblock', '```'],
+      ['cm-md-codeblock-end', '```']
+    ]);
+  });
+
+  it('hides longer fences, fences in a quote, and a fence that is never closed', () => {
+    expect(preview('````\n```\n````\n\ntext|').hidden).toEqual(['````', '````']);
+    expect(preview('> ```\n> q\n> ```\n\ntext|').hidden).toEqual(
+      expect.arrayContaining(['```', '```'])
+    );
+    const open = preview('text|\n\n```\ncode');
+    expect(open.hidden).toEqual(['```']);
+    expect(open.lines.map(([cls]) => cls)).not.toContain('cm-md-codeblock-end');
   });
 
   it('leaves Markdown inside code alone', () => {
-    const result = preview('```\n# not a heading *x*\n```');
+    const result = preview('```\n# not a heading *x*|\n```');
     expect(result.hidden).toEqual([]);
     expect(result.widgets).toEqual([{ kind: 'copy', code: '# not a heading *x*', replaces: '' }]);
   });

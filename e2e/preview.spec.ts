@@ -167,7 +167,7 @@ test('a code block is copied with its button, without its fences', async ({
   const copy = page.getByRole('button', { name: 'Copy', exact: true });
   await expect(copy).toHaveCount(1);
   // The button sits inside the block, at the end of its first line.
-  const block = await line(page, '```js').boundingBox();
+  const block = await page.locator('.cm-md-codeblock').first().boundingBox();
   const button = await copy.boundingBox();
   expect(button!.y).toBeGreaterThanOrEqual(block!.y);
   expect(button!.x + button!.width).toBeLessThanOrEqual(block!.x + block!.width);
@@ -210,4 +210,44 @@ test('a selection stays visible inside code', async ({ page }) => {
   expect(await alpha('.cm-md-codeblock')).toBeLessThan(0.2);
   expect(await alpha('.cm-md-code')).toBeLessThan(0.2);
   expect(await alpha('.cm-md-codeblock')).toBeGreaterThan(0);
+});
+
+test('code fences are hidden until the block is edited', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Blank document' }).click();
+  await editor(page).click();
+  await page.keyboard.insertText('Intro\n\n```js\nlet a = 1;\n```\n\nAfter');
+
+  const lines = page.locator('.cm-md-codeblock');
+  await expect(lines).toHaveText(['jsCopy', 'let a = 1;', '']);
+  await expect(page.locator('.cm-md-code-info')).toHaveText('js');
+  // The closing line stays as a thin edge of the block.
+  const code = await lines.nth(1).boundingBox();
+  const end = await lines.nth(2).boundingBox();
+  expect(end!.height).toBeGreaterThan(4);
+  expect(end!.height).toBeLessThan(code!.height * 0.8);
+
+  await line(page, 'let a = 1;').click();
+  await expect(lines).toHaveText(['```jsCopy', 'let a = 1;', '```']);
+  await line(page, 'After').click();
+  await expect(lines).toHaveText(['jsCopy', 'let a = 1;', '']);
+});
+
+test('a selection does not reach past the code block it is in', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Blank document' }).click();
+  await editor(page).click();
+  await page.keyboard.insertText('Intro\n\n```\none\ntwo\nthree\n```\n\nAfter');
+  await line(page, 'one').click();
+  await page.keyboard.press('Shift+ArrowDown');
+  await page.keyboard.press('Shift+ArrowDown');
+
+  const block = await page.locator('.cm-md-codeblock').first().boundingBox();
+  const drawn = page.locator('.cm-selectionBackground');
+  await expect(drawn.first()).toBeVisible();
+  for (const part of await drawn.all()) {
+    const box = await part.boundingBox();
+    expect(box!.x).toBeGreaterThanOrEqual(block!.x - 0.5);
+    expect(box!.x + box!.width).toBeLessThanOrEqual(block!.x + block!.width + 0.5);
+  }
 });

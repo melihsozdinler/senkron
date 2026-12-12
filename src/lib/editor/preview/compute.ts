@@ -129,6 +129,18 @@ export function computePreview(
     const pos = doc.lineAt(node.from).to;
     items.push({ type: 'widget', from: pos, to: pos, widget: { kind: 'copy', code } });
   };
+  /** Hides the fences of a code block, leaving its language as a quiet label. */
+  const hideFences = (node: SyntaxNode) => {
+    const fences = node.getChildren('CodeMark');
+    const info = node.getChild('CodeInfo');
+    hide(fences[0].from, fences[0].to);
+    if (info) mark(info.from, info.to, 'cm-md-code-info');
+    if (fences.length < 2) return;
+    // The closing line is left empty, so it is drawn as a thin edge of the block.
+    const closing = fences[fences.length - 1];
+    hide(closing.from, closing.to);
+    items.push({ type: 'line', pos: doc.lineAt(closing.from).from, class: 'cm-md-codeblock-end' });
+  };
   const wholeLines = (node: { from: number; to: number }) =>
     doc.lineAt(node.from).from === node.from && doc.lineAt(node.to).to === node.to;
   /** End of the run of spaces and tabs that starts at `pos`, within its line. */
@@ -297,6 +309,7 @@ export function computePreview(
           }
           classLines(ref.from, ref.to, 'cm-md-codeblock');
           copyButton(ref.node);
+          if (!nodeActive(ref.node)) hideFences(ref.node);
           return;
         }
 
