@@ -32,6 +32,55 @@ describe('FileTree', () => {
     expect(selected).toHaveLength(1);
   });
 
+  describe('folders', () => {
+    const folder = (name: string) =>
+      screen.getByText(name).closest('li[role="treeitem"]') as HTMLElement;
+    /** What the browser does when a folder's row is pressed. */
+    const toggle = (name: string, open: boolean) => {
+      const details = folder(name).querySelector('details') as HTMLDetailsElement;
+      details.open = open;
+      return fireEvent(details, new Event('toggle'));
+    };
+
+    it('shows every folder open, and says so', () => {
+      render(FileTree, { entries, activePath: null, onopen: vi.fn() });
+      expect(folder('notes')).toHaveAttribute('aria-expanded', 'true');
+      expect(folder('deep')).toHaveAttribute('aria-expanded', 'true');
+      expect(folder('notes').querySelector('details')).toHaveAttribute('open');
+      // A file can be neither open nor closed.
+      const file = screen.getByRole('button', { name: 'a.md' }).closest('li') as HTMLElement;
+      expect(file).not.toHaveAttribute('aria-expanded');
+    });
+
+    it('closes and opens a folder without touching the others', async () => {
+      render(FileTree, { entries, activePath: null, onopen: vi.fn() });
+      await toggle('deep', false);
+      expect(folder('deep')).toHaveAttribute('aria-expanded', 'false');
+      expect(folder('notes')).toHaveAttribute('aria-expanded', 'true');
+      await toggle('deep', true);
+      expect(folder('deep')).toHaveAttribute('aria-expanded', 'true');
+    });
+
+    it('keeps a folder closed when the tree is listed again', async () => {
+      const view = render(FileTree, { entries, activePath: null, onopen: vi.fn() });
+      await toggle('notes', false);
+      await view.rerender({
+        entries: buildTree('/w', ['/w/a.md', '/w/notes/b.md', '/w/notes/new.md', '/w/z/y.md'])
+      });
+      expect(folder('notes')).toHaveAttribute('aria-expanded', 'false');
+      expect(folder('notes').querySelector('details')).not.toHaveAttribute('open');
+      expect(folder('z')).toHaveAttribute('aria-expanded', 'true');
+    });
+
+    it('draws a folder and a file differently', () => {
+      render(FileTree, { entries, activePath: null, onopen: vi.fn() });
+      const icon = (row: Element | null) => row?.querySelector('.kind path')?.getAttribute('d');
+      const dir = icon(folder('notes').querySelector('summary'));
+      expect(dir).toBeTruthy();
+      expect(icon(screen.getByRole('button', { name: 'a.md' }))).not.toBe(dir);
+    });
+  });
+
   it('renders nothing for an empty list', () => {
     render(FileTree, { entries: [], activePath: null, onopen: vi.fn() });
     expect(screen.queryByRole('button')).toBeNull();

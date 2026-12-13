@@ -78,7 +78,8 @@ test('the open document keeps its text when it is renamed', async ({ page }) => 
 
 test('a folder is renamed with everything in it', async ({ page }) => {
   await openFolder(page);
-  await tree(page).getByText('notes', { exact: true }).focus();
+  // The row of the folder takes the focus, as it does when tabbing through the tree.
+  await tree(page).locator('summary', { hasText: 'notes' }).focus();
   await page.keyboard.press('F2');
   await name(page, 'Rename', 'archive', 'Rename');
   await expect(tree(page).getByText('archive', { exact: true })).toBeVisible();
@@ -124,4 +125,34 @@ test('a document goes to the trash from a right click, after asking', async ({ p
   await expect(file(page, 'Rich.md')).toHaveCount(0);
   await expect(editor(page)).toHaveCount(0);
   expect(await page.evaluate(() => window.__senkronFake!.trashed)).toEqual(['/demo/Rich.md']);
+});
+
+test('folders close and open, and files line up under them', async ({ page }) => {
+  await openFolder(page);
+  const notes = tree(page).getByRole('treeitem').filter({ hasText: 'notes' }).first();
+  const row = tree(page).getByText('notes', { exact: true });
+  await expect(notes).toHaveAttribute('aria-expanded', 'true');
+  await expect(file(page, 'Ideas.md')).toBeVisible();
+
+  // A file inside the folder is drawn further in than a file beside it.
+  const inside = await file(page, 'Ideas.md').locator('.name').boundingBox();
+  const beside = await file(page, 'Welcome.md').locator('.name').boundingBox();
+  const folder = await row.boundingBox();
+  expect(inside!.x).toBeGreaterThan(beside!.x + 8);
+  expect(beside!.x).toBeCloseTo(folder!.x, 0);
+
+  await row.click();
+  await expect(notes).toHaveAttribute('aria-expanded', 'false');
+  await expect(file(page, 'Ideas.md')).toBeHidden();
+  await expect(file(page, 'Welcome.md')).toBeVisible();
+
+  // Listing the folder again leaves it closed.
+  await act(page, 'Welcome.md', 'Rename');
+  await page.getByRole('dialog').getByRole('textbox').fill('Hello');
+  await page.keyboard.press('Enter');
+  await expect(file(page, 'Hello.md')).toBeVisible();
+  await expect(notes).toHaveAttribute('aria-expanded', 'false');
+
+  await row.click();
+  await expect(file(page, 'Ideas.md')).toBeVisible();
 });

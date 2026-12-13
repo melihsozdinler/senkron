@@ -23,7 +23,7 @@ A free, open-source, local-first Markdown editor for the desktop. No accounts, n
 
 - **Start page** with suggested and recent documents. Suggestions are ranked on this computer from your own history: how often and how lately a document was opened, what you usually open after the current one, and whether it is in the open workspace. Nothing is sent anywhere.
 - **Workspaces.** Every folder you open is remembered with the document it was last showing. Switch between them from the sidebar, or create a new workspace folder and start writing in it.
-- **File browser** in the sidebar, with a filter box. Create documents and folders, rename them, or move them to the trash: from the button on each row, a right click, or `F2` to rename. A name that is taken is never replaced, the open document follows a rename, and what you remove goes to the system trash, where it can be restored.
+- **File browser** in the sidebar, drawn as a tree with a filter box: folders open and close with a click, and files sit under their folder. Create documents and folders, rename them, or move them to the trash: from the button on each row, a right click, or `F2` to rename. A name that is taken is never replaced, the open document follows a rename, and what you remove goes to the system trash, where it can be restored.
 - **Quick open** (`Cmd/Ctrl+P`): jump to any file in the folder by typing a few letters.
 - **Search across the folder** (`Cmd/Ctrl+Shift+F`), case-insensitive, including Turkish letters (`İ`/`ı`).
 - **Outline** of the document's headings that follows the cursor.
@@ -109,7 +109,7 @@ Masaüstü için ücretsiz, açık kaynaklı, dosyalarınızı kendi bilgisayar�
 
 - **Başlangıç sayfası**, önerilen ve son açılan belgelerle. Öneriler bu bilgisayarda, kendi geçmişinizden sıralanır: belgenin ne sıklıkla ve ne kadar yakın zamanda açıldığı, şu anki belgeden sonra genellikle hangisini açtığınız ve açık çalışma alanında olup olmadığı. Hiçbir şey dışarı gönderilmez.
 - **Çalışma alanları.** Açtığınız her klasör, en son gösterdiği belgeyle birlikte hatırlanır. Kenar çubuğundan aralarında geçiş yapabilir ya da yeni bir çalışma alanı klasörü oluşturup yazmaya başlayabilirsiniz.
-- **Dosya gezgini** kenar çubuğunda, süzme kutusuyla. Belge ve klasör oluşturun, yeniden adlandırın ya da çöp kutusuna taşıyın: her satırdaki düğmeden, sağ tıklamayla ya da yeniden adlandırmak için `F2` ile. Kullanılan bir adın üzerine asla yazılmaz, açık belge yeni adını izler ve kaldırdığınız şey sistemin çöp kutusuna gider; oradan geri alınabilir.
+- **Dosya gezgini** kenar çubuğunda, süzme kutusuyla ve ağaç görünümünde: klasörler tıklayınca açılıp kapanır, dosyalar klasörlerinin altında durur. Belge ve klasör oluşturun, yeniden adlandırın ya da çöp kutusuna taşıyın: her satırdaki düğmeden, sağ tıklamayla ya da yeniden adlandırmak için `F2` ile. Kullanılan bir adın üzerine asla yazılmaz, açık belge yeni adını izler ve kaldırdığınız şey sistemin çöp kutusuna gider; oradan geri alınabilir.
 - **Hızlı aç** (`Cmd/Ctrl+P`): birkaç harf yazarak klasördeki herhangi bir dosyaya atlayın.
 - **Klasörde arama** (`Cmd/Ctrl+Shift+F`): büyük/küçük harf ayırmaz, Türkçe harfleri (`İ`/`ı`) doğru eşler.
 - **Belge taslağı**: başlıkların listesi imleci izler.

@@ -11,6 +11,7 @@
 
 <script lang="ts">
   import { getContext, setContext, tick } from 'svelte';
+  import { SvelteSet } from 'svelte/reactivity';
   import type { FileEntry } from '$lib/core/tree';
   import { t } from '$lib/state/i18n.svelte';
   import FileTree from './FileTree.svelte';
@@ -27,11 +28,24 @@
 
   let { entries, activePath, onopen, onaction, depth = 0 }: Props = $props();
 
+  interface Shared {
+    /** The entry whose menu is open. */
+    path: string | null;
+    /** The folders that were closed; every other folder is shown open. */
+    closed: SvelteSet<string>;
+  }
+
   // One menu at most is open in the whole tree, so its state is shared by every level.
-  const inherited = getContext<{ path: string | null } | undefined>(MENU);
-  const own = $state<{ path: string | null }>({ path: null });
+  // So is which folders are closed, which then survives the tree being listed again.
+  const inherited = getContext<Shared | undefined>(MENU);
+  const own = $state<Shared>({ path: null, closed: new SvelteSet() });
   const menu = inherited ?? own;
   if (!inherited) setContext(MENU, own);
+
+  function ontoggle(event: Event, entry: FileEntry) {
+    if ((event.currentTarget as HTMLDetailsElement).open) menu.closed.delete(entry.path);
+    else menu.closed.add(entry.path);
+  }
 
   let list: HTMLUListElement;
 
@@ -88,9 +102,19 @@
 
 <svelte:window onclick={onwindowclick} onkeydown={onwindowkeydown} />
 
-<ul class="tree" role={depth === 0 ? 'tree' : 'group'} bind:this={list}>
+<ul
+  class="tree"
+  class:nested={depth > 0}
+  role={depth === 0 ? 'tree' : 'group'}
+  style:--depth={depth}
+  bind:this={list}
+>
   {#each entries as entry (entry.path)}
-    <li role="treeitem" aria-selected={entry.path === activePath}>
+    <li
+      role="treeitem"
+      aria-selected={entry.path === activePath}
+      aria-expanded={entry.kind === 'dir' ? !menu.closed.has(entry.path) : undefined}
+    >
       {#if onaction}
         <button
           type="button"
@@ -122,13 +146,17 @@
         {/if}
       {/if}
       {#if entry.kind === 'dir'}
-        <details open>
+        <details
+          open={!menu.closed.has(entry.path)}
+          ontoggle={(event) => ontoggle(event, entry)}
+        >
           <summary
-            style:padding-inline-start="{0.5 + depth * 0.9}rem"
             oncontextmenu={(event) => oncontextmenu(event, entry)}
             onkeydown={(event) => onrowkeydown(event, entry)}
           >
-            {entry.name}
+            <span class="chevron"><Icon name="chevron" size={12} /></span>
+            <span class="kind"><Icon name="folder" size={15} /></span>
+            <span class="name">{entry.name}</span>
           </summary>
           <FileTree
             entries={entry.children ?? []}
@@ -143,13 +171,14 @@
           type="button"
           class="file"
           class:active={entry.path === activePath}
-          style:padding-inline-start="{1.4 + depth * 0.9}rem"
           title={entry.path}
           onclick={() => onopen(entry.path)}
           oncontextmenu={(event) => oncontextmenu(event, entry)}
           onkeydown={(event) => onrowkeydown(event, entry)}
         >
-          {entry.name}
+          <span class="chevron"></span>
+          <span class="kind"><Icon name="file" size={15} /></span>
+          <span class="name">{entry.name}</span>
         </button>
       {/if}
     </li>
@@ -162,29 +191,85 @@
     margin: 0;
     padding: 0;
   }
+  .tree {
+    --step: 1rem;
+    --inset: 0.35rem;
+  }
+  /* A line down from each open folder, under its arrow, ties its contents to it. */
+  .nested {
+    position: relative;
+  }
+  .nested::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    inset-inline-start: calc(var(--inset) + (var(--depth) - 1) * var(--step) + 0.375rem - 0.5px);
+    width: 1px;
+    background: var(--border);
+    pointer-events: none;
+  }
   li {
     position: relative;
   }
   summary,
   .file {
-    display: block;
+    display: flex;
+    align-items: center;
+    gap: 0.3rem;
     width: 100%;
     box-sizing: border-box;
     padding: 0.28rem 0.6rem;
+    padding-inline-start: calc(var(--inset) + var(--depth) * var(--step));
     border: 0;
     border-radius: 6px;
     background: none;
     color: inherit;
     font: inherit;
     text-align: start;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
     cursor: pointer;
   }
   summary {
-    color: var(--text-muted);
+    list-style: none;
     font-weight: 600;
+  }
+  summary::-webkit-details-marker {
+    display: none;
+  }
+  /* The arrow of a folder; files keep the same space so that names line up. */
+  .chevron {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 0.75rem;
+    color: var(--text-muted);
+    transition: transform 120ms;
+  }
+  details[open] > summary .chevron {
+    transform: rotate(90deg);
+  }
+  :global([dir='rtl']) details:not([open]) > summary .chevron {
+    transform: scaleX(-1);
+  }
+  .kind {
+    display: grid;
+    place-items: center;
+    flex: none;
+    color: var(--text-muted);
+  }
+  .name {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .file.active .kind {
+    color: inherit;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .chevron {
+      transition: none;
+    }
   }
   summary:hover,
   .file:hover {
