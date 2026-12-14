@@ -1,6 +1,6 @@
 [package]
 name = "senkron-core"
-version = "0.1.2"
+version = "0.1.3"
 description = "Shell-independent logic for Senkron (no Tauri dependency)"
 edition = "2024"
 license = "MIT"
