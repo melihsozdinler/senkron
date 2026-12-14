@@ -7,6 +7,7 @@ import {
   windowTitle,
   type Doc
 } from '$lib/core/document';
+import { notesPath } from '$lib/core/notes';
 import { dirname, isInside, joinPath, markdownName, movedPath } from '$lib/core/paths';
 import type { FileEntry } from '$lib/core/tree';
 import type { Platform } from '$lib/platform/port';
@@ -88,7 +89,8 @@ export class Workspace {
 
   /**
    * Renames a file or folder where it is. A document keeps a Markdown
-   * extension, so it stays in the list. The open document follows along.
+   * extension, so it stays in the list. The open document follows along,
+   * and so does the notes file of a document.
    * Resolves to the new path, or null when nothing was renamed.
    */
   async renameEntry(entry: FileEntry, name: string): Promise<string | null> {
@@ -97,18 +99,49 @@ export class Workspace {
       entry.kind === 'file' ? markdownName(name, entry.name) : name
     );
     if (to === entry.path) return null;
+    let notes: { error: unknown } | null = null;
     const renamed = await this.change(async () => {
       await this.platform.renameEntry(entry.path, to);
+      // Before the document learns its new name, so whoever follows it there
+      // finds its notes already waiting.
+      notes = await this.withNotes(entry, (path) =>
+        this.platform.renameEntry(path, notesPath(to))
+      );
       const doc = this.doc;
       const moved = doc?.path ? movedPath(doc.path, entry.path, to) : null;
       if (doc && moved !== null) doc.path = moved;
     });
+    if (renamed) this.reportNotes(notes);
     return renamed ? to : null;
   }
 
   /**
-   * Moves a file or folder to the trash after asking. The open document is
-   * put away when it goes with it. Resolves to whether it was moved.
+   * Does to the notes file of a document what was just done to the document.
+   * The document is already where it should be, so a failure here is handed
+   * back to be shown instead of undoing that.
+   */
+  private async withNotes(
+    entry: FileEntry,
+    action: (path: string) => Promise<void>
+  ): Promise<{ error: unknown } | null> {
+    if (entry.kind !== 'file') return null;
+    const path = notesPath(entry.path);
+    try {
+      if (await this.platform.fileExists(path)) await action(path);
+      return null;
+    } catch (error) {
+      return { error };
+    }
+  }
+
+  private reportNotes(failure: { error: unknown } | null): void {
+    if (failure !== null) this.error = messageOf(failure.error);
+  }
+
+  /**
+   * Moves a file or folder to the trash after asking, a document together
+   * with its notes file. The open document is put away when it goes with it.
+   * Resolves to whether it was moved.
    */
   async trashEntry(entry: FileEntry): Promise<boolean> {
     const holdsDoc = () => {
@@ -123,10 +156,14 @@ export class Workspace {
       this.error = messageOf(error);
       return false;
     }
-    return this.change(async () => {
+    let notes: { error: unknown } | null = null;
+    const trashed = await this.change(async () => {
       await this.platform.trashEntry(entry.path);
       if (holdsDoc()) this.show(null, null);
+      notes = await this.withNotes(entry, (path) => this.platform.trashEntry(path));
     });
+    if (trashed) this.reportNotes(notes);
+    return trashed;
   }
 
   /**

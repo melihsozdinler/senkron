@@ -96,6 +96,11 @@ export class MemoryPlatform implements Platform {
     this.writes.push({ path, contents });
   }
 
+  async fileExists(path: string): Promise<boolean> {
+    this.throwIfFailing();
+    return this.files.has(path) || this.binaries.has(path);
+  }
+
   async createFolder(path: string): Promise<void> {
     this.throwIfFailing();
     this.folders.add(path);

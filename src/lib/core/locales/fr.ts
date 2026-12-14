@@ -122,6 +122,22 @@ export const locale: Locale = {
     'export.docxHint': 'Pour Word, Pages ou Google Docs',
     'preview.copyCode': 'Copier',
     'preview.copied': 'Copié',
+    'sidebar.tabNotes': 'Notes',
+    'notes.placeholder': 'Écrire une note…',
+    'notes.add': 'Ajouter une note',
+    'notes.comment': 'Commenter la sélection',
+    'notes.empty':
+      'Aucune note pour l’instant. Sélectionnez du texte pour le commenter, ou écrivez une note sur l’ensemble du document.',
+    'notes.noDocument': 'Ouvrez un document pour voir ses notes.',
+    'notes.orphan': 'Le texte commenté n’est plus dans le document',
+    'notes.edit': 'Modifier',
+    'notes.delete': 'Supprimer',
+    'notes.confirmDelete': 'Supprimer cette note ?',
+    'notes.storedIn': 'Conservées dans {name}, à côté du document',
+    'notes.unsaved':
+      'Les notes sont conservées dans un fichier à côté du document une fois celui-ci enregistré.',
+    'notes.unreadable':
+      'Le fichier de notes {name} n’a pas pu être lu ; les notes sont désactivées pour ce document.',
     'language.label': 'Langue',
     'sidebar.tabFiles': 'Fichiers',
     'sidebar.tabOutline': 'Plan',

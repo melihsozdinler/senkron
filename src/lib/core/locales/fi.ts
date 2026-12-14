@@ -121,6 +121,22 @@ export const locale: Locale = {
     'export.docxHint': 'Wordiin, Pagesiin tai Google Docsiin',
     'preview.copyCode': 'Kopioi',
     'preview.copied': 'Kopioitu',
+    'sidebar.tabNotes': 'Muistiinpanot',
+    'notes.placeholder': 'Kirjoita muistiinpano…',
+    'notes.add': 'Lisää muistiinpano',
+    'notes.comment': 'Kommentoi valintaa',
+    'notes.empty':
+      'Ei vielä muistiinpanoja. Valitse tekstiä kommentoidaksesi sitä tai kirjoita muistiinpano koko asiakirjasta.',
+    'notes.noDocument': 'Avaa asiakirja nähdäksesi sen muistiinpanot.',
+    'notes.orphan': 'Kommentoitua tekstiä ei enää ole asiakirjassa',
+    'notes.edit': 'Muokkaa',
+    'notes.delete': 'Poista',
+    'notes.confirmDelete': 'Poistetaanko tämä muistiinpano?',
+    'notes.storedIn': 'Tallennettu tiedostoon {name} asiakirjan viereen',
+    'notes.unsaved':
+      'Muistiinpanot tallennetaan tiedostoon asiakirjan viereen, kun asiakirja on tallennettu.',
+    'notes.unreadable':
+      'Muistiinpanotiedostoa {name} ei voitu lukea, joten muistiinpanot ovat pois käytöstä tässä asiakirjassa.',
     'language.label': 'Kieli',
     'sidebar.tabFiles': 'Tiedostot',
     'sidebar.tabOutline': 'Jäsennys',

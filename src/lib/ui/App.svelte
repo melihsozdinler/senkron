@@ -8,6 +8,7 @@
   import { editablePath, type ImageFormat } from '$lib/core/image-edit';
   import { imageUrl } from '$lib/core/images';
   import { currentHeading, outline, type OutlineItem } from '$lib/core/markdown/outline';
+  import type { LiveNote } from '$lib/core/notes';
   import {
     basename,
     dirname,
@@ -53,12 +54,14 @@
   import { i18n, t, tCount } from '$lib/state/i18n.svelte';
   import { compare, type Comparison } from '$lib/state/compare';
   import { openImage, saveEdited, storeImages, type EditableImage } from '$lib/state/images';
+  import { Notes } from '$lib/state/notes.svelte';
   import { Workspace } from '$lib/state/workspace.svelte';
   import AppMenu, { type MenuSection } from './AppMenu.svelte';
   import DiffView from './DiffView.svelte';
   import { browserCodec, type ImageCodec } from './image-codec';
   import ImageDialog from './ImageDialog.svelte';
   import NameDialog from './NameDialog.svelte';
+  import NotesPanel from './NotesPanel.svelte';
   import ExportMenu, { type ExportAction } from './ExportMenu.svelte';
   import FileTree, { type TreeAction } from './FileTree.svelte';
   import Icon, { type IconName } from './Icon.svelte';
@@ -141,11 +144,17 @@
   >(null);
   let cloudFolders = $state<CloudFolder[]>([]);
 
-  type SidebarTab = 'files' | 'outline' | 'search';
-  const TABS: { id: SidebarTab; icon: IconName; label: 'sidebar.tabFiles' | 'sidebar.tabOutline' | 'sidebar.tabSearch' }[] = [
+  type SidebarTab = 'files' | 'outline' | 'search' | 'notes';
+  const TABS: {
+    id: SidebarTab;
+    icon: IconName;
+    label: 'sidebar.tabFiles' | 'sidebar.tabOutline' | 'sidebar.tabSearch' | 'sidebar.tabNotes';
+    shortcut?: string;
+  }[] = [
     { id: 'files', icon: 'files', label: 'sidebar.tabFiles' },
     { id: 'outline', icon: 'outline', label: 'sidebar.tabOutline' },
-    { id: 'search', icon: 'search', label: 'sidebar.tabSearch' }
+    { id: 'search', icon: 'search', label: 'sidebar.tabSearch', shortcut: 'Mod+Shift+F' },
+    { id: 'notes', icon: 'note', label: 'sidebar.tabNotes', shortcut: 'Mod+Shift+N' }
   ];
   let tab = $state<SidebarTab>('files');
   let searchFocus = $state(0);
@@ -302,6 +311,75 @@
     sidebar = true;
     tab = 'search';
     searchFocus += 1;
+  }
+
+  // svelte-ignore state_referenced_locally
+  const notes = new Notes(platform, (error) => workspace.report(error));
+  /** The selected text of the open document. */
+  let selection = $state({ from: 0, to: 0 });
+  let notesFocus = $state(0);
+  /** What the notes were last brought in line with. */
+  let noted: { id: number | null; path: string | null; saved: string | null } = {
+    id: null,
+    path: null,
+    saved: null
+  };
+
+  $effect(() => {
+    const doc = workspace.doc;
+    const id = doc?.id ?? null;
+    const path = doc?.path ?? null;
+    const saved = doc?.savedText ?? null;
+    untrack(() => {
+      if (id !== noted.id) {
+        // Another document: its own notes, read from the file beside it.
+        selection = { from: 0, to: 0 };
+        void notes.open(path, () => workspace.doc?.text ?? '');
+      } else if (doc) {
+        // The same document under another name takes its notes along; once
+        // it is saved, the notes file learns where the comments are now.
+        if (path !== null && path !== noted.path) void notes.follow(path, doc.text);
+        else if (saved !== noted.saved) void notes.settle(doc.text);
+      }
+      noted = { id, path, saved };
+    });
+  });
+
+  const selectedText = $derived(
+    workspace.doc ? workspace.doc.text.slice(selection.from, selection.to) : ''
+  );
+  /** The text the editor marks as commented. */
+  const noteRanges = $derived(
+    notes.items.flatMap((note) => (note.range === null ? [] : [{ id: note.id, ...note.range }]))
+  );
+  /** The comment the cursor is in. */
+  const activeNote = $derived(
+    noteRanges.find((range) => cursor >= range.from && cursor <= range.to)?.id ?? null
+  );
+
+  function showNotes() {
+    sidebar = true;
+    tab = 'notes';
+    notesFocus += 1;
+  }
+
+  function addNote(text: string) {
+    const doc = workspace.doc;
+    if (!doc) return;
+    notes.add(text, selection.from < selection.to ? { ...selection } : null, doc.text);
+  }
+
+  async function removeNote(id: string) {
+    const doc = workspace.doc;
+    try {
+      if (doc && (await platform.confirm(t('notes.confirmDelete')))) notes.remove(id, doc.text);
+    } catch (error) {
+      workspace.report(error);
+    }
+  }
+
+  function showNote(note: LiveNote) {
+    if (note.range !== null) editor?.select(note.range.from, note.range.to);
   }
 
   async function openMatch(path: string, match: LineMatch) {
@@ -648,6 +726,7 @@
       '-': () => setZoom(zoomOut(zoom)),
       '0': () => setZoom(1),
       'shift+f': showSearch,
+      'shift+n': showNotes,
       '\\': () => (sidebar = !sidebar)
     };
     const action = actions[shortcut];
@@ -789,10 +868,13 @@
               role="tab"
               aria-selected={tab === item.id}
               aria-label={t(item.label)}
-              title={item.id === 'search' ? tip(t(item.label), 'Mod+Shift+F') : t(item.label)}
+              title={item.shortcut ? tip(t(item.label), item.shortcut) : t(item.label)}
               onclick={() => (item.id === 'search' ? showSearch() : (tab = item.id))}
             >
               <Icon name={item.icon} size={16} />
+              {#if item.id === 'notes' && notes.items.length > 0}
+                <span class="count" data-testid="notes-count">{notes.items.length}</span>
+              {/if}
             </button>
           {/each}
         </div>
@@ -805,6 +887,23 @@
               <p class="hint">{t('outline.empty')}</p>
             {:else}
               <OutlinePanel items={headings} current={section} onselect={openHeading} />
+            {/if}
+          {:else if tab === 'notes'}
+            {#if !workspace.doc}
+              <p class="hint">{t('notes.noDocument')}</p>
+            {:else}
+              <NotesPanel
+                notes={notes.items}
+                selected={selectedText}
+                active={activeNote}
+                file={notes.path === null ? null : basename(notes.path)}
+                problem={notes.problem !== null}
+                focusRequest={notesFocus}
+                onadd={addNote}
+                onedit={(id, text) => notes.edit(id, text, workspace.doc?.text ?? '')}
+                onremove={removeNote}
+                onshow={showNote}
+              />
             {/if}
           {:else if tab === 'search'}
             {#if workspace.root === null}
@@ -901,6 +1000,9 @@
           {canEditImage}
           onimageedit={editImage}
           oncopycode={copyCode}
+          notes={noteRanges}
+          onnotes={(ranges) => notes.move(ranges)}
+          onselection={(from, to) => (selection = { from, to })}
         />
         {#if comparison}
           <DiffView
@@ -1197,6 +1299,15 @@
     border-radius: 5px;
     background: none;
     color: var(--text-muted);
+  }
+  .tabs button:has(.count) {
+    grid-auto-flow: column;
+    justify-content: center;
+    gap: 0.25rem;
+  }
+  .tabs .count {
+    font-size: 0.75em;
+    font-variant-numeric: tabular-nums;
   }
   .tabs button[aria-selected='true'] {
     background: var(--surface);

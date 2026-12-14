@@ -10,6 +10,7 @@
   import { i18n } from '$lib/state/i18n.svelte';
   import { formatKeymap } from './commands';
   import { indentListItem, outdentListItem } from './lists';
+  import { noteMarks, noteRanges, sameRanges, setNotes, type NoteRange } from './notes';
   import { linkPaste } from './paste';
   import { livePreview } from './preview/extension';
   import { markdownSupport } from './preview/language';
@@ -38,6 +39,12 @@
     onimageedit?: (target: string) => Promise<string | null>;
     /** Puts the code of a code block on the clipboard. */
     oncopycode?: (text: string) => Promise<void>;
+    /** The text that carries a comment; it is marked. */
+    notes?: NoteRange[];
+    /** Called with where the comments are after an edit moved or removed one. */
+    onnotes?: (ranges: NoteRange[]) => void;
+    /** Called with the selected text's place whenever it changes. */
+    onselection?: (from: number, to: number) => void;
   }
 
   let {
@@ -53,7 +60,10 @@
     onimages,
     canEditImage,
     onimageedit,
-    oncopycode
+    oncopycode,
+    notes = [],
+    onnotes,
+    onselection
   }: Props = $props();
 
   let host: HTMLDivElement;
@@ -167,6 +177,7 @@
         highlightSelectionMatches(),
         markdownSupport(),
         markdownHighlighting,
+        noteMarks(),
         editorTheme,
         inputHandlers,
         phrases.of(untrack(phrasesFor)),
@@ -175,7 +186,16 @@
         EditorView.contentAttributes.of({ 'aria-label': 'Markdown editor' }),
         EditorView.updateListener.of((update) => {
           if (update.docChanged) onchange(update.state.doc.toString());
-          if (update.selectionSet || update.docChanged) oncursor?.(update.state.selection.main.head);
+          if (update.selectionSet || update.docChanged) {
+            const { head, from, to } = update.state.selection.main;
+            oncursor?.(head);
+            onselection?.(from, to);
+          }
+          if (update.docChanged) {
+            const before = noteRanges(update.startState);
+            const after = noteRanges(update.state);
+            if (!sameRanges(before, after)) onnotes?.(after);
+          }
         })
       ]
     });
@@ -200,6 +220,30 @@
     const head = state.selection.main.head;
     if (head > 0) view.dispatch({ effects: EditorView.scrollIntoView(head, { y: 'center' }) });
     view.focus();
+  });
+
+  /** Selects a stretch of text and brings it into view. */
+  export function select(from: number, to: number): void {
+    if (!view) return;
+    const length = view.state.doc.length;
+    const anchor = Math.min(Math.max(from, 0), length);
+    const head = Math.min(Math.max(to, anchor), length);
+    view.dispatch({
+      selection: { anchor, head },
+      effects: EditorView.scrollIntoView(anchor, { y: 'center' })
+    });
+    view.focus();
+  }
+
+  // After the effect that loads a document, so the marks land in its text.
+  $effect(() => {
+    void docId;
+    const wanted = notes;
+    untrack(() => {
+      if (view && !sameRanges(noteRanges(view.state), wanted)) {
+        view.dispatch({ effects: setNotes.of(wanted) });
+      }
+    });
   });
 
   $effect(() => {

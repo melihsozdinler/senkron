@@ -12,6 +12,9 @@
     canEditImage?: (target: string) => boolean;
     onimageedit?: (target: string) => Promise<string | null>;
     oncopycode?: (text: string) => Promise<void>;
+    notes?: { id: string; from: number; to: number }[];
+    onnotes?: (ranges: { id: string; from: number; to: number }[]) => void;
+    onselection?: (from: number, to: number) => void;
     resolveImage: (target: string) => string | null;
     onchange: (text: string) => void;
   }
@@ -29,7 +32,10 @@
     onimages,
     canEditImage,
     onimageedit,
-    oncopycode
+    oncopycode,
+    notes = [],
+    onnotes,
+    onselection
   }: Props = $props();
 
   /** Stands in for pressing "Edit image" on the image with this target. */
@@ -46,6 +52,14 @@
     went = position;
     oncursor?.(position);
   }
+
+  let selected = $state('');
+
+  /** Stands in for the real editor's select. */
+  export function select(from: number, to: number): void {
+    selected = `${from}-${to}`;
+    onselection?.(from, to);
+  }
 </script>
 
 <textarea
@@ -60,7 +74,12 @@
   data-image={resolveImage('pic.png') ?? ''}
   value={text}
   oninput={(event) => onchange(event.currentTarget.value)}
-  onselect={(event) => oncursor?.(event.currentTarget.selectionStart)}
+  data-selected={selected}
+  data-notes={notes.map((note) => `${note.from}-${note.to}`).join(',')}
+  onselect={(event) => {
+    oncursor?.(event.currentTarget.selectionStart);
+    onselection?.(event.currentTarget.selectionStart, event.currentTarget.selectionEnd);
+  }}
   ondrop={async (event) => {
     event.preventDefault();
     const files = [...(event.dataTransfer?.files ?? [])];
@@ -68,6 +87,14 @@
   }}
 ></textarea>
 <input aria-label="Image target" bind:value={editTarget} />
+<!-- Stands in for an edit that moved every comment two characters on, or deleted their text. -->
+<button
+  type="button"
+  onclick={() => onnotes?.(notes.map((note) => ({ ...note, from: note.from + 2, to: note.to + 2 })))}
+>
+  Shift comments in editor
+</button>
+<button type="button" onclick={() => onnotes?.([])}>Delete commented text in editor</button>
 <button
   type="button"
   data-editable={canEditImage?.(editTarget) ?? false}

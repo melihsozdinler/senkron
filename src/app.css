@@ -19,6 +19,8 @@
   --accent: #2f5fd0;
   --on-accent: #ffffff;
   --code: #a3421f;
+  --note-tint: rgb(255 196 0 / 24%);
+  --note-line: #d99a00;
   --match: #ffe9a8;
   --match-current: #ffb84d;
   --danger: #8f1d1d;
@@ -45,6 +47,8 @@
     --accent: #7ba2ff;
     --on-accent: #101114;
     --code: #f0a37f;
+    --note-tint: rgb(255 200 60 / 20%);
+    --note-line: #c9962a;
     --match: #5c4a12;
     --match-current: #a06a00;
     --danger: #ffb4b4;

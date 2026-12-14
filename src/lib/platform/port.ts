@@ -27,6 +27,8 @@ export interface Platform {
   /** Returns the file's text exactly as stored, including any BOM. */
   readTextFile(path: string): Promise<string>;
   writeTextFile(path: string, contents: string): Promise<void>;
+  /** Whether a file is at `path`. A folder there does not count. */
+  fileExists(path: string): Promise<boolean>;
   readBinaryFile(path: string): Promise<Uint8Array>;
   /** Writes a file that is not text, replacing what is there. */
   writeBinaryFile(path: string, bytes: Uint8Array): Promise<void>;

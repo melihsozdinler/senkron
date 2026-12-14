@@ -126,6 +126,22 @@ export const locale: Locale = {
     'export.docxHint': 'Pentru Word, Pages sau Google Docs',
     'preview.copyCode': 'Copiază',
     'preview.copied': 'Copiat',
+    'sidebar.tabNotes': 'Note',
+    'notes.placeholder': 'Scrieți o notă…',
+    'notes.add': 'Adaugă notă',
+    'notes.comment': 'Comentează selecția',
+    'notes.empty':
+      'Încă nu există note. Selectați text pentru a-l comenta sau scrieți o notă despre întregul document.',
+    'notes.noDocument': 'Deschideți un document pentru a-i vedea notele.',
+    'notes.orphan': 'Textul comentat nu mai este în document',
+    'notes.edit': 'Editează',
+    'notes.delete': 'Șterge',
+    'notes.confirmDelete': 'Ștergeți această notă?',
+    'notes.storedIn': 'Păstrate în {name}, lângă document',
+    'notes.unsaved':
+      'Notele se păstrează într-un fișier lângă document după ce acesta este salvat.',
+    'notes.unreadable':
+      'Fișierul de note {name} nu a putut fi citit, așa că notele sunt dezactivate pentru acest document.',
     'language.label': 'Limbă',
     'sidebar.tabFiles': 'Fișiere',
     'sidebar.tabOutline': 'Structură',

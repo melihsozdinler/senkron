@@ -123,6 +123,22 @@ export const locale: Locale = {
     'export.docxHint': 'Für Word, Pages oder Google Docs',
     'preview.copyCode': 'Kopieren',
     'preview.copied': 'Kopiert',
+    'sidebar.tabNotes': 'Notizen',
+    'notes.placeholder': 'Notiz schreiben …',
+    'notes.add': 'Notiz hinzufügen',
+    'notes.comment': 'Auswahl kommentieren',
+    'notes.empty':
+      'Noch keine Notizen. Text auswählen, um ihn zu kommentieren, oder eine Notiz zum ganzen Dokument schreiben.',
+    'notes.noDocument': 'Ein Dokument öffnen, um seine Notizen zu sehen.',
+    'notes.orphan': 'Der kommentierte Text steht nicht mehr im Dokument',
+    'notes.edit': 'Bearbeiten',
+    'notes.delete': 'Löschen',
+    'notes.confirmDelete': 'Diese Notiz löschen?',
+    'notes.storedIn': 'Gespeichert in {name}, neben dem Dokument',
+    'notes.unsaved':
+      'Notizen werden in einer Datei neben dem Dokument gespeichert, sobald es gespeichert ist.',
+    'notes.unreadable':
+      'Die Notizdatei {name} konnte nicht gelesen werden; Notizen sind für dieses Dokument ausgeschaltet.',
     'language.label': 'Sprache',
     'sidebar.tabFiles': 'Dateien',
     'sidebar.tabOutline': 'Gliederung',

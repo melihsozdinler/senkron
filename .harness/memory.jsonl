@@ -1,2 +1,4 @@
 {"id": "0ac299", "key": "selection", "targets": ["src/lib/editor/theme.ts"], "ts": 1796844683, "type": "alias"}
 {"id": "bfaa63", "key": "code block", "targets": ["src/lib/editor/preview/compute.ts"], "ts": 1796844683, "type": "alias"}
+{"id": "936cb0", "key": "yorum", "targets": ["src/lib/ui/NotesPanel.svelte"], "ts": 1797241201, "type": "alias"}
+{"id": "35eeaa", "key": "not", "targets": ["src/lib/core/notes.ts"], "ts": 1797241202, "type": "alias"}

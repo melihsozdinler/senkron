@@ -768,6 +768,37 @@ describe('file operations', () => {
     expect(platform.files.get('/w/b.md')).toBe('edited');
   });
 
+  it('takes the notes file of a document along when it is renamed or removed', async () => {
+    const { workspace, platform } = setup(
+      {},
+      { ...FILES, '/w/a.md.notes.json': 'notes', '/w/notes/b.md.notes.json': 'more' }
+    );
+    await workspace.openFolder();
+    expect(await workspace.renameEntry(entry('/w/a.md'), 'c')).toBe('/w/c.md');
+    expect(platform.files.get('/w/c.md.notes.json')).toBe('notes');
+    expect(platform.files.has('/w/a.md.notes.json')).toBe(false);
+
+    expect(await workspace.trashEntry(entry('/w/c.md'))).toBe(true);
+    expect(platform.trashed).toEqual(['/w/c.md', '/w/c.md.notes.json']);
+    expect(workspace.error).toBeNull();
+
+    // A folder takes everything in it along by itself.
+    expect(await workspace.renameEntry(entry('/w/notes', 'dir'), 'kept')).toBe('/w/kept');
+    expect(platform.files.get('/w/kept/b.md.notes.json')).toBe('more');
+  });
+
+  it('says so when the notes file could not follow its document', async () => {
+    const { workspace, platform } = setup(
+      {},
+      { ...FILES, '/w/a.md.notes.json': 'notes', '/w/c.md.notes.json': 'in the way' }
+    );
+    await workspace.openFolder();
+    expect(await workspace.renameEntry(entry('/w/a.md'), 'c')).toBe('/w/c.md');
+    expect(workspace.error).toBe('/w/c.md.notes.json already exists');
+    expect(workspace.tree.map((item) => item.name)).toEqual(['notes', 'c.md']);
+    expect(platform.files.get('/w/a.md.notes.json')).toBe('notes');
+  });
+
   it('moves a document to the trash after asking', async () => {
     const { platform, workspace } = await opened();
     expect(await workspace.trashEntry(entry('/w/a.md'))).toBe(true);

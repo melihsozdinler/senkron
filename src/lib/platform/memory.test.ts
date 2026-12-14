@@ -184,6 +184,18 @@ describe('MemoryPlatform', () => {
     );
   });
 
+  it('tells whether a file is there', async () => {
+    const platform = new MemoryPlatform({ '/w/a.md': 'a' });
+    await platform.saveAsset('/w/assets', 'p.png', new Uint8Array(2));
+    await platform.createFolder('/w/notes');
+    expect(await platform.fileExists('/w/a.md')).toBe(true);
+    expect(await platform.fileExists('/w/assets/p.png')).toBe(true);
+    expect(await platform.fileExists('/w/notes')).toBe(false);
+    expect(await platform.fileExists('/w/b.md')).toBe(false);
+    platform.failNext = 'denied';
+    await expect(platform.fileExists('/w/a.md')).rejects.toThrow('denied');
+  });
+
   it('creates an empty file unless the name is taken', async () => {
     const platform = new MemoryPlatform({ '/w/a.md': 'a' });
     await platform.createFile('/w/new.md');

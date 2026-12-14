@@ -89,6 +89,12 @@ export const editorTheme = EditorView.theme({
   },
   '.cm-md-h3, .cm-md-h4': { paddingTop: '0.5em', paddingBottom: '0.1em' },
   '.cm-md-h6': { color: 'var(--text-muted)' },
+  // Text that carries a comment
+  '.cm-note': {
+    backgroundColor: 'var(--note-tint)',
+    borderBottom: '2px solid var(--note-line)',
+    borderRadius: '2px 2px 0 0'
+  },
   '.cm-md-code': {
     fontFamily: 'var(--font-mono)',
     fontSize: '0.92em',

@@ -1231,6 +1231,36 @@ describe('App', () => {
       );
     });
 
+    it('takes the notes of the open document along when it is renamed or removed', async () => {
+      const platform = await opened();
+      await click('a.md');
+      await waitFor(() => expect(editor()).toHaveValue('# A\n'));
+      await fireEvent.click(screen.getByRole('tab', { name: 'Notes' }));
+      await fireEvent.input(screen.getByRole('textbox', { name: 'Write a note…' }), {
+        target: { value: 'Keep me' }
+      });
+      await click('Add note');
+      await waitFor(() => expect(platform.files.has('/w/a.md.notes.json')).toBe(true));
+      const written = platform.files.get('/w/a.md.notes.json');
+
+      await fireEvent.click(screen.getByRole('tab', { name: 'Files' }));
+      await act('a.md', 'Rename');
+      await name('Rename', 'File name', 'first', 'Rename');
+      await waitFor(() => expect(screen.getByTestId('doc-name')).toHaveTextContent('first.md'));
+      await waitFor(() => expect(platform.files.get('/w/first.md.notes.json')).toBe(written));
+      expect(platform.files.has('/w/a.md.notes.json')).toBe(false);
+      expect(screen.queryByRole('alert')).toBeNull();
+      expect(screen.getByTestId('notes-count')).toHaveTextContent('1');
+
+      await screen.findByRole('button', { name: 'Actions for first.md' });
+      await act('first.md', 'Move to trash');
+      await waitFor(() =>
+        expect(platform.trashed).toEqual(['/w/first.md', '/w/first.md.notes.json'])
+      );
+      expect(screen.queryByRole('alert')).toBeNull();
+      expect([...platform.files.keys()]).toEqual(['/w/notes/b.md']);
+    });
+
     it('renames a folder, or leaves it when the name does not change', async () => {
       const platform = await opened({}, { recentFiles: ['/w/notes/b.md', '/w/a.md'] });
       await act('notes', 'Rename');
@@ -1818,5 +1848,199 @@ describe('App', () => {
     await fireEvent.input(editor(), { target: { value: 'draft' } });
     expect(await platform.requestClose()).toBe(false);
     expect(platform.confirmations).toHaveLength(1);
+  });
+
+  describe('notes and comments', () => {
+    const TEXT = 'Hello brave new world\n';
+    const SIDECAR = '/w/a.md.notes.json';
+    const tabNotes = () => screen.getByRole('tab', { name: 'Notes' });
+    const box = () => screen.getByRole('textbox', { name: 'Write a note…' });
+    const stored = (platform: MemoryPlatform, path = SIDECAR) =>
+      JSON.parse(platform.files.get(path) ?? '{"notes":"missing"}').notes;
+    const select = async (from: number, to: number) => {
+      editor().setSelectionRange(from, to);
+      await fireEvent.select(editor());
+    };
+    const write = async (text: string, button: string) => {
+      await fireEvent.input(box(), { target: { value: text } });
+      await click(button);
+    };
+    const start = async (files: Record<string, string> = {}, options: MemoryOptions = {}) => {
+      const platform = new MemoryPlatform(
+        { '/w/a.md': TEXT, ...files },
+        { folder: '/w', file: '/w/a.md', ...options }
+      );
+      render(App, { platform });
+      await click('Open File');
+      await waitFor(() => expect(editor().value).toBe(TEXT));
+      await fireEvent.click(tabNotes());
+      return platform;
+    };
+    const existing = JSON.stringify({
+      version: 1,
+      notes: [
+        {
+          id: 'c1',
+          text: 'Which one?',
+          created: '2026-12-14T10:00:00.000Z',
+          updated: null,
+          anchor: { from: 6, to: 11, quote: 'brave', before: 'Hello ', after: ' new world' }
+        }
+      ]
+    });
+
+    it('asks for a document first', async () => {
+      setup();
+      await fireEvent.click(tabNotes());
+      expect(screen.getByText('Open a document to see its notes.')).toBeInTheDocument();
+    });
+
+    it('keeps a note about the document in a file named after it', async () => {
+      const platform = await start();
+      expect(screen.getByText(/No notes yet/)).toBeInTheDocument();
+      await write('Check the numbers', 'Add note');
+      await waitFor(() => expect(stored(platform)).toHaveLength(1));
+      expect(stored(platform)[0]).toMatchObject({ text: 'Check the numbers', anchor: null });
+      expect(screen.getByTestId('notes-count')).toHaveTextContent('1');
+      expect(screen.getByTestId('notes-file')).toHaveTextContent('a.md.notes.json');
+      // The document itself is not touched.
+      expect(platform.files.get('/w/a.md')).toBe(TEXT);
+      expect(screen.getByTestId('doc-state')).toHaveTextContent('Saved');
+    });
+
+    it('comments on the selected text and marks it in the editor', async () => {
+      const platform = await start();
+      await select(6, 11);
+      expect(screen.getByTestId('note-selection')).toHaveTextContent('brave');
+      await write('Which one?', 'Comment on selection');
+      await waitFor(() => expect(stored(platform)).toHaveLength(1));
+      expect(stored(platform)[0].anchor).toMatchObject({ from: 6, to: 11, quote: 'brave' });
+      expect(editor().dataset.notes).toBe('6-11');
+
+      // The card leads back to the text, and lights up while the cursor is in it.
+      const card = screen.getByRole('listitem');
+      expect(card).toHaveClass('active');
+      await select(0, 0);
+      expect(card).not.toHaveClass('active');
+      await fireEvent.click(screen.getByRole('button', { name: 'brave' }));
+      expect(editor().dataset.selected).toBe('6-11');
+    });
+
+    it('shows the notes a document already has', async () => {
+      const platform = await start({ [SIDECAR]: existing });
+      expect(await screen.findByText('Which one?')).toBeInTheDocument();
+      expect(editor().dataset.notes).toBe('6-11');
+      expect(platform.writes).toEqual([]);
+    });
+
+    it('follows a comment through edits and stores its place when the document is saved', async () => {
+      const platform = await start({ [SIDECAR]: existing });
+      await screen.findByText('Which one?');
+      await fireEvent.input(editor(), { target: { value: `> ${TEXT}` } });
+      await click('Shift comments in editor');
+      expect(editor().dataset.notes).toBe('8-13');
+      expect(platform.writes).toEqual([]);
+
+      await click('Save');
+      await waitFor(() => expect(stored(platform)[0].anchor.from).toBe(8));
+      expect(stored(platform)[0].anchor.quote).toBe('brave');
+    });
+
+    it('keeps a comment whose text was deleted, and finds it again on save', async () => {
+      await start({ [SIDECAR]: existing });
+      await screen.findByText('Which one?');
+      await click('Delete commented text in editor');
+      expect(
+        screen.getByText('The commented text is no longer in the document')
+      ).toBeInTheDocument();
+      expect(editor().dataset.notes).toBe('');
+
+      await fireEvent.input(editor(), { target: { value: `Oh. ${TEXT}` } });
+      await click('Save');
+      await waitFor(() => expect(editor().dataset.notes).toBe('10-15'));
+    });
+
+    it('rewrites and deletes a note, asking before it is gone', async () => {
+      let agree = false;
+      const platform = await start({ [SIDECAR]: existing }, { confirm: () => agree });
+      await screen.findByText('Which one?');
+      await click('Edit');
+      await fireEvent.input(screen.getByRole('textbox', { name: 'Edit' }), {
+        target: { value: 'This one.' }
+      });
+      await fireEvent.click(within(screen.getByRole('listitem')).getByRole('button', { name: 'Save' }));
+      await waitFor(() => expect(stored(platform)[0].text).toBe('This one.'));
+
+      await click('Delete');
+      await waitFor(() => expect(platform.confirmations).toEqual(['Delete this note?']));
+      expect(screen.getByText('This one.')).toBeInTheDocument();
+
+      agree = true;
+      await click('Delete');
+      await waitFor(() => expect(platform.trashed).toEqual([SIDECAR]));
+      expect(screen.queryByText('This one.')).toBeNull();
+      expect(screen.queryByTestId('notes-count')).toBeNull();
+    });
+
+    it('reports a question that could not be asked', async () => {
+      await start(
+        { [SIDECAR]: existing },
+        {
+          confirm: () => {
+            throw new Error('no dialog');
+          }
+        }
+      );
+      await screen.findByText('Which one?');
+      await click('Delete');
+      expect(await screen.findByRole('alert')).toHaveTextContent('no dialog');
+      expect(screen.getByText('Which one?')).toBeInTheDocument();
+    });
+
+    it('holds the notes of a new document until it has a file', async () => {
+      const platform = setup({ savePath: '/w/new.md' });
+      await click('New');
+      await fireEvent.click(tabNotes());
+      expect(screen.getByTestId('notes-file')).toHaveTextContent('once it is saved');
+      await write('Remember the title', 'Add note');
+      expect(screen.getByText('Remember the title')).toBeInTheDocument();
+      expect(platform.writes).toEqual([]);
+
+      await fireEvent.input(editor(), { target: { value: 'text' } });
+      await click('Save');
+      await waitFor(() => expect(stored(platform, '/w/new.md.notes.json')).toHaveLength(1));
+      expect(screen.getByTestId('notes-file')).toHaveTextContent('new.md.notes.json');
+    });
+
+    it('shows each document its own notes', async () => {
+      const platform = await start({ [SIDECAR]: existing, '/w/b.md': 'B\n' });
+      await screen.findByText('Which one?');
+      platform.options.file = '/w/b.md';
+      await click('Open File');
+      await waitFor(() => expect(editor().value).toBe('B\n'));
+      expect(screen.queryByText('Which one?')).toBeNull();
+      expect(screen.getByText(/No notes yet/)).toBeInTheDocument();
+      expect(editor().dataset.notes).toBe('');
+    });
+
+    it('switches notes off for a notes file it cannot read', async () => {
+      const platform = await start({ [SIDECAR]: 'not json' });
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'The notes file a.md.notes.json could not be read'
+      );
+      expect(screen.queryByRole('textbox', { name: 'Write a note…' })).toBeNull();
+      expect(platform.files.get(SIDECAR)).toBe('not json');
+    });
+
+    it('opens the notes with the keyboard, ready to write', async () => {
+      const platform = new MemoryPlatform({ '/w/a.md': TEXT }, { file: '/w/a.md' });
+      platform.writeSetting(SETTINGS_KEY, JSON.stringify({ sidebar: false }));
+      render(App, { platform });
+      await click('Open File');
+      await waitFor(() => expect(editor().value).toBe(TEXT));
+      await shortcut('N', { shiftKey: true });
+      await waitFor(() => expect(box()).toHaveFocus());
+      expect(tabNotes()).toHaveAttribute('aria-selected', 'true');
+    });
   });
 });

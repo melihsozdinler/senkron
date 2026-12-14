@@ -122,6 +122,22 @@ export const locale: Locale = {
     'export.docxHint': 'Voor Word, Pages of Google Docs',
     'preview.copyCode': 'Kopiëren',
     'preview.copied': 'Gekopieerd',
+    'sidebar.tabNotes': 'Notities',
+    'notes.placeholder': 'Schrijf een notitie…',
+    'notes.add': 'Notitie toevoegen',
+    'notes.comment': 'Opmerking bij selectie',
+    'notes.empty':
+      'Nog geen notities. Selecteer tekst om er een opmerking bij te plaatsen, of schrijf een notitie over het hele document.',
+    'notes.noDocument': 'Open een document om de notities te zien.',
+    'notes.orphan': 'De tekst bij deze opmerking staat niet meer in het document',
+    'notes.edit': 'Bewerken',
+    'notes.delete': 'Verwijderen',
+    'notes.confirmDelete': 'Deze notitie verwijderen?',
+    'notes.storedIn': 'Bewaard in {name}, naast het document',
+    'notes.unsaved':
+      'Notities worden in een bestand naast het document bewaard zodra het is opgeslagen.',
+    'notes.unreadable':
+      'Het notitiebestand {name} kon niet worden gelezen; notities zijn uitgeschakeld voor dit document.',
     'language.label': 'Taal',
     'sidebar.tabFiles': 'Bestanden',
     'sidebar.tabOutline': 'Overzicht',

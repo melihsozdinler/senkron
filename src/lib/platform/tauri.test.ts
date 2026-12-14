@@ -121,6 +121,9 @@ describe('TauriPlatform', () => {
       path: '/w/out.docx',
       data: 'AQID'
     });
+    mocks.invoke.mockResolvedValueOnce(true);
+    expect(await platform.fileExists('/w/a.md')).toBe(true);
+    expect(mocks.invoke).toHaveBeenLastCalledWith('file_exists', { path: '/w/a.md' });
     await platform.createFile('/w/new.md');
     expect(mocks.invoke).toHaveBeenLastCalledWith('create_file', { path: '/w/new.md' });
     await platform.renameEntry('/w/a.md', '/w/b.md');

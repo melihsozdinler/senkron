@@ -46,6 +46,10 @@ export class TauriPlatform implements Platform {
     await invoke('write_text_file', { path, contents });
   }
 
+  async fileExists(path: string): Promise<boolean> {
+    return invoke<boolean>('file_exists', { path });
+  }
+
   async readBinaryFile(path: string): Promise<Uint8Array> {
     return new Uint8Array(await invoke<ArrayBuffer>('read_binary_file', { path }));
   }

@@ -27,6 +27,7 @@ A free, open-source, local-first Markdown editor for the desktop. No accounts, n
 - **Quick open** (`Cmd/Ctrl+P`): jump to any file in the folder by typing a few letters.
 - **Search across the folder** (`Cmd/Ctrl+Shift+F`), case-insensitive, including Turkish letters (`İ`/`ı`).
 - **Outline** of the document's headings that follows the cursor.
+- **Notes and comments** (`Cmd/Ctrl+Shift+N`). Select text and comment on it, or write a note about the whole document. Commented text is marked in the editor and the mark stays on it while you write around it; a comment's card in the sidebar leads back to its text. Notes are not written into the Markdown: they are kept on your computer in a file beside the document that carries its name (`plan.md` → `plan.md.notes.json`), and that file is renamed and moved to the trash together with the document.
 - **Session restore**: the last folder, file and cursor position come back on launch.
 
 ### Comparing and syncing
@@ -68,6 +69,7 @@ A free, open-source, local-first Markdown editor for the desktop. No accounts, n
 | `Cmd/Ctrl+S` / `Cmd/Ctrl+Shift+S` | Save / Save as |
 | `Cmd/Ctrl+P` | Quick open |
 | `Cmd/Ctrl+Shift+F` | Search across the folder |
+| `Cmd/Ctrl+Shift+N` | Notes and comments |
 | `Cmd/Ctrl+E` | Switch between live preview and source |
 | `Cmd/Ctrl+D` | Compare |
 | `Cmd/Ctrl+B` / `I` / `K` | Bold / italic / link |
@@ -81,6 +83,7 @@ A free, open-source, local-first Markdown editor for the desktop. No accounts, n
 - The file browser lists Markdown files, and folders that hold some or hold nothing at all. A new folder disappears from the list once it holds only other kinds of files.
 - The image tools work on PNG, JPEG, WebP, BMP and AVIF files stored on the computer; not on SVG, GIF, web images or images written into the document as data. WebP can only be written where the system's web view can encode it, which the macOS one currently cannot, so there the choice is PNG or JPEG. The original image stays in the folder after editing; nothing removes it for you.
 - In a Word export, formulas are kept as their TeX source and Mermaid diagrams as their code; neither is drawn. Footnotes are listed at the end instead of at the foot of the page. Pictures on the web, and SVG, WebP and AVIF pictures, are not embedded: their description is written in their place. Code is not coloured.
+- Notes and comments are not part of an export or a print. A comment finds its text again by its words, so when the commented words themselves are rewritten in another program the comment is kept but no longer marked. If the notes file is changed by another program while the document is open, the next change to a note here replaces it. A notes file this version cannot read is left alone and notes are switched off for that document.
 - Documents larger than about 1 MB are previewed only in part; source mode shows all of them.
 - The rendered comparison works block by block, not word by word.
 - Opening a single file gives the app access to that file's whole folder.
@@ -113,6 +116,7 @@ Masaüstü için ücretsiz, açık kaynaklı, dosyalarınızı kendi bilgisayar�
 - **Hızlı aç** (`Cmd/Ctrl+P`): birkaç harf yazarak klasördeki herhangi bir dosyaya atlayın.
 - **Klasörde arama** (`Cmd/Ctrl+Shift+F`): büyük/küçük harf ayırmaz, Türkçe harfleri (`İ`/`ı`) doğru eşler.
 - **Belge taslağı**: başlıkların listesi imleci izler.
+- **Notlar ve yorumlar** (`Cmd/Ctrl+Shift+N`). Metin seçip yorum ekleyin ya da belgenin tümü için bir not yazın. Yorum yapılan metin editörde işaretlenir ve çevresinde yazdıkça işaret metnin üzerinde kalır; kenar çubuğundaki yorum kartı sizi metnine götürür. Notlar Markdown'ın içine yazılmaz: bilgisayarınızda, belgenin yanında ve onun adını taşıyan bir dosyada saklanır (`plan.md` → `plan.md.notes.json`); bu dosya belgeyle birlikte yeniden adlandırılır ve çöp kutusuna taşınır.
 - **Oturumu geri yükleme**: son klasör, dosya ve imleç konumu açılışta geri gelir.
 
 ### Karşılaştırma ve eşitleme
@@ -154,6 +158,7 @@ macOS'te `Cmd`, Windows ve Linux'ta `Ctrl`.
 | `Cmd/Ctrl+S` / `Cmd/Ctrl+Shift+S` | Kaydet / Farklı kaydet |
 | `Cmd/Ctrl+P` | Hızlı aç |
 | `Cmd/Ctrl+Shift+F` | Klasörde ara |
+| `Cmd/Ctrl+Shift+N` | Notlar ve yorumlar |
 | `Cmd/Ctrl+E` | Canlı önizleme ile kaynak arasında geç |
 | `Cmd/Ctrl+D` | Karşılaştır |
 | `Cmd/Ctrl+B` / `I` / `K` | Kalın / italik / bağlantı |
@@ -167,6 +172,7 @@ macOS'te `Cmd`, Windows ve Linux'ta `Ctrl`.
 - Dosya gezgini Markdown dosyalarını ve içinde Markdown olan ya da hiçbir şey olmayan klasörleri listeler. Yeni bir klasör, içinde yalnızca başka türde dosyalar kalınca listeden kaybolur.
 - Görsel araçları bilgisayarda duran PNG, JPEG, WebP, BMP ve AVIF dosyalarında çalışır; SVG, GIF, web görselleri ve belgenin içine veri olarak yazılmış görsellerde çalışmaz. WebP yalnızca sistemin web görünümü kodlayabiliyorsa yazılabilir; macOS'teki şu an kodlayamıyor, orada seçenek PNG ya da JPEG'dir. Düzenlemeden sonra özgün görsel klasörde kalır; onu sizin yerinize hiçbir şey silmez.
 - Word dışa aktarımında formüller TeX kaynağı, Mermaid diyagramları kod olarak kalır; ikisi de çizilmez. Dipnotlar sayfa altında değil, belgenin sonunda listelenir. Web'deki görseller ile SVG, WebP ve AVIF görselleri gömülmez; yerlerine açıklamaları yazılır. Kod renklendirilmez.
+- Notlar ve yorumlar dışa aktarıma ve yazdırmaya dahil değildir. Bir yorum metnini sözcüklerinden yeniden bulur; yorum yapılan sözcüklerin kendisi başka bir programda değiştirilirse yorum korunur ama artık işaretlenmez. Belge açıkken not dosyası başka bir programca değiştirilirse, buradaki bir sonraki not değişikliği onun yerine yazılır. Bu sürümün okuyamadığı bir not dosyasına dokunulmaz ve o belge için notlar kapatılır.
 - Yaklaşık 1 MB'den büyük belgelerin önizlemesi kısmen yapılır; kaynak modu tamamını gösterir.
 - Görüntülenmiş karşılaştırma sözcük sözcük değil, blok blok çalışır.
 - Tek bir dosyayı açmak, uygulamaya o dosyanın bütün klasörüne erişim verir.
@@ -219,6 +225,8 @@ Adding a feature means: put the logic in `core` (TypeScript) or `senkron-core` (
 ### Files stay untouched
 
 Senkron never rewrites your Markdown. The editor works on the text as written; on save, the original line endings (LF or CRLF) and byte-order mark are restored, and the file is replaced atomically. A property test in `src/lib/core/text-format.test.ts` checks the round trip.
+
+Notes and comments follow the same rule by living outside the document, in `<name>.notes.json` beside it. Each comment stores the place of its text together with the words and what surrounds them (`src/lib/core/notes.ts`), so it is found again after the document changed; while the document is open, the editor carries the marks through every edit (`src/lib/editor/notes.ts`).
 
 ### Live preview
 

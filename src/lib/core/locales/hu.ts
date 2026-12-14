@@ -121,6 +121,22 @@ export const locale: Locale = {
     'export.docxHint': 'Wordhöz, Pageshez vagy a Google Dokumentumokhoz',
     'preview.copyCode': 'Másolás',
     'preview.copied': 'Másolva',
+    'sidebar.tabNotes': 'Jegyzetek',
+    'notes.placeholder': 'Írjon jegyzetet…',
+    'notes.add': 'Jegyzet hozzáadása',
+    'notes.comment': 'Megjegyzés a kijelöléshez',
+    'notes.empty':
+      'Még nincsenek jegyzetek. Jelöljön ki szöveget, hogy megjegyzést fűzzön hozzá, vagy írjon jegyzetet az egész dokumentumról.',
+    'notes.noDocument': 'Nyisson meg egy dokumentumot a jegyzetei megtekintéséhez.',
+    'notes.orphan': 'A megjegyzéssel ellátott szöveg már nincs a dokumentumban',
+    'notes.edit': 'Szerkesztés',
+    'notes.delete': 'Törlés',
+    'notes.confirmDelete': 'Törli ezt a jegyzetet?',
+    'notes.storedIn': 'A dokumentum melletti {name} fájlban tárolva',
+    'notes.unsaved':
+      'A jegyzetek a dokumentum melletti fájlba kerülnek, miután a dokumentumot mentette.',
+    'notes.unreadable':
+      'A(z) {name} jegyzetfájl nem olvasható, ezért a jegyzetek ki vannak kapcsolva ennél a dokumentumnál.',
     'language.label': 'Nyelv',
     'sidebar.tabFiles': 'Fájlok',
     'sidebar.tabOutline': 'Vázlat',

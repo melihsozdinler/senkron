@@ -176,6 +176,13 @@ fn write_text_file(
     senkron_core::files::write_text_atomic(&path, &contents).map_err(|e| e.to_string())
 }
 
+/// Whether a file is at `path`; a folder there does not count.
+#[tauri::command(async)]
+fn file_exists(path: String, granted: tauri::State<Granted>) -> Result<bool, String> {
+    let path = granted.check(&path)?;
+    Ok(path.is_file())
+}
+
 /// Writes a file that is not text, such as an exported Word document. The
 /// data arrives base64-encoded.
 #[tauri::command(async)]
@@ -357,6 +364,7 @@ pub fn run() {
             list_tree,
             read_text_file,
             write_text_file,
+            file_exists,
             read_binary_file,
             write_binary_file,
             create_folder,
