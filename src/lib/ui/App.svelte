@@ -122,7 +122,8 @@
   let view = $state({
     autoSave: stored.autoSave,
     focus: stored.focusMode,
-    typewriter: stored.typewriter
+    typewriter: stored.typewriter,
+    spellcheck: stored.spellcheck
   });
   let filter = $state('');
   /** The size of the interface around the document. */
@@ -320,6 +321,7 @@
       autoSave: view.autoSave,
       focusMode: view.focus,
       typewriter: view.typewriter,
+      spellcheck: view.spellcheck,
       uiScale,
       zooms,
       lastFolder: workspace.root,
@@ -1123,6 +1125,7 @@
           cursor={startPosition()}
           focusMode={view.focus}
           typewriter={view.typewriter}
+          spellcheck={view.spellcheck}
           {resolveImage}
           onchange={(text) => workspace.setText(text)}
           oncursor={(position) => (cursor = position)}

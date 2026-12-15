@@ -7,6 +7,7 @@
     cursor?: number;
     focusMode?: boolean;
     typewriter?: boolean;
+    spellcheck?: boolean;
     oncursor?: (position: number) => void;
     onimages?: (files: File[]) => Promise<string[]>;
     canEditImage?: (target: string) => boolean;
@@ -29,6 +30,7 @@
     cursor = 0,
     focusMode = false,
     typewriter = false,
+    spellcheck = false,
     resolveImage,
     onchange,
     oncursor,
@@ -78,6 +80,7 @@
   data-cursor={cursor}
   data-focus={focusMode}
   data-typewriter={typewriter}
+  data-spellcheck={spellcheck}
   data-went={went}
   data-inserted={inserted}
   data-image={resolveImage('pic.png') ?? ''}

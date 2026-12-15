@@ -153,6 +153,8 @@ export const locale: Locale = {
     'table.alignLeft': 'Align column left',
     'table.alignCenter': 'Center column',
     'table.alignRight': 'Align column right',
+    'view.spellcheck': 'Check spelling',
+    'view.spellcheckHint': 'Underline words the system does not know',
     'language.label': 'Dil',
     'sidebar.tabFiles': 'Dosyalar',
     'sidebar.tabOutline': 'Ana hatlar',

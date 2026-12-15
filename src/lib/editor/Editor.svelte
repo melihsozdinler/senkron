@@ -30,6 +30,8 @@
     focusMode?: boolean;
     /** Keeps the line being written in the middle of the window. */
     typewriter?: boolean;
+    /** Lets the system mark words it does not know, in the languages it is set up for. */
+    spellcheck?: boolean;
     /** Turns the target of a Markdown image into a loadable URL, or null. */
     resolveImage: (target: string) => string | null;
     onchange: (text: string) => void;
@@ -63,6 +65,7 @@
     cursor = 0,
     focusMode = false,
     typewriter = false,
+    spellcheck = false,
     resolveImage,
     onchange,
     oncursor,
@@ -83,6 +86,7 @@
   const preview = new Compartment();
   const phrases = new Compartment();
   const writing = new Compartment();
+  const spelling = new Compartment();
   /** Set while Shift is held for a paste, which asks for the text as it is. */
   let plainPaste = false;
 
@@ -95,6 +99,13 @@
           copyText: async (text) => oncopycode?.(text)
         })
       : [];
+  // Correcting and capitalising on its own would rewrite Markdown markup.
+  const spellingFor = (on: boolean) =>
+    EditorView.contentAttributes.of({
+      spellcheck: on ? 'true' : 'false',
+      autocorrect: 'off',
+      autocapitalize: 'off'
+    });
   const phrasesFor = () => EditorState.phrases.of(editorPhrases(i18n.language));
   const writingFor = (focus: boolean, centre: boolean) => [
     focus ? highlightActiveLine() : [],
@@ -212,6 +223,7 @@
         editorTheme,
         inputHandlers,
         phrases.of(untrack(phrasesFor)),
+        spelling.of(untrack(() => spellingFor(spellcheck))),
         writing.of(untrack(() => writingFor(focusMode, typewriter))),
         preview.of(previewFor(untrack(() => mode))),
         EditorView.contentAttributes.of({ 'aria-label': 'Markdown editor' }),
@@ -294,6 +306,11 @@
   $effect(() => {
     const extension = writingFor(focusMode, typewriter);
     untrack(() => view?.dispatch({ effects: writing.reconfigure(extension) }));
+  });
+
+  $effect(() => {
+    const extension = spellingFor(spellcheck);
+    untrack(() => view?.dispatch({ effects: spelling.reconfigure(extension) }));
   });
 
   onDestroy(() => view?.destroy());

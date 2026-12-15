@@ -340,6 +340,21 @@ describe('App', () => {
       await fireEvent.click(screen.getByRole('menuitemcheckbox', { name }));
     };
 
+    it('checks spelling unless it is turned off, and remembers that', async () => {
+      const platform = setup();
+      await click('Open File');
+      await waitFor(() => expect(editor().dataset.spellcheck).toBe('true'));
+      await toggle(/Check spelling/);
+      expect(editor().dataset.spellcheck).toBe('false');
+      await waitFor(() => expect(savedSettings(platform)).toMatchObject({ spellcheck: false }));
+    });
+
+    it('keeps spelling off when it was turned off before', async () => {
+      setup({}, undefined, { spellcheck: false });
+      await click('Open File');
+      await waitFor(() => expect(editor().dataset.spellcheck).toBe('false'));
+    });
+
     it('turns focus and typewriter mode on and off and remembers them', async () => {
       const platform = setup();
       await click('Open File');

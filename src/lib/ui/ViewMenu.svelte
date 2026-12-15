@@ -1,7 +1,7 @@
 <script lang="ts" module>
-  export type ViewOption = 'autoSave' | 'focus' | 'typewriter';
+  export type ViewOption = 'autoSave' | 'focus' | 'typewriter' | 'spellcheck';
 
-  const OPTIONS: ViewOption[] = ['autoSave', 'focus', 'typewriter'];
+  const OPTIONS: ViewOption[] = ['autoSave', 'focus', 'typewriter', 'spellcheck'];
 </script>
 
 <script lang="ts">
