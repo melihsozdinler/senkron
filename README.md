@@ -69,24 +69,24 @@ A free, open-source, local-first Markdown editor for the desktop. No accounts, n
 
 `Cmd` on macOS, `Ctrl` on Windows and Linux.
 
-| Shortcut | Action |
-|---|---|
-| `Cmd/Ctrl+N` | New document |
-| `Cmd/Ctrl+O` | Open a file |
-| `Cmd/Ctrl+Shift+O` | Open a folder |
-| `Cmd/Ctrl+S` / `Cmd/Ctrl+Shift+S` | Save / Save as |
-| `Cmd/Ctrl+P` | Quick open |
-| `Cmd/Ctrl+Shift+F` | Search across the folder |
-| `Cmd/Ctrl+Shift+N` | Notes and comments |
-| `Cmd/Ctrl+E` | Switch between live preview and source |
-| `Cmd/Ctrl+D` | Compare |
-| `Cmd/Ctrl+B` / `I` / `K` | Bold / italic / link |
-| `Cmd/Ctrl+Alt+T` | Start a table |
-| `Tab` / `Shift+Tab` / `Enter` in a table | Next cell / previous cell / next row |
-| `Cmd/Ctrl`+click | Follow a link, a `[[document link]]` or a `#tag` |
-| `Cmd/Ctrl +` / `-` / `0` | Zoom in / out / reset |
-| `Cmd/Ctrl+\` | Show or hide the sidebar |
-| `F2` | Rename the file or folder that has the focus in the sidebar |
+| Shortcut                                 | Action                                                      |
+| ---------------------------------------- | ----------------------------------------------------------- |
+| `Cmd/Ctrl+N`                             | New document                                                |
+| `Cmd/Ctrl+O`                             | Open a file                                                 |
+| `Cmd/Ctrl+Shift+O`                       | Open a folder                                               |
+| `Cmd/Ctrl+S` / `Cmd/Ctrl+Shift+S`        | Save / Save as                                              |
+| `Cmd/Ctrl+P`                             | Quick open                                                  |
+| `Cmd/Ctrl+Shift+F`                       | Search across the folder                                    |
+| `Cmd/Ctrl+Shift+N`                       | Notes and comments                                          |
+| `Cmd/Ctrl+E`                             | Switch between live preview and source                      |
+| `Cmd/Ctrl+D`                             | Compare                                                     |
+| `Cmd/Ctrl+B` / `I` / `K`                 | Bold / italic / link                                        |
+| `Cmd/Ctrl+Alt+T`                         | Start a table                                               |
+| `Tab` / `Shift+Tab` / `Enter` in a table | Next cell / previous cell / next row                        |
+| `Cmd/Ctrl`+click                         | Follow a link, a `[[document link]]` or a `#tag`            |
+| `Cmd/Ctrl +` / `-` / `0`                 | Zoom in / out / reset                                       |
+| `Cmd/Ctrl+\`                             | Show or hide the sidebar                                    |
+| `F2`                                     | Rename the file or folder that has the focus in the sidebar |
 
 ### Known limits
 
@@ -171,24 +171,24 @@ Masaüstü için ücretsiz, açık kaynaklı, dosyalarınızı kendi bilgisayar�
 
 macOS'te `Cmd`, Windows ve Linux'ta `Ctrl`.
 
-| Kısayol | İşlem |
-|---|---|
-| `Cmd/Ctrl+N` | Yeni belge |
-| `Cmd/Ctrl+O` | Dosya aç |
-| `Cmd/Ctrl+Shift+O` | Klasör aç |
-| `Cmd/Ctrl+S` / `Cmd/Ctrl+Shift+S` | Kaydet / Farklı kaydet |
-| `Cmd/Ctrl+P` | Hızlı aç |
-| `Cmd/Ctrl+Shift+F` | Klasörde ara |
-| `Cmd/Ctrl+Shift+N` | Notlar ve yorumlar |
-| `Cmd/Ctrl+E` | Canlı önizleme ile kaynak arasında geç |
-| `Cmd/Ctrl+D` | Karşılaştır |
-| `Cmd/Ctrl+B` / `I` / `K` | Kalın / italik / bağlantı |
-| `Cmd/Ctrl+Alt+T` | Tablo başlat |
-| Tabloda `Tab` / `Shift+Tab` / `Enter` | Sonraki hücre / önceki hücre / sonraki satır |
-| `Cmd/Ctrl`+tıklama | Bağlantıyı, `[[belge bağlantısını]]` ya da `#etiketi` izle |
-| `Cmd/Ctrl +` / `-` / `0` | Yakınlaştır / uzaklaştır / sıfırla |
-| `Cmd/Ctrl+\` | Kenar çubuğunu göster ya da gizle |
-| `F2` | Kenar çubuğunda odaktaki dosyayı ya da klasörü yeniden adlandır |
+| Kısayol                               | İşlem                                                           |
+| ------------------------------------- | --------------------------------------------------------------- |
+| `Cmd/Ctrl+N`                          | Yeni belge                                                      |
+| `Cmd/Ctrl+O`                          | Dosya aç                                                        |
+| `Cmd/Ctrl+Shift+O`                    | Klasör aç                                                       |
+| `Cmd/Ctrl+S` / `Cmd/Ctrl+Shift+S`     | Kaydet / Farklı kaydet                                          |
+| `Cmd/Ctrl+P`                          | Hızlı aç                                                        |
+| `Cmd/Ctrl+Shift+F`                    | Klasörde ara                                                    |
+| `Cmd/Ctrl+Shift+N`                    | Notlar ve yorumlar                                              |
+| `Cmd/Ctrl+E`                          | Canlı önizleme ile kaynak arasında geç                          |
+| `Cmd/Ctrl+D`                          | Karşılaştır                                                     |
+| `Cmd/Ctrl+B` / `I` / `K`              | Kalın / italik / bağlantı                                       |
+| `Cmd/Ctrl+Alt+T`                      | Tablo başlat                                                    |
+| Tabloda `Tab` / `Shift+Tab` / `Enter` | Sonraki hücre / önceki hücre / sonraki satır                    |
+| `Cmd/Ctrl`+tıklama                    | Bağlantıyı, `[[belge bağlantısını]]` ya da `#etiketi` izle      |
+| `Cmd/Ctrl +` / `-` / `0`              | Yakınlaştır / uzaklaştır / sıfırla                              |
+| `Cmd/Ctrl+\`                          | Kenar çubuğunu göster ya da gizle                               |
+| `F2`                                  | Kenar çubuğunda odaktaki dosyayı ya da klasörü yeniden adlandır |
 
 ### Bilinen sınırlar
 
@@ -220,14 +220,14 @@ npm run dev           # browser preview with in-memory demo files
 
 ## Test
 
-| Command | What it runs |
-|---|---|
-| `npm test` | Unit and component tests (Vitest) |
-| `npm run test:coverage` | The same, with coverage; fails below the thresholds in `vite.config.ts` |
-| `npm run test:rust` | Rust tests |
-| `npm run coverage:rust` | Rust coverage for the core crate (needs `cargo-llvm-cov`); fails below 90% lines |
-| `npm run test:e2e` | UI tests in WebKit and Chromium (Playwright; run `npx playwright install webkit chromium` once) |
-| `npm run test:all` | Type check plus everything above |
+| Command                 | What it runs                                                                                    |
+| ----------------------- | ----------------------------------------------------------------------------------------------- |
+| `npm test`              | Unit and component tests (Vitest)                                                               |
+| `npm run test:coverage` | The same, with coverage; fails below the thresholds in `vite.config.ts`                         |
+| `npm run test:rust`     | Rust tests                                                                                      |
+| `npm run coverage:rust` | Rust coverage for the core crate (needs `cargo-llvm-cov`); fails below 90% lines                |
+| `npm run test:e2e`      | UI tests in WebKit and Chromium (Playwright; run `npx playwright install webkit chromium` once) |
+| `npm run test:all`      | Type check plus everything above                                                                |
 
 ## Architecture
 

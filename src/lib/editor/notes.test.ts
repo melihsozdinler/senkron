@@ -1,10 +1,10 @@
 import { EditorState } from '@codemirror/state';
 import { describe, expect, it } from 'vitest';
-import { noteMarks, noteRanges, sameRanges, setNotes } from './notes';
+import { noteMarks, noteRanges, sameRanges, setNotes, type NoteRange } from './notes';
 
 const TEXT = 'Hello brave new world';
 
-function stateWith(ranges: { id: string; from: number; to: number }[]) {
+function stateWith(ranges: NoteRange[]) {
   const state = EditorState.create({ doc: TEXT, extensions: [noteMarks()] });
   return state.update({ effects: setNotes.of(ranges) }).state;
 }
