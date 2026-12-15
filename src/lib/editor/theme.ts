@@ -140,6 +140,34 @@ export const editorTheme = EditorView.theme({
     textDecoration: 'underline',
     textUnderlineOffset: '2px'
   },
+  '.cm-tooltip.cm-table-tools': {
+    display: 'flex',
+    gap: '2px',
+    padding: '3px',
+    border: '1px solid var(--border-strong)',
+    borderRadius: '8px',
+    background: 'var(--surface)',
+    boxShadow: '0 6px 18px rgb(0 0 0 / 14%)'
+  },
+  '.cm-table-tools button': {
+    minWidth: '1.9rem',
+    height: '1.6rem',
+    padding: '0 0.3rem',
+    border: '0',
+    borderRadius: '5px',
+    background: 'none',
+    color: 'var(--text)',
+    font: 'inherit',
+    fontSize: '0.8rem',
+    cursor: 'pointer'
+  },
+  '.cm-table-tools button:hover, .cm-table-tools button:focus-visible': {
+    background: 'var(--hover)',
+    outline: 'none'
+  },
+  '.cm-table-tools button:nth-child(3), .cm-table-tools button:nth-child(6)': {
+    marginInlineEnd: '6px'
+  },
   '.cm-md-wikilink': { textDecorationStyle: 'dotted' },
   '.cm-md-tag': {
     padding: '0.05em 0.4em',

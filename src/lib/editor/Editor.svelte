@@ -7,13 +7,14 @@
   import { minimalSetup } from 'codemirror';
   import { editorPhrases } from '$lib/core/i18n';
   import type { EditorMode } from '$lib/core/settings';
-  import { i18n } from '$lib/state/i18n.svelte';
+  import { i18n, t } from '$lib/state/i18n.svelte';
   import { formatKeymap } from './commands';
   import { indentListItem, outdentListItem } from './lists';
   import type { FileItem } from '$lib/core/fuzzy';
   import { linkAt, linkCompletion, type FollowedLink } from './links';
   import { noteMarks, noteRanges, sameRanges, setNotes, type NoteRange } from './notes';
   import { linkPaste } from './paste';
+  import { insertTable, nextCell, nextRow, previousCell, tableTools } from './tables';
   import { livePreview } from './preview/extension';
   import { markdownSupport } from './preview/language';
   import { editorTheme, markdownHighlighting } from './theme';
@@ -183,6 +184,11 @@
         // Above the Markdown keymap, so Tab nests list items instead of leaving the editor.
         Prec.high(
           keymap.of([
+            // In a table, Tab and Enter move between its cells.
+            { key: 'Tab', run: nextCell },
+            { key: 'Shift-Tab', run: previousCell },
+            { key: 'Enter', run: nextRow },
+            { key: 'Mod-Alt-t', run: insertTable },
             { key: 'Tab', run: indentListItem },
             { key: 'Shift-Tab', run: outdentListItem }
           ])
@@ -198,6 +204,7 @@
         markdownSupport(),
         markdownHighlighting,
         noteMarks(),
+        tableTools((action) => t(`table.${action}`)),
         linkCompletion(
           () => files,
           () => tags
