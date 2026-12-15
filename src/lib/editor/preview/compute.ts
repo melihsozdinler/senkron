@@ -207,6 +207,25 @@ export function computePreview(
           return;
         }
 
+        case 'WikiLink': {
+          const marks = ref.node.getChildren('WikiMark');
+          const target = ref.node.getChild('WikiTarget');
+          const label = ref.node.getChild('WikiLabel');
+          if (!target || marks.length < 2) return;
+          const shown = label ?? target;
+          mark(shown.from, shown.to, 'cm-md-link cm-md-wikilink');
+          if (!nodeActive(ref.node)) {
+            // `[[` and, with a label, the name and its `|`.
+            hide(ref.from, shown.from);
+            hide(shown.to, ref.to);
+          }
+          return false;
+        }
+
+        case 'Hashtag':
+          mark(ref.from, ref.to, 'cm-md-tag');
+          return;
+
         case 'Autolink': {
           const url = ref.node.getChild('URL');
           if (!url) return;

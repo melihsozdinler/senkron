@@ -530,3 +530,31 @@ describe('imageTargetRange', () => {
     expect(imageTargetRange(state(doc), second, 'x.png')?.from).toBe(doc.lastIndexOf('x.png'));
   });
 });
+
+describe('document links and tags', () => {
+  it('shows the name of a document link and hides its brackets', () => {
+    const { hidden, marks } = preview('See [[Plan]] now.');
+    expect(marks).toContainEqual(['cm-md-link cm-md-wikilink', 'Plan']);
+    expect(hidden).toEqual(['[[', ']]']);
+  });
+
+  it('shows the label instead of the name when there is one', () => {
+    const { hidden, marks } = preview('See [[notes/Plan#Top|the plan]] now.', '^');
+    expect(marks).toContainEqual(['cm-md-link cm-md-wikilink', 'the plan']);
+    expect(hidden).toEqual(['[[notes/Plan#Top|', ']]']);
+  });
+
+  it('shows the source of the link the cursor is in', () => {
+    const { hidden, marks } = preview('See [[Pl^an|the plan]] now.', '^');
+    expect(hidden).toEqual([]);
+    expect(marks).toContainEqual(['cm-md-link cm-md-wikilink', 'the plan']);
+  });
+
+  it('marks tags and leaves headings and code alone', () => {
+    const { marks } = preview('# Title\n\n#draft and `#code` and #work/alpha.');
+    expect(marks.filter(([cls]) => cls === 'cm-md-tag')).toEqual([
+      ['cm-md-tag', '#draft'],
+      ['cm-md-tag', '#work/alpha']
+    ]);
+  });
+});

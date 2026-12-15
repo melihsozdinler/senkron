@@ -119,3 +119,17 @@ export function moveTargets(
     .filter((folder) => canMoveInto(entry, folder))
     .map((path) => ({ path, label: path.slice(base.length + 1) }));
 }
+
+/** Keeps the files `keep` says yes to, and the folders that still hold one. */
+export function keepFiles(entries: FileEntry[], keep: (path: string) => boolean): FileEntry[] {
+  const result: FileEntry[] = [];
+  for (const entry of entries) {
+    if (entry.kind === 'file') {
+      if (keep(entry.path)) result.push(entry);
+    } else {
+      const children = keepFiles(entry.children ?? [], keep);
+      if (children.length > 0) result.push({ ...entry, children });
+    }
+  }
+  return result;
+}

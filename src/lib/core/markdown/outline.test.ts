@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { currentHeading, outline } from './outline';
+import { currentHeading, findHeading, outline } from './outline';
 
 describe('outline', () => {
   it('lists headings with their level and position', () => {
@@ -30,7 +30,10 @@ describe('outline', () => {
   });
 
   it('finds headings inside quotes and lists', () => {
-    expect(outline('> # Quoted\n\n- ## Listed').map((item) => item.title)).toEqual(['Quoted', 'Listed']);
+    expect(outline('> # Quoted\n\n- ## Listed').map((item) => item.title)).toEqual([
+      'Quoted',
+      'Listed'
+    ]);
   });
 
   it('returns nothing for a document without headings', () => {
@@ -48,5 +51,26 @@ describe('currentHeading', () => {
     expect(currentHeading(items, items[1].from - 1)).toBe(0);
     expect(currentHeading(items, 999)).toBe(1);
     expect(currentHeading([], 5)).toBe(-1);
+  });
+});
+
+describe('findHeading', () => {
+  const items = outline('# Next steps!\n\n## İlk Adım\n\n## next-steps\n');
+
+  it('finds a heading by its title, whatever the case', () => {
+    expect(findHeading(items, ' next STEPS! ')?.title).toBe('Next steps!');
+    expect(findHeading(items, 'ilk adım')?.title).toBe('İlk Adım');
+  });
+
+  it('finds a heading by the form an address gives it', () => {
+    expect(findHeading(items, 'ilk-adım')?.title).toBe('İlk Adım');
+    expect(findHeading(items, 'Next%20steps')?.title).toBe('Next steps!');
+    expect(findHeading(items, 'next-steps')?.title).toBe('next-steps');
+  });
+
+  it('has nothing for a heading that is not there', () => {
+    expect(findHeading(items, 'missing')).toBeNull();
+    expect(findHeading(items, '  ')).toBeNull();
+    expect(findHeading(items, '%E0%A4%A')).toBeNull();
   });
 });

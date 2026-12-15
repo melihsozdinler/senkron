@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount, tick, untrack } from 'svelte';
+  import { backlinks, hasTag, tagCounts } from '$lib/core/catalog';
   import { cloudFolderOf, cloudName, type CloudFolder } from '$lib/core/cloud';
   import { docName } from '$lib/core/document';
   import { detectLanguage, LANGUAGES, textDirection } from '$lib/core/i18n';
@@ -7,7 +8,13 @@
   import { flattenTree } from '$lib/core/fuzzy';
   import { editablePath, type ImageFormat } from '$lib/core/image-edit';
   import { imageUrl } from '$lib/core/images';
-  import { currentHeading, outline, type OutlineItem } from '$lib/core/markdown/outline';
+  import { linkedPath, resolveWiki, wikiHeading, wikiName } from '$lib/core/links';
+  import {
+    currentHeading,
+    findHeading,
+    outline,
+    type OutlineItem
+  } from '$lib/core/markdown/outline';
   import type { LiveNote } from '$lib/core/notes';
   import {
     basename,
@@ -15,6 +22,7 @@
     isEntryName,
     isFolderName,
     isInside,
+    isMarkdownPath,
     joinPath,
     movedPath
   } from '$lib/core/paths';
@@ -38,8 +46,15 @@
   import { hasModifier, isMacPlatform, shortcutLabel } from '$lib/core/shortcuts';
   import { describeStats, textStats } from '$lib/core/stats';
   import { describeFormat } from '$lib/core/text-format';
-  import { countFiles, filterTree, moveTargets, type FileEntry } from '$lib/core/tree';
+  import {
+    countFiles,
+    filterTree,
+    keepFiles,
+    moveTargets,
+    type FileEntry
+  } from '$lib/core/tree';
   import Editor from '$lib/editor/Editor.svelte';
+  import type { FollowedLink } from '$lib/editor/links';
   import { renderDiagram } from '$lib/editor/preview/widgets';
   import type { Platform } from '$lib/platform/port';
   import {
@@ -52,10 +67,12 @@
     type ExportContext
   } from '$lib/state/exporter';
   import { i18n, t, tCount } from '$lib/state/i18n.svelte';
+  import { WorkspaceCatalog } from '$lib/state/catalog.svelte';
   import { compare, type Comparison } from '$lib/state/compare';
   import { openImage, saveEdited, storeImages, type EditableImage } from '$lib/state/images';
   import { Notes } from '$lib/state/notes.svelte';
   import { Workspace } from '$lib/state/workspace.svelte';
+  import BacklinkList from './BacklinkList.svelte';
   import AppMenu, { type MenuSection } from './AppMenu.svelte';
   import DiffView from './DiffView.svelte';
   import { browserCodec, type ImageCodec } from './image-codec';
@@ -69,6 +86,7 @@
   import PickDialog from './PickDialog.svelte';
   import QuickOpen from './QuickOpen.svelte';
   import SearchPanel from './SearchPanel.svelte';
+  import TagList from './TagList.svelte';
   import ViewMenu, { type ViewOption } from './ViewMenu.svelte';
   import Welcome from './Welcome.svelte';
 
@@ -168,7 +186,19 @@
   /** Settings are not written back until the last session has been restored. */
   let restored = $state(false);
 
-  const visibleTree = $derived(filterTree(workspace.tree, filter));
+  // svelte-ignore state_referenced_locally
+  const catalog = new WorkspaceCatalog(platform);
+  /** The tag the file list is narrowed to. */
+  let tagFilter = $state<string | null>(null);
+  const tags = $derived(tagCounts(catalog.docs));
+  const visibleTree = $derived(
+    filterTree(
+      tagFilter === null
+        ? workspace.tree
+        : keepFiles(workspace.tree, (path) => hasTag(catalog.docs[path], tagFilter ?? '')),
+      filter
+    )
+  );
   const stats = $derived(
     workspace.doc ? describeStats(textStats(workspace.doc.text), i18n.language) : ''
   );
@@ -181,6 +211,75 @@
   const files = $derived(
     workspace.root === null ? null : flattenTree(workspace.tree, workspace.root)
   );
+
+  const filePaths = $derived(files?.map((file) => file.path) ?? []);
+
+  $effect(() => {
+    const paths = filePaths;
+    untrack(() => void catalog.sync(paths));
+  });
+
+  $effect(() => {
+    // What a document says is what was last saved of it.
+    const path = workspace.doc?.path;
+    const saved = workspace.doc?.savedText;
+    untrack(() => {
+      const root = workspace.root;
+      if (path != null && saved !== undefined && root !== null && isInside(root, path)) {
+        catalog.update(path, saved);
+      }
+    });
+  });
+
+  /** The documents that link to the open one; worked out only while they are on show. */
+  const linkedFrom = $derived.by(() => {
+    const path = workspace.doc?.path;
+    if (path == null || files === null || !sidebar || tab !== 'outline') return [];
+    const from = new Set(backlinks(catalog.docs, path, filePaths));
+    return files.filter((file) => from.has(file.path));
+  });
+
+  /** Goes where a link in the text leads: another document, a heading, or the documents of a tag. */
+  async function followLink(link: FollowedLink) {
+    const doc = workspace.doc;
+    if (!doc) return;
+    if (link.kind === 'tag') {
+      tagFilter = link.target;
+      sidebar = true;
+      tab = 'files';
+      return;
+    }
+    let path: string | null;
+    let heading: string | null;
+    if (link.kind === 'wiki') {
+      const name = wikiName(link.target);
+      heading = wikiHeading(link.target);
+      path = name === '' ? doc.path : resolveWiki(name, doc.path, filePaths);
+      // A name nothing answers to is a document waiting to be written.
+      if (path === null && name !== '') return createLinked(name, doc.path);
+    } else {
+      const address = link.target.trim().replace(/^<|>$/g, '');
+      const hash = address.indexOf('#');
+      heading = hash < 0 ? null : address.slice(hash + 1);
+      if (hash === 0) path = doc.path;
+      else path = doc.path === null ? null : linkedPath(link.target, doc.path);
+      if (path !== null && !isMarkdownPath(path)) return;
+    }
+    if (path !== doc.path) {
+      if (path === null) return;
+      await workspace.openFile(path);
+      if (workspace.doc?.path !== path) return;
+      await tick();
+    }
+    const found = heading === null ? null : findHeading(outline(workspace.doc?.text ?? ''), heading);
+    if (found) editor?.goTo(found.from);
+  }
+
+  /** Starts the document a `[[name]]` asks for, beside the one that links to it. */
+  async function createLinked(name: string, from: string | null) {
+    const folder = from === null ? workspace.root : dirname(from);
+    if (folder !== null && isEntryName(name)) await workspace.createFile(folder, name);
+  }
 
   /** The cloud storage folder the open folder is synced through, if any. */
   const rootCloud = $derived(
@@ -414,6 +513,7 @@
     // A new folder starts with the whole tree visible.
     void workspace.root;
     filter = '';
+    tagFilter = null;
   });
 
   // svelte-ignore state_referenced_locally
@@ -613,6 +713,10 @@
     if (to === null) return;
     // Recent documents are remembered by path, so they follow along.
     recentFiles = [...new Set(recentFiles.map((path) => movedPath(path, from, to) ?? path))];
+    if (workspace.relinked > 0) {
+      catalog.invalidate();
+      void catalog.sync(filePaths);
+    }
     if (workspace.relinked > 0) showNotice(t('notice.relinked', { count: workspace.relinked }));
   }
 
@@ -895,10 +999,15 @@
           {#if tab === 'outline'}
             {#if !workspace.doc}
               <p class="hint">{t('outline.noDocument')}</p>
-            {:else if headings.length === 0}
-              <p class="hint">{t('outline.empty')}</p>
             {:else}
-              <OutlinePanel items={headings} current={section} onselect={openHeading} />
+              {#if headings.length === 0}
+                <p class="hint">{t('outline.empty')}</p>
+              {:else}
+                <OutlinePanel items={headings} current={section} onselect={openHeading} />
+              {/if}
+              {#if workspace.doc.path !== null && files !== null}
+                <BacklinkList items={linkedFrom} onopen={(path) => workspace.openFile(path)} />
+              {/if}
             {/if}
           {:else if tab === 'notes'}
             {#if !workspace.doc}
@@ -978,8 +1087,15 @@
                   bind:value={filter}
                 />
               </label>
+              {#if tags.length > 0}
+                <TagList {tags} active={tagFilter} onselect={(tag) => (tagFilter = tag)} />
+              {/if}
               {#if visibleTree.length === 0}
-                <p class="hint">{t('sidebar.noMatch', { query: filter.trim() })}</p>
+                <p class="hint">
+                  {t('sidebar.noMatch', {
+                    query: [tagFilter === null ? '' : `#${tagFilter}`, filter.trim()].join(' ').trim()
+                  })}
+                </p>
               {:else}
                 <FileTree
                   entries={visibleTree}
@@ -1017,6 +1133,9 @@
           notes={noteRanges}
           onnotes={(ranges) => notes.move(ranges)}
           onselection={(from, to) => (selection = { from, to })}
+          files={files ?? []}
+          tags={tags.map((item) => item.tag)}
+          onlink={followLink}
         />
         {#if comparison}
           <DiffView

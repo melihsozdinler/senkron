@@ -53,18 +53,28 @@ describe('parseInline', () => {
   });
 
   it('shows the alt text of an image and unescapes characters', () => {
-    expect(parseInline('![logo](l.png) 5 \\* 3')).toEqual([text('logo'), text(' 5 '), text('*'), text(' 3')]);
+    expect(parseInline('![logo](l.png) 5 \\* 3')).toEqual([
+      text('logo'),
+      text(' 5 '),
+      text('*'),
+      text(' 3')
+    ]);
   });
 
   it('keeps other inline syntax as text', () => {
-    expect(parseInline('a <b>c</b>').map((n) => ('text' in n ? n.text : '')).join('')).toBe(
-      'a <b>c</b>'
-    );
+    expect(
+      parseInline('a <b>c</b>')
+        .map((n) => ('text' in n ? n.text : ''))
+        .join('')
+    ).toBe('a <b>c</b>');
   });
 
-  it.each(['# heading', '- item', '> quote', '1. one'])('shows block syntax "%s" as it is', (value) => {
-    expect(parseInline(value)).toEqual([text(value)]);
-  });
+  it.each(['# heading', '- item', '> quote', '1. one'])(
+    'shows block syntax "%s" as it is',
+    (value) => {
+      expect(parseInline(value)).toEqual([text(value)]);
+    }
+  );
 });
 
 describe('safeHref', () => {

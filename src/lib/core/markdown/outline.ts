@@ -1,4 +1,5 @@
 import { parseInline, type InlineNode } from './inline';
+import { foldCase } from '../text';
 import { markdownParser } from './syntax';
 
 export interface OutlineItem {
@@ -40,4 +41,31 @@ export function currentHeading(items: OutlineItem[], position: number): number {
   let index = -1;
   for (let i = 0; i < items.length && items[i].from <= position; i++) index = i;
   return index;
+}
+
+/** A heading the way the address of a link names it: `my-heading` for "My heading!". */
+function slug(title: string): string {
+  return foldCase(title)
+    .replace(/[^\p{L}\p{N}\s_-]/gu, '')
+    .trim()
+    .replace(/\s+/g, '-');
+}
+
+/**
+ * The heading a link means by what follows its `#`: the title itself, as in
+ * `[[Plan#Next steps]]`, or its address form, as in `plan.md#next-steps`.
+ */
+export function findHeading(items: OutlineItem[], fragment: string): OutlineItem | null {
+  let wanted = fragment.trim();
+  try {
+    wanted = decodeURIComponent(wanted);
+  } catch {
+    // Not an encoded address: it is taken as written.
+  }
+  if (wanted === '') return null;
+  return (
+    items.find((item) => foldCase(item.title) === foldCase(wanted)) ??
+    items.find((item) => slug(item.title) === slug(wanted)) ??
+    null
+  );
 }

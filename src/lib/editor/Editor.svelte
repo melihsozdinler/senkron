@@ -10,6 +10,8 @@
   import { i18n } from '$lib/state/i18n.svelte';
   import { formatKeymap } from './commands';
   import { indentListItem, outdentListItem } from './lists';
+  import type { FileItem } from '$lib/core/fuzzy';
+  import { linkAt, linkCompletion, type FollowedLink } from './links';
   import { noteMarks, noteRanges, sameRanges, setNotes, type NoteRange } from './notes';
   import { linkPaste } from './paste';
   import { livePreview } from './preview/extension';
@@ -45,6 +47,12 @@
     onnotes?: (ranges: NoteRange[]) => void;
     /** Called with the selected text's place whenever it changes. */
     onselection?: (from: number, to: number) => void;
+    /** The documents offered after `[[`. */
+    files?: FileItem[];
+    /** The tags offered after `#`. */
+    tags?: string[];
+    /** Called when a link or tag is followed with Cmd/Ctrl and a click. */
+    onlink?: (link: FollowedLink) => void;
   }
 
   let {
@@ -63,7 +71,10 @@
     oncopycode,
     notes = [],
     onnotes,
-    onselection
+    onselection,
+    files = [],
+    tags = [],
+    onlink
   }: Props = $props();
 
   let host: HTMLDivElement;
@@ -130,6 +141,15 @@
     keydown(event) {
       plainPaste = event.shiftKey;
     },
+    mousedown(event, target) {
+      if (!onlink || event.button !== 0 || !(event.metaKey || event.ctrlKey)) return false;
+      const pos = target.posAtCoords({ x: event.clientX, y: event.clientY });
+      const link = pos === null ? null : linkAt(target.state, pos);
+      if (link === null) return false;
+      event.preventDefault();
+      onlink(link);
+      return true;
+    },
     paste(event, target) {
       const images = imagesIn(event.clipboardData);
       if (images.length > 0 && onimages) {
@@ -178,6 +198,10 @@
         markdownSupport(),
         markdownHighlighting,
         noteMarks(),
+        linkCompletion(
+          () => files,
+          () => tags
+        ),
         editorTheme,
         inputHandlers,
         phrases.of(untrack(phrasesFor)),

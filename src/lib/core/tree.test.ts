@@ -5,6 +5,7 @@ import {
   compareEntries,
   countFiles,
   filterTree,
+  keepFiles,
   moveTargets,
   type FileEntry
 } from './tree';
@@ -129,5 +130,21 @@ describe('moving', () => {
       { path: '/w/notes/deep', label: 'notes/deep' }
     ]);
     expect(moveTargets(tree, '/w', notes)).toEqual([{ path: '/w/empty', label: 'empty' }]);
+  });
+});
+
+describe('keepFiles', () => {
+  const tree = buildTree('/w', ['/w/a.md', '/w/notes/b.md', '/w/notes/deep/c.md', '/w/other/d.md']);
+  const names = (entries: FileEntry[]): unknown[] =>
+    entries.map((entry) => (entry.children ? [entry.name, names(entry.children)] : entry.name));
+
+  it('keeps the chosen files and the folders that lead to them', () => {
+    const kept = keepFiles(tree, (path) => path.endsWith('c.md') || path.endsWith('a.md'));
+    expect(names(kept)).toEqual([['notes', [['deep', ['c.md']]]], 'a.md']);
+  });
+
+  it('keeps nothing when nothing is chosen, and leaves the tree as it was', () => {
+    expect(keepFiles(tree, () => false)).toEqual([]);
+    expect(countFiles(tree)).toBe(4);
   });
 });

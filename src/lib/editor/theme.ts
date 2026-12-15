@@ -140,6 +140,14 @@ export const editorTheme = EditorView.theme({
     textDecoration: 'underline',
     textUnderlineOffset: '2px'
   },
+  '.cm-md-wikilink': { textDecorationStyle: 'dotted' },
+  '.cm-md-tag': {
+    padding: '0.05em 0.4em',
+    borderRadius: '999px',
+    background: 'var(--hover)',
+    color: 'var(--accent)',
+    fontSize: '0.92em'
+  },
   '.cm-md-list-mark, .cm-md-bullet': { color: 'var(--text-muted)' },
   '.cm-md-task-done': { color: 'var(--text-muted)', textDecoration: 'line-through' },
   '.cm-md-checkbox': {

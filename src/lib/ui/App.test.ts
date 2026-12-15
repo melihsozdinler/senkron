@@ -1139,6 +1139,166 @@ describe('App', () => {
     });
   });
 
+  describe('links between documents and tags', () => {
+    const FILES = {
+      '/w/a.md': '# A\n\nSee [[b]] and [c](notes/c.md#second-part). #draft\n',
+      '/w/b.md': '# B\n\n#draft #Work/alpha\n',
+      '/w/notes/c.md': '# C\n\n## Second part\n\nBack to [[a]].\n'
+    };
+    const follow = async (kind: string, target: string) => {
+      await fireEvent.input(screen.getByLabelText('Link target'), { target: { value: target } });
+      await click(`Follow ${kind} in editor`);
+    };
+    const tree = () =>
+      within(screen.getByRole('tree'))
+        .getAllByRole('treeitem')
+        .map((item) =>
+          item.querySelector(':scope > .file, :scope > details > summary')?.textContent?.trim()
+        );
+
+    async function opened(file = 'a.md') {
+      const platform = setup({}, FILES);
+      await click('Open Folder');
+      await click(file);
+      await waitFor(() => expect(editor()).toBeInTheDocument());
+      return platform;
+    }
+
+    it('gives the editor the documents and tags to offer', async () => {
+      await opened();
+      const field = screen.getByLabelText('Link target');
+      expect(field).toHaveAttribute('data-files', 'c.md,a.md,b.md');
+      await waitFor(() => expect(field).toHaveAttribute('data-tags', 'draft,Work/alpha'));
+    });
+
+    it('follows a document link to its document and heading', async () => {
+      await opened();
+      await follow('wiki', 'B');
+      await waitFor(() => expect(screen.getByTestId('doc-name')).toHaveTextContent('b.md'));
+      await follow('wiki', 'notes/c#Second part');
+      await waitFor(() => expect(screen.getByTestId('doc-name')).toHaveTextContent('c.md'));
+      await waitFor(() => expect(editor()).toHaveAttribute('data-went', '5'));
+    });
+
+    it('follows a link to a document, and to a heading of the same one', async () => {
+      await opened();
+      await follow('link', '<notes/c.md#second-part>');
+      await waitFor(() => expect(screen.getByTestId('doc-name')).toHaveTextContent('c.md'));
+      await waitFor(() => expect(editor()).toHaveAttribute('data-went', '5'));
+      await follow('link', '#c');
+      await waitFor(() => expect(editor()).toHaveAttribute('data-went', '0'));
+      await follow('wiki', '#Second part');
+      await waitFor(() => expect(editor()).toHaveAttribute('data-went', '5'));
+    });
+
+    it('stays where it is for the web, other files and headings that are not there', async () => {
+      const platform = await opened();
+      for (const target of ['https://a.example/x.md', 'pic.png', 'gone.md', '#nowhere']) {
+        await follow('link', target);
+      }
+      await follow('wiki', 'b#nowhere');
+      await waitFor(() => expect(screen.getByTestId('doc-name')).toHaveTextContent('b.md'));
+      expect(editor()).toHaveAttribute('data-went', '-1');
+      expect([...platform.files.keys()]).toEqual(Object.keys(FILES));
+    });
+
+    it('starts the document a link asks for when there is none', async () => {
+      const platform = await opened('c.md');
+      await follow('wiki', 'Fresh idea');
+      await waitFor(() =>
+        expect(screen.getByTestId('doc-name')).toHaveTextContent('Fresh idea.md')
+      );
+      expect(platform.files.get('/w/notes/Fresh idea.md')).toBe('');
+      // A name that could not be a file's is left alone.
+      await follow('wiki', 'no/such');
+      expect([...platform.files.keys()].filter((path) => path.includes('such'))).toEqual([]);
+    });
+
+    it('lists the documents that link to the open one', async () => {
+      await opened();
+      await fireEvent.click(screen.getByRole('tab', { name: 'Outline' }));
+      const linked = await screen.findByRole('region', { name: 'Linked from' });
+      await waitFor(() =>
+        expect(within(linked).getByRole('button')).toHaveTextContent('c.md notes')
+      );
+      await fireEvent.click(within(linked).getByRole('button'));
+      await waitFor(() => expect(screen.getByTestId('doc-name')).toHaveTextContent('c.md'));
+      await waitFor(() =>
+        expect(screen.getByRole('region', { name: 'Linked from' })).toHaveTextContent('a.md')
+      );
+    });
+
+    it('learns of a new link when the document is saved', async () => {
+      await opened('b.md');
+      await fireEvent.click(screen.getByRole('tab', { name: 'Outline' }));
+      const linked = await screen.findByRole('region', { name: 'Linked from' });
+      await waitFor(() => expect(linked).toHaveTextContent('a.md'));
+      await fireEvent.input(editor(), { target: { value: 'Now see [[c]].' } });
+      await click('Save');
+      await fireEvent.click(screen.getByRole('tab', { name: 'Files' }));
+      await click('c.md');
+      await fireEvent.click(screen.getByRole('tab', { name: 'Outline' }));
+      await waitFor(() =>
+        expect(
+          within(screen.getByRole('region', { name: 'Linked from' }))
+            .getAllByRole('button')
+            .map((button) => button.textContent?.trim())
+        ).toEqual(['a.md', 'b.md'])
+      );
+    });
+
+    it('has no such list for a document outside a folder or without a file', async () => {
+      setup({}, FILES);
+      await click('New');
+      await fireEvent.click(screen.getByRole('tab', { name: 'Outline' }));
+      expect(screen.queryByRole('region', { name: 'Linked from' })).toBeNull();
+      await follow('wiki', 'Nothing');
+      await follow('link', 'a.md');
+      expect(screen.getByTestId('doc-name')).toHaveTextContent('Untitled.md');
+    });
+
+    it('narrows the file list to a tag, from the list or from the text', async () => {
+      await opened();
+      const draft = await screen.findByRole('button', { name: '#draft 2' });
+      expect(tree()).toEqual(['notes', 'c.md', 'a.md', 'b.md']);
+      await fireEvent.click(draft);
+      expect(tree()).toEqual(['a.md', 'b.md']);
+      await fireEvent.input(screen.getByRole('searchbox', { name: 'Filter files' }), {
+        target: { value: 'zzz' }
+      });
+      expect(screen.getByText('No files match “#draft zzz”.')).toBeInTheDocument();
+      await fireEvent.input(screen.getByRole('searchbox', { name: 'Filter files' }), {
+        target: { value: '' }
+      });
+      await fireEvent.click(screen.getByRole('button', { name: '#draft 2' }));
+      expect(tree()).toHaveLength(4);
+
+      await fireEvent.click(screen.getByRole('tab', { name: 'Outline' }));
+      await follow('tag', 'work');
+      expect(screen.getByRole('tab', { name: 'Files' })).toHaveAttribute('aria-selected', 'true');
+      expect(tree()).toEqual(['b.md']);
+    });
+
+    it('reads the documents again after links were rewritten', async () => {
+      const platform = await opened('b.md');
+      await fireEvent.click(screen.getByRole('tab', { name: 'Outline' }));
+      await waitFor(() =>
+        expect(screen.getByRole('region', { name: 'Linked from' })).toHaveTextContent('a.md')
+      );
+      await fireEvent.click(screen.getByRole('tab', { name: 'Files' }));
+      await click('Actions for b.md');
+      await fireEvent.click(screen.getByRole('menuitem', { name: 'Rename' }));
+      const dialog = screen.getByRole('dialog', { name: 'Rename' });
+      await fireEvent.input(within(dialog).getByRole('textbox'), { target: { value: 'done' } });
+      await fireEvent.click(within(dialog).getByRole('button', { name: 'Rename' }));
+      await waitFor(() => expect(platform.files.get('/w/a.md')).toContain('[[done]]'));
+      await fireEvent.click(screen.getByRole('tab', { name: 'Outline' }));
+      await waitFor(() =>
+        expect(screen.getByRole('region', { name: 'Linked from' })).toHaveTextContent('a.md')
+      );
+    });
+  });
+
   describe('files in the sidebar', () => {
     const FILES = { '/w/a.md': '# A\n', '/w/notes/b.md': '# B\n' };
 

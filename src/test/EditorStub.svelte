@@ -15,6 +15,9 @@
     notes?: { id: string; from: number; to: number }[];
     onnotes?: (ranges: { id: string; from: number; to: number }[]) => void;
     onselection?: (from: number, to: number) => void;
+    files?: { name: string }[];
+    tags?: string[];
+    onlink?: (link: { kind: 'wiki' | 'link' | 'tag'; target: string }) => void;
     resolveImage: (target: string) => string | null;
     onchange: (text: string) => void;
   }
@@ -35,8 +38,14 @@
     oncopycode,
     notes = [],
     onnotes,
-    onselection
+    onselection,
+    files = [],
+    tags = [],
+    onlink
   }: Props = $props();
+
+  /** What the link that gets followed says. */
+  let linkTarget = $state('');
 
   /** Stands in for pressing "Edit image" on the image with this target. */
   let editTarget = $state('pic.png');
@@ -87,6 +96,17 @@
   }}
 ></textarea>
 <input aria-label="Image target" bind:value={editTarget} />
+<input
+  aria-label="Link target"
+  data-files={files.map((file) => file.name).join(',')}
+  data-tags={tags.join(',')}
+  bind:value={linkTarget}
+/>
+{#each ['wiki', 'link', 'tag'] as const as kind (kind)}
+  <button type="button" onclick={() => onlink?.({ kind, target: linkTarget })}>
+    Follow {kind} in editor
+  </button>
+{/each}
 <!-- Stands in for an edit that moved every comment two characters on, or deleted their text. -->
 <button
   type="button"

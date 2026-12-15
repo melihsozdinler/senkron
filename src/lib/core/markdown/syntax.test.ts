@@ -25,12 +25,18 @@ describe('math syntax', () => {
     expect(mathNodes('$a \\$ b$')).toEqual(['InlineMath:$a \\$ b$']);
   });
 
-  it.each(['costs $5 and $10', 'a $ x $ b', 'only $ one', '$$ $$', '`$x$`', 'a \\$x$ b', '$x\\$', '$$open'])(
-    'does not see math in %j',
-    (source) => {
-      expect(mathNodes(source)).toEqual([]);
-    }
-  );
+  it.each([
+    'costs $5 and $10',
+    'a $ x $ b',
+    'only $ one',
+    '$$ $$',
+    '`$x$`',
+    'a \\$x$ b',
+    '$x\\$',
+    '$$open'
+  ])('does not see math in %j', (source) => {
+    expect(mathNodes(source)).toEqual([]);
+  });
 });
 
 describe('escapeStrayDollars', () => {
@@ -53,5 +59,56 @@ describe('escapeStrayDollars', () => {
   it('leaves the editor seeing the same math afterwards', () => {
     const source = 'pay $5, then $a+b$ and $$c$$, total $20';
     expect(mathNodes(escapeStrayDollars(source))).toEqual(mathNodes(source));
+  });
+});
+
+function nodes(source: string, wanted: string[]): string[] {
+  const found: string[] = [];
+  markdownParser.parse(source).iterate({
+    enter(node) {
+      if (wanted.includes(node.name))
+        found.push(`${node.name}:${source.slice(node.from, node.to)}`);
+    }
+  });
+  return found;
+}
+
+describe('document link syntax', () => {
+  const parts = ['WikiLink', 'WikiTarget', 'WikiLabel'];
+
+  it('parses a name, a heading and a label', () => {
+    expect(nodes('a [[Plan]] b', parts)).toEqual(['WikiLink:[[Plan]]', 'WikiTarget:Plan']);
+    expect(nodes('[[notes/Plan#Top|the plan]]', parts)).toEqual([
+      'WikiLink:[[notes/Plan#Top|the plan]]',
+      'WikiTarget:notes/Plan#Top',
+      'WikiLabel:the plan'
+    ]);
+  });
+
+  it('leaves ordinary links and odd brackets as they were', () => {
+    expect(nodes('[a](b.md) [[]] [[ ]] [[a|]] [[a|b|c]] [[a\nb]]', parts)).toEqual([]);
+    expect(nodes('[a](b.md)', ['Link'])).toEqual(['Link:[a](b.md)']);
+    expect(nodes('`[[Plan]]`', parts)).toEqual([]);
+  });
+});
+
+describe('tag syntax', () => {
+  const tags = (source: string) => nodes(source, ['Hashtag']).map((tag) => tag.slice(8));
+
+  it('parses tags at the start of a word', () => {
+    expect(tags('#one two #two/three (#four) #beş_6')).toEqual([
+      '#one',
+      '#two/three',
+      '#four',
+      '#beş_6'
+    ]);
+  });
+
+  it('needs a letter, and stops before what trails', () => {
+    expect(tags('#1 #2024 #v2 #a-. #b/ a#c #-d')).toEqual(['#v2', '#a', '#b']);
+  });
+
+  it('is not a heading, an address or code', () => {
+    expect(tags('# Heading\n\n## #inside\n\n`#code` <https://a.example/#x>')).toEqual(['#inside']);
   });
 });
