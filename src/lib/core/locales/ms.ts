@@ -136,6 +136,10 @@ export const locale: Locale = {
     'notes.unsaved': 'Nota disimpan dalam fail di sebelah dokumen selepas dokumen disimpan.',
     'notes.unreadable':
       'Fail nota {name} tidak dapat dibaca, jadi nota dimatikan untuk dokumen ini.',
+    'tree.move': 'Move to…',
+    'tree.moveTo': 'Folder to move it to',
+    'tree.moveAction': 'Move',
+    'notice.relinked': 'Documents with updated links: {count}',
     'language.label': 'Bahasa',
     'sidebar.tabFiles': 'Fail',
     'sidebar.tabOutline': 'Rangka',

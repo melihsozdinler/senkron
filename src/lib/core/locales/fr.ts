@@ -138,6 +138,10 @@ export const locale: Locale = {
       'Les notes sont conservées dans un fichier à côté du document une fois celui-ci enregistré.',
     'notes.unreadable':
       'Le fichier de notes {name} n’a pas pu être lu ; les notes sont désactivées pour ce document.',
+    'tree.move': 'Move to…',
+    'tree.moveTo': 'Folder to move it to',
+    'tree.moveAction': 'Move',
+    'notice.relinked': 'Documents with updated links: {count}',
     'language.label': 'Langue',
     'sidebar.tabFiles': 'Fichiers',
     'sidebar.tabOutline': 'Plan',

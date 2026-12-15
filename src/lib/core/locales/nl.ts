@@ -138,6 +138,10 @@ export const locale: Locale = {
       'Notities worden in een bestand naast het document bewaard zodra het is opgeslagen.',
     'notes.unreadable':
       'Het notitiebestand {name} kon niet worden gelezen; notities zijn uitgeschakeld voor dit document.',
+    'tree.move': 'Move to…',
+    'tree.moveTo': 'Folder to move it to',
+    'tree.moveAction': 'Move',
+    'notice.relinked': 'Documents with updated links: {count}',
     'language.label': 'Taal',
     'sidebar.tabFiles': 'Bestanden',
     'sidebar.tabOutline': 'Overzicht',

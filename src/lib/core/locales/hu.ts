@@ -137,6 +137,10 @@ export const locale: Locale = {
       'A jegyzetek a dokumentum melletti fájlba kerülnek, miután a dokumentumot mentette.',
     'notes.unreadable':
       'A(z) {name} jegyzetfájl nem olvasható, ezért a jegyzetek ki vannak kapcsolva ennél a dokumentumnál.',
+    'tree.move': 'Move to…',
+    'tree.moveTo': 'Folder to move it to',
+    'tree.moveAction': 'Move',
+    'notice.relinked': 'Documents with updated links: {count}',
     'language.label': 'Nyelv',
     'sidebar.tabFiles': 'Fájlok',
     'sidebar.tabOutline': 'Vázlat',

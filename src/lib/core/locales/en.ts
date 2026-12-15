@@ -113,6 +113,10 @@ export const messages = {
   'notes.unsaved': 'Notes are kept in a file next to the document once it is saved.',
   'notes.unreadable':
     'The notes file {name} could not be read, so notes are switched off for this document.',
+  'tree.move': 'Move to…',
+  'tree.moveTo': 'Folder to move it to',
+  'tree.moveAction': 'Move',
+  'notice.relinked': 'Documents with updated links: {count}',
   'language.label': 'Language',
   'sidebar.tabFiles': 'Files',
   'sidebar.tabOutline': 'Outline',

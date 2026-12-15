@@ -142,6 +142,10 @@ export const locale: Locale = {
       'Notele se păstrează într-un fișier lângă document după ce acesta este salvat.',
     'notes.unreadable':
       'Fișierul de note {name} nu a putut fi citit, așa că notele sunt dezactivate pentru acest document.',
+    'tree.move': 'Move to…',
+    'tree.moveTo': 'Folder to move it to',
+    'tree.moveAction': 'Move',
+    'notice.relinked': 'Documents with updated links: {count}',
     'language.label': 'Limbă',
     'sidebar.tabFiles': 'Fișiere',
     'sidebar.tabOutline': 'Structură',

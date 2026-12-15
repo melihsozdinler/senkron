@@ -142,6 +142,10 @@ export const locale: Locale = {
     'notes.unsaved': 'Заметки хранятся в файле рядом с документом после его сохранения.',
     'notes.unreadable':
       'Не удалось прочитать файл заметок {name}, поэтому заметки для этого документа отключены.',
+    'tree.move': 'Move to…',
+    'tree.moveTo': 'Folder to move it to',
+    'tree.moveAction': 'Move',
+    'notice.relinked': 'Documents with updated links: {count}',
     'language.label': 'Язык',
     'sidebar.tabFiles': 'Файлы',
     'sidebar.tabOutline': 'Структура',

@@ -136,6 +136,10 @@ export const locale: Locale = {
     'notes.unsaved': 'メモは、ドキュメントを保存すると、その隣のファイルに保存されます。',
     'notes.unreadable':
       'メモファイル {name} を読み込めなかったため、このドキュメントではメモを使用できません。',
+    'tree.move': 'Move to…',
+    'tree.moveTo': 'Folder to move it to',
+    'tree.moveAction': 'Move',
+    'notice.relinked': 'Documents with updated links: {count}',
     'language.label': '言語',
     'sidebar.tabFiles': 'ファイル',
     'sidebar.tabOutline': 'アウトライン',

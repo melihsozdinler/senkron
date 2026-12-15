@@ -91,3 +91,24 @@ export function markdownName(typed: string, like = ''): string {
 export function movedPath(path: string, from: string, to: string): string | null {
   return isInside(from, path) ? to + path.slice(trimTrailing(from).length) : null;
 }
+
+/**
+ * How to get from the folder `dir` to `path`, with `/` between the parts and
+ * `..` for every step up. Paths on different drives have no such way; then
+ * `path` is returned as it is.
+ */
+export function relativePath(dir: string, path: string): string {
+  const from = trimTrailing(dir).split(SEPARATORS);
+  const to = path.split(SEPARATORS);
+  if (from[0] !== to[0]) return path;
+  let shared = 0;
+  while (shared < from.length && shared < to.length - 1 && from[shared] === to[shared]) shared++;
+  return [...from.slice(shared).map(() => '..'), ...to.slice(shared)].join('/');
+}
+
+/** The name of a file without its extension: `plan` for `notes/plan.md`. */
+export function stem(path: string): string {
+  const name = basename(path);
+  const dot = name.lastIndexOf('.');
+  return dot > 0 ? name.slice(0, dot) : name;
+}

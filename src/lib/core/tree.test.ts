@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { buildTree, compareEntries, countFiles, filterTree, type FileEntry } from './tree';
+import {
+  buildTree,
+  canMoveInto,
+  compareEntries,
+  countFiles,
+  filterTree,
+  moveTargets,
+  type FileEntry
+} from './tree';
 
 const names = (entries: FileEntry[]) => entries.map((entry) => entry.name);
 
@@ -94,5 +102,32 @@ describe('filterTree', () => {
   it('does not change the original tree', () => {
     filterTree(tree, 'idea');
     expect(countFiles(tree)).toBe(4);
+  });
+});
+
+describe('moving', () => {
+  const tree = buildTree('/w', ['/w/a.md', '/w/notes/b.md', '/w/notes/deep/c.md'], ['/w/empty']);
+  const notes = tree.find((entry) => entry.name === 'notes') as FileEntry;
+  const file = (path: string): FileEntry => ({ path, kind: 'file', name: path.split('/').pop()! });
+
+  it('lets a file go anywhere but where it is', () => {
+    expect(canMoveInto(file('/w/a.md'), '/w')).toBe(false);
+    expect(canMoveInto(file('/w/a.md'), '/w/notes')).toBe(true);
+  });
+
+  it('keeps a folder out of itself', () => {
+    expect(canMoveInto(notes, '/w/notes')).toBe(false);
+    expect(canMoveInto(notes, '/w/notes/deep')).toBe(false);
+    expect(canMoveInto(notes, '/w')).toBe(false);
+    expect(canMoveInto(notes, '/w/empty')).toBe(true);
+  });
+
+  it('lists the folders something can move to, the open folder first', () => {
+    expect(moveTargets(tree, '/w/', file('/w/notes/b.md'))).toEqual([
+      { path: '/w', label: '' },
+      { path: '/w/empty', label: 'empty' },
+      { path: '/w/notes/deep', label: 'notes/deep' }
+    ]);
+    expect(moveTargets(tree, '/w', notes)).toEqual([{ path: '/w/empty', label: 'empty' }]);
   });
 });

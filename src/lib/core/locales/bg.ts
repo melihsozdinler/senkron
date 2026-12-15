@@ -137,6 +137,10 @@ export const locale: Locale = {
     'notes.unsaved': 'Бележките се съхраняват във файл до документа, след като той бъде запазен.',
     'notes.unreadable':
       'Файлът с бележки {name} не можа да бъде прочетен, затова бележките са изключени за този документ.',
+    'tree.move': 'Move to…',
+    'tree.moveTo': 'Folder to move it to',
+    'tree.moveAction': 'Move',
+    'notice.relinked': 'Documents with updated links: {count}',
     'language.label': 'Език',
     'sidebar.tabFiles': 'Файлове',
     'sidebar.tabOutline': 'Структура',

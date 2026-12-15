@@ -1,4 +1,4 @@
-import { isInside, isMarkdownPath } from './paths';
+import { dirname, isInside, isMarkdownPath } from './paths';
 
 export interface FileEntry {
   name: string;
@@ -87,4 +87,35 @@ export function filterTree(entries: FileEntry[], query: string): FileEntry[] {
     }
   }
   return result;
+}
+
+/** Whether `entry` can be moved into `folder`: not where it already is, and not into itself. */
+export function canMoveInto(entry: FileEntry, folder: string): boolean {
+  if (dirname(entry.path) === folder) return false;
+  return entry.kind === 'file' || !isInside(entry.path, folder);
+}
+
+/**
+ * The folders `entry` can be moved into: the open folder `root` first, then
+ * every folder under it in the order the tree shows them. `label` is the
+ * way there from the open folder; the open folder itself has an empty one.
+ */
+export function moveTargets(
+  entries: FileEntry[],
+  root: string,
+  entry: FileEntry
+): { path: string; label: string }[] {
+  const base = root.replace(/[\\/]+$/, '');
+  const folders = [base];
+  const walk = (list: FileEntry[]) => {
+    for (const item of list) {
+      if (item.kind !== 'dir') continue;
+      folders.push(item.path);
+      walk(item.children ?? []);
+    }
+  };
+  walk(entries);
+  return folders
+    .filter((folder) => canMoveInto(entry, folder))
+    .map((path) => ({ path, label: path.slice(base.length + 1) }));
 }

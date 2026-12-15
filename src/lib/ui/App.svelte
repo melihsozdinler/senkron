@@ -38,7 +38,7 @@
   import { hasModifier, isMacPlatform, shortcutLabel } from '$lib/core/shortcuts';
   import { describeStats, textStats } from '$lib/core/stats';
   import { describeFormat } from '$lib/core/text-format';
-  import { countFiles, filterTree, type FileEntry } from '$lib/core/tree';
+  import { countFiles, filterTree, moveTargets, type FileEntry } from '$lib/core/tree';
   import Editor from '$lib/editor/Editor.svelte';
   import { renderDiagram } from '$lib/editor/preview/widgets';
   import type { Platform } from '$lib/platform/port';
@@ -66,6 +66,7 @@
   import FileTree, { type TreeAction } from './FileTree.svelte';
   import Icon, { type IconName } from './Icon.svelte';
   import OutlinePanel from './OutlinePanel.svelte';
+  import PickDialog from './PickDialog.svelte';
   import QuickOpen from './QuickOpen.svelte';
   import SearchPanel from './SearchPanel.svelte';
   import ViewMenu, { type ViewOption } from './ViewMenu.svelte';
@@ -142,6 +143,8 @@
   let naming = $state<
     { kind: 'newFile' | 'newFolder'; folder: string } | { kind: 'rename'; entry: FileEntry } | null
   >(null);
+  /** The file or folder a new place is being chosen for. */
+  let moving = $state<FileEntry | null>(null);
   let cloudFolders = $state<CloudFolder[]>([]);
 
   type SidebarTab = 'files' | 'outline' | 'search' | 'notes';
@@ -580,6 +583,7 @@
   /** What the menu of a file or folder in the sidebar was asked to do. */
   async function treeAction(action: TreeAction, entry: FileEntry) {
     if (action === 'rename') naming = { kind: 'rename', entry };
+    else if (action === 'move') moving = entry;
     else if (action !== 'trash') naming = { kind: action, folder: entry.path };
     else if (await workspace.trashEntry(entry)) {
       for (const path of recentFiles.filter((path) => isInside(entry.path, path))) {
@@ -595,13 +599,21 @@
     const task = naming;
     if (task === null) return;
     if (task.kind === 'rename') {
-      const from = task.entry.path;
-      const to = await workspace.renameEntry(task.entry, name);
-      if (to === null) return;
-      // Recent documents are remembered by path, so they follow the new name.
-      recentFiles = [...new Set(recentFiles.map((path) => movedPath(path, from, to) ?? path))];
+      relocated(task.entry.path, await workspace.renameEntry(task.entry, name));
     } else if (task.kind === 'newFile') await workspace.createFile(task.folder, name);
     else await workspace.createFolder(task.folder, name);
+  }
+
+  async function moveEntry(entry: FileEntry, folder: string) {
+    relocated(entry.path, await workspace.moveEntry(entry, folder));
+  }
+
+  /** What follows a file or folder to its new place, once it is there. */
+  function relocated(from: string, to: string | null) {
+    if (to === null) return;
+    // Recent documents are remembered by path, so they follow along.
+    recentFiles = [...new Set(recentFiles.map((path) => movedPath(path, from, to) ?? path))];
+    if (workspace.relinked > 0) showNotice(t('notice.relinked', { count: workspace.relinked }));
   }
 
   /** What the name dialog shows for the file or folder being named. */
@@ -974,6 +986,8 @@
                   activePath={workspace.doc?.path ?? null}
                   onopen={(path) => workspace.openFile(path)}
                   onaction={treeAction}
+                  root={workspace.root}
+                  onmove={moveEntry}
                 />
               {/if}
             {/if}
@@ -1104,6 +1118,21 @@
     isValid={isEntryName}
     onsubmit={applyName}
     onclose={() => (naming = null)}
+  />
+{/if}
+
+{#if moving && workspace.root !== null}
+  {@const entry = moving}
+  <PickDialog
+    title={t('tree.actions', { name: entry.name })}
+    label={t('tree.moveTo')}
+    options={moveTargets(workspace.tree, workspace.root, entry).map((folder) => ({
+      value: folder.path,
+      label: folder.label === '' ? basename(folder.path) : folder.label
+    }))}
+    action={t('tree.moveAction')}
+    onsubmit={(folder) => moveEntry(entry, folder)}
+    onclose={() => (moving = null)}
   />
 {/if}
 

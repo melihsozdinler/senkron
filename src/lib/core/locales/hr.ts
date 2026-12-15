@@ -140,6 +140,10 @@ export const locale: Locale = {
     'notes.unsaved': 'Bilješke se spremaju u datoteku pokraj dokumenta nakon što se on spremi.',
     'notes.unreadable':
       'Datoteku bilježaka {name} nije moguće pročitati pa su bilješke isključene za ovaj dokument.',
+    'tree.move': 'Move to…',
+    'tree.moveTo': 'Folder to move it to',
+    'tree.moveAction': 'Move',
+    'notice.relinked': 'Documents with updated links: {count}',
     'language.label': 'Jezik',
     'sidebar.tabFiles': 'Datoteke',
     'sidebar.tabOutline': 'Struktura',

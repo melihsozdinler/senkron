@@ -136,6 +136,10 @@ export const locale: Locale = {
     'notes.unsaved': 'Catatan disimpan dalam berkas di samping dokumen setelah dokumen disimpan.',
     'notes.unreadable':
       'Berkas catatan {name} tidak dapat dibaca, jadi catatan dinonaktifkan untuk dokumen ini.',
+    'tree.move': 'Move to…',
+    'tree.moveTo': 'Folder to move it to',
+    'tree.moveAction': 'Move',
+    'notice.relinked': 'Documents with updated links: {count}',
     'language.label': 'Bahasa',
     'sidebar.tabFiles': 'File',
     'sidebar.tabOutline': 'Kerangka',

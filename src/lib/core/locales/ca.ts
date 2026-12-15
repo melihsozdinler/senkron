@@ -137,6 +137,10 @@ export const locale: Locale = {
     'notes.unsaved': 'Les notes es desen en un fitxer al costat del document un cop desat.',
     'notes.unreadable':
       'No s’ha pogut llegir el fitxer de notes {name}; les notes estan desactivades per a aquest document.',
+    'tree.move': 'Move to…',
+    'tree.moveTo': 'Folder to move it to',
+    'tree.moveAction': 'Move',
+    'notice.relinked': 'Documents with updated links: {count}',
     'language.label': 'Llengua',
     'sidebar.tabFiles': 'Fitxers',
     'sidebar.tabOutline': 'Esquema',

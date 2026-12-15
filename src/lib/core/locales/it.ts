@@ -138,6 +138,10 @@ export const locale: Locale = {
     'notes.unsaved': 'Le note vengono salvate in un file accanto al documento dopo il salvataggio.',
     'notes.unreadable':
       'Impossibile leggere il file delle note {name}; le note sono disattivate per questo documento.',
+    'tree.move': 'Move to…',
+    'tree.moveTo': 'Folder to move it to',
+    'tree.moveAction': 'Move',
+    'notice.relinked': 'Documents with updated links: {count}',
     'language.label': 'Lingua',
     'sidebar.tabFiles': 'File',
     'sidebar.tabOutline': 'Struttura',

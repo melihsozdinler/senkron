@@ -140,6 +140,10 @@ export const locale: Locale = {
     'notes.unsaved': 'Poznámky sa ukladajú do súboru vedľa dokumentu, keď je dokument uložený.',
     'notes.unreadable':
       'Súbor poznámok {name} sa nepodarilo prečítať, preto sú poznámky pre tento dokument vypnuté.',
+    'tree.move': 'Move to…',
+    'tree.moveTo': 'Folder to move it to',
+    'tree.moveAction': 'Move',
+    'notice.relinked': 'Documents with updated links: {count}',
     'language.label': 'Jazyk',
     'sidebar.tabFiles': 'Súbory',
     'sidebar.tabOutline': 'Osnova',

@@ -52,8 +52,74 @@ export const mathSyntax: MarkdownConfig = {
   ]
 };
 
-/** The Markdown dialect used everywhere in the app: GFM plus math. */
-export const markdownParser = parser.configure([GFM, mathSyntax]);
+const OPEN_BRACKET = 91;
+const HASH = 35;
+
+/**
+ * Adds `[[Document]]` links to the grammar: `[[Name]]`, `[[Name#Heading]]`
+ * and `[[Name|shown text]]`. A link stays on one line and holds no brackets.
+ */
+export const wikiSyntax: MarkdownConfig = {
+  defineNodes: [
+    { name: 'WikiLink' },
+    { name: 'WikiMark' },
+    { name: 'WikiTarget' },
+    { name: 'WikiLabel' }
+  ],
+  parseInline: [
+    {
+      name: 'WikiLink',
+      before: 'Link',
+      parse(cx, next, pos) {
+        if (next !== OPEN_BRACKET || cx.char(pos + 1) !== OPEN_BRACKET) return -1;
+        const start = pos + 2;
+        const match = /^([^[\]|\n]+)(\|[^[\]|\n]+)?\]\]/.exec(cx.slice(start, cx.end));
+        if (!match || match[1].trim() === '') return -1;
+        const targetEnd = start + match[1].length;
+        const close = start + match[0].length - 2;
+        const parts = [cx.elt('WikiMark', pos, start), cx.elt('WikiTarget', start, targetEnd)];
+        if (match[2]) {
+          parts.push(cx.elt('WikiMark', targetEnd, targetEnd + 1));
+          parts.push(cx.elt('WikiLabel', targetEnd + 1, close));
+        }
+        parts.push(cx.elt('WikiMark', close, close + 2));
+        return cx.addElement(cx.elt('WikiLink', pos, close + 2, parts));
+      }
+    }
+  ]
+};
+
+/** What a tag is made of after its `#`: letters, digits, `_`, `-` and `/`. */
+const TAG = /^[\p{L}\p{N}_][\p{L}\p{N}_/-]*/u;
+
+/**
+ * Adds `#tags` to the grammar. A tag starts a word, holds at least one
+ * letter (so `#1` stays an issue number) and is not a heading, which needs
+ * a space after its `#`.
+ */
+export const tagSyntax: MarkdownConfig = {
+  defineNodes: [{ name: 'Hashtag' }],
+  parseInline: [
+    {
+      name: 'Hashtag',
+      parse(cx, next, pos) {
+        if (next !== HASH) return -1;
+        if (pos > cx.offset && !/[\s(]/.test(cx.slice(pos - 1, pos))) return -1;
+        const match = TAG.exec(cx.slice(pos + 1, Math.min(cx.end, pos + 81)));
+        if (!match) return -1;
+        const name = match[0].replace(/[-/]+$/, '');
+        if (!/\p{L}/u.test(name)) return -1;
+        return cx.addElement(cx.elt('Hashtag', pos, pos + 1 + name.length));
+      }
+    }
+  ]
+};
+
+/** What the app adds to GitHub-flavoured Markdown. */
+export const markdownExtensions = [GFM, mathSyntax, wikiSyntax, tagSyntax];
+
+/** The Markdown dialect used everywhere in the app: GFM plus math, document links and tags. */
+export const markdownParser = parser.configure(markdownExtensions);
 
 /** Nodes whose `$` characters must be left exactly as written. */
 const VERBATIM = new Set([

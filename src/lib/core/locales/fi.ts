@@ -137,6 +137,10 @@ export const locale: Locale = {
       'Muistiinpanot tallennetaan tiedostoon asiakirjan viereen, kun asiakirja on tallennettu.',
     'notes.unreadable':
       'Muistiinpanotiedostoa {name} ei voitu lukea, joten muistiinpanot ovat pois käytöstä tässä asiakirjassa.',
+    'tree.move': 'Move to…',
+    'tree.moveTo': 'Folder to move it to',
+    'tree.moveAction': 'Move',
+    'notice.relinked': 'Documents with updated links: {count}',
     'language.label': 'Kieli',
     'sidebar.tabFiles': 'Tiedostot',
     'sidebar.tabOutline': 'Jäsennys',

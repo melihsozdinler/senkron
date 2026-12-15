@@ -140,6 +140,10 @@ export const locale: Locale = {
     'notes.unsaved': 'Белешке се чувају у датотеци поред документа када се он сачува.',
     'notes.unreadable':
       'Датотека белешки {name} није могла да се прочита, па су белешке искључене за овај документ.',
+    'tree.move': 'Move to…',
+    'tree.moveTo': 'Folder to move it to',
+    'tree.moveAction': 'Move',
+    'notice.relinked': 'Documents with updated links: {count}',
     'language.label': 'Језик',
     'sidebar.tabFiles': 'Датотеке',
     'sidebar.tabOutline': 'Структура',

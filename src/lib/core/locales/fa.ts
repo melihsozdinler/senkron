@@ -137,6 +137,10 @@ export const locale: Locale = {
     'notes.unsaved': 'یادداشت‌ها پس از ذخیرهٔ سند در پرونده‌ای کنار آن نگهداری می‌شوند.',
     'notes.unreadable':
       'پروندهٔ یادداشت {name} خوانده نشد، بنابراین یادداشت‌ها برای این سند خاموش است.',
+    'tree.move': 'Move to…',
+    'tree.moveTo': 'Folder to move it to',
+    'tree.moveAction': 'Move',
+    'notice.relinked': 'Documents with updated links: {count}',
     'language.label': 'زبان',
     'sidebar.tabFiles': 'فایل‌ها',
     'sidebar.tabOutline': 'فهرست',

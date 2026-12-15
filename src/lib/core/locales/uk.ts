@@ -143,6 +143,10 @@ export const locale: Locale = {
     'notes.unsaved': 'Нотатки зберігаються у файлі поруч із документом після його збереження.',
     'notes.unreadable':
       'Не вдалося прочитати файл нотаток {name}, тому нотатки для цього документа вимкнено.',
+    'tree.move': 'Move to…',
+    'tree.moveTo': 'Folder to move it to',
+    'tree.moveAction': 'Move',
+    'notice.relinked': 'Documents with updated links: {count}',
     'language.label': 'Мова',
     'sidebar.tabFiles': 'Файли',
     'sidebar.tabOutline': 'Структура',

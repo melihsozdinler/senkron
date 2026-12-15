@@ -136,6 +136,10 @@ export const locale: Locale = {
     'notes.unsaved': 'Notater lagres i en fil ved siden av dokumentet når det er lagret.',
     'notes.unreadable':
       'Notatfilen {name} kunne ikke leses, så notater er slått av for dette dokumentet.',
+    'tree.move': 'Move to…',
+    'tree.moveTo': 'Folder to move it to',
+    'tree.moveAction': 'Move',
+    'notice.relinked': 'Documents with updated links: {count}',
     'language.label': 'Språk',
     'sidebar.tabFiles': 'Filer',
     'sidebar.tabOutline': 'Disposisjon',

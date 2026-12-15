@@ -3,10 +3,13 @@ import {
   isDirty,
   newDoc,
   openDoc,
+  rewriteDoc,
   serializeDoc,
   windowTitle,
   type Doc
 } from '$lib/core/document';
+import { flattenTree } from '$lib/core/fuzzy';
+import { relink, type Move } from '$lib/core/links';
 import { notesPath } from '$lib/core/notes';
 import { dirname, isInside, joinPath, markdownName, movedPath } from '$lib/core/paths';
 import type { FileEntry } from '$lib/core/tree';
@@ -36,6 +39,8 @@ export class Workspace {
   private loads = 0;
   /** Writes run one after another, so two never touch a file at once. */
   private writing: Promise<unknown> = Promise.resolve();
+  /** How many documents had links rewritten by the last rename or move. */
+  relinked = 0;
 
   constructor(platform: Platform) {
     this.platform = platform;
@@ -90,29 +95,96 @@ export class Workspace {
   /**
    * Renames a file or folder where it is. A document keeps a Markdown
    * extension, so it stays in the list. The open document follows along,
-   * and so does the notes file of a document.
+   * and so do the notes file of a document and the links that lead to it.
    * Resolves to the new path, or null when nothing was renamed.
    */
-  async renameEntry(entry: FileEntry, name: string): Promise<string | null> {
-    const to = joinPath(
-      dirname(entry.path),
-      entry.kind === 'file' ? markdownName(name, entry.name) : name
+  renameEntry(entry: FileEntry, name: string): Promise<string | null> {
+    return this.relocate(
+      entry,
+      joinPath(dirname(entry.path), entry.kind === 'file' ? markdownName(name, entry.name) : name)
     );
+  }
+
+  /**
+   * Moves a file or folder into `folder`, keeping its name. A folder cannot
+   * go into itself. Resolves to the new path, or null when nothing moved.
+   */
+  moveEntry(entry: FileEntry, folder: string): Promise<string | null> {
+    if (entry.kind === 'dir' && isInside(entry.path, folder)) return Promise.resolve(null);
+    return this.relocate(entry, joinPath(folder, entry.name));
+  }
+
+  private async relocate(entry: FileEntry, to: string): Promise<string | null> {
     if (to === entry.path) return null;
-    let notes: { error: unknown } | null = null;
-    const renamed = await this.change(async () => {
+    this.relinked = 0;
+    const files =
+      this.root === null ? [] : flattenTree(this.tree, this.root).map((file) => file.path);
+    let failure: { error: unknown } | null = null;
+    const moved = await this.change(async () => {
       await this.platform.renameEntry(entry.path, to);
       // Before the document learns its new name, so whoever follows it there
       // finds its notes already waiting.
-      notes = await this.withNotes(entry, (path) =>
+      failure = await this.withNotes(entry, (path) =>
         this.platform.renameEntry(path, notesPath(to))
       );
       const doc = this.doc;
-      const moved = doc?.path ? movedPath(doc.path, entry.path, to) : null;
-      if (doc && moved !== null) doc.path = moved;
+      const path = doc?.path ? movedPath(doc.path, entry.path, to) : null;
+      if (doc && path !== null) doc.path = path;
+      failure = (await this.relinkAll({ from: entry.path, to, files })) ?? failure;
     });
-    if (renamed) this.reportNotes(notes);
-    return renamed ? to : null;
+    if (moved) this.reportNotes(failure);
+    return moved ? to : null;
+  }
+
+  /**
+   * Rewrites the links of every document in the folder after a move. A
+   * document that cannot be read or written keeps its old links; the first
+   * such failure is handed back to be shown.
+   */
+  private async relinkAll(move: Move): Promise<{ error: unknown } | null> {
+    let failure: { error: unknown } | null = null;
+    for (const before of move.files) {
+      const path = movedPath(before, move.from, move.to) ?? before;
+      try {
+        const changed =
+          this.doc?.path === path
+            ? await this.relinkOpen(this.doc, before, path, move)
+            : await this.relinkFile(before, path, move);
+        if (changed) this.relinked += 1;
+      } catch (error) {
+        failure ??= { error };
+      }
+    }
+    return failure;
+  }
+
+  private async relinkFile(before: string, path: string, move: Move): Promise<boolean> {
+    const contents = await this.platform.readTextFile(path);
+    const next = relink(contents, before, path, move);
+    if (next === contents) return false;
+    await this.platform.writeTextFile(path, next);
+    return true;
+  }
+
+  /**
+   * The open document gets its links rewritten in what is on disk and in
+   * what is being written, so unsaved text stays unsaved and nothing else
+   * about it is saved along the way.
+   */
+  private async relinkOpen(doc: Doc, before: string, path: string, move: Move): Promise<boolean> {
+    const text = relink(doc.text, before, path, move);
+    const saved = relink(doc.savedText, before, path, move);
+    if (text === doc.text && saved === doc.savedText) return false;
+    // A file somebody else changed meanwhile is theirs to settle first.
+    if (this.conflict) return false;
+    const next = rewriteDoc(doc, text, saved);
+    let contents = this.onDisk;
+    if (saved !== doc.savedText) {
+      contents = serializeDoc(next, saved);
+      await this.platform.writeTextFile(path, contents);
+    }
+    this.show(next, contents);
+    return true;
   }
 
   /**

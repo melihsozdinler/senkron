@@ -856,4 +856,121 @@ describe('file operations', () => {
     expect(await workspace.trashEntry(entry('/w/a.md'))).toBe(false);
     expect(workspace.error).toBe('no dialog');
   });
+
+  describe('moving and links', () => {
+    const LINKED = {
+      '/w/a.md': 'See [b](notes/b.md) and [[b]].\n',
+      '/w/notes/b.md': '\uFEFFBack to [a](../a.md)\r\nand ![p](assets/p.png)\r\n',
+      '/w/notes/c.md': 'Beside [b](b.md).\n'
+    };
+
+    async function linked(options: MemoryOptions = {}) {
+      const made = setup(options, LINKED);
+      await made.workspace.openFolder();
+      return made;
+    }
+
+    it('moves a document into another folder and rewrites the links on both sides', async () => {
+      const { platform, workspace } = await linked();
+      expect(await workspace.moveEntry(entry('/w/notes/b.md'), '/w')).toBe('/w/b.md');
+      expect(platform.files.get('/w/a.md')).toBe('See [b](b.md) and [[b]].\n');
+      // Its own links are counted from where it is now; the rest of the file is as it was.
+      expect(platform.files.get('/w/b.md')).toBe(
+        '\uFEFFBack to [a](a.md)\r\nand ![p](notes/assets/p.png)\r\n'
+      );
+      expect(platform.files.get('/w/notes/c.md')).toBe('Beside [b](../b.md).\n');
+      expect(workspace.relinked).toBe(3);
+      expect(workspace.error).toBeNull();
+    });
+
+    it('renames what links say when a document gets another name', async () => {
+      const { platform, workspace } = await linked();
+      await workspace.renameEntry(entry('/w/notes/b.md'), 'done');
+      expect(platform.files.get('/w/a.md')).toBe('See [b](notes/done.md) and [[done]].\n');
+      expect(platform.files.get('/w/notes/c.md')).toBe('Beside [b](done.md).\n');
+      expect(workspace.relinked).toBe(2);
+    });
+
+    it('follows a folder that moved, and writes only the documents that changed', async () => {
+      const { platform, workspace } = await linked();
+      await workspace.createFolder('/w', 'old');
+      platform.writes.length = 0;
+      expect(await workspace.moveEntry(entry('/w/notes', 'dir'), '/w/old')).toBe('/w/old/notes');
+      expect(platform.files.get('/w/a.md')).toBe('See [b](old/notes/b.md) and [[b]].\n');
+      expect(platform.files.get('/w/old/notes/b.md')).toContain('[a](../../a.md)');
+      expect(platform.writes.map((write) => write.path).sort()).toEqual([
+        '/w/a.md',
+        '/w/old/notes/b.md'
+      ]);
+    });
+
+    it('does not move a folder into itself or anything to where it is', async () => {
+      const { platform, workspace } = await linked();
+      await workspace.createFolder('/w/notes', 'deep');
+      expect(await workspace.moveEntry(entry('/w/notes', 'dir'), '/w/notes/deep')).toBeNull();
+      expect(await workspace.moveEntry(entry('/w/notes', 'dir'), '/w/notes')).toBeNull();
+      expect(await workspace.moveEntry(entry('/w/a.md'), '/w')).toBeNull();
+      expect(platform.files.has('/w/notes/b.md')).toBe(true);
+    });
+
+    it('never replaces a document that is in the way', async () => {
+      const { platform, workspace } = await setup(
+        {},
+        { '/w/a.md': 'top', '/w/notes/a.md': 'inner' }
+      );
+      await workspace.openFolder();
+      expect(await workspace.moveEntry(entry('/w/notes/a.md'), '/w')).toBeNull();
+      expect(workspace.error).toBe('/w/a.md already exists');
+      expect(platform.files.get('/w/a.md')).toBe('top');
+    });
+
+    it('rewrites the open document without saving what is unsaved in it', async () => {
+      const { platform, workspace } = await linked();
+      await workspace.openFile('/w/a.md');
+      const before = workspace.doc!.id;
+      workspace.setText('Draft. See [b](notes/b.md) and [[b]].\n');
+      await workspace.renameEntry(entry('/w/notes/b.md'), 'done');
+      expect(workspace.doc!.text).toBe('Draft. See [b](notes/done.md) and [[done]].\n');
+      expect(workspace.doc!.id).not.toBe(before);
+      expect(platform.files.get('/w/a.md')).toBe('See [b](notes/done.md) and [[done]].\n');
+      expect(workspace.dirty).toBe(true);
+      // The file is as this app left it, so saving does not ask.
+      expect(await workspace.save()).toBe(true);
+      expect(platform.confirmations).toEqual([]);
+    });
+
+    it('takes the open document and its notes along when it moves', async () => {
+      const { platform, workspace } = await linked();
+      platform.files.set('/w/notes/b.md.notes.json', '{}');
+      await workspace.openFile('/w/notes/b.md');
+      await workspace.moveEntry(entry('/w/notes/b.md'), '/w');
+      expect(workspace.doc!.path).toBe('/w/b.md');
+      expect(workspace.doc!.text).toBe('Back to [a](a.md)\nand ![p](notes/assets/p.png)\n');
+      expect(workspace.dirty).toBe(false);
+      expect(platform.files.has('/w/b.md.notes.json')).toBe(true);
+    });
+
+    it('leaves the open document alone while it is in conflict', async () => {
+      const { platform, workspace } = await linked();
+      await workspace.openFile('/w/a.md');
+      workspace.setText('mine [b](notes/b.md)');
+      platform.files.set('/w/a.md', 'theirs [b](notes/b.md)');
+      expect(await workspace.syncWithDisk()).toBe('conflict');
+      await workspace.renameEntry(entry('/w/notes/b.md'), 'done');
+      expect(workspace.doc!.text).toBe('mine [b](notes/b.md)');
+      expect(platform.files.get('/w/a.md')).toBe('theirs [b](notes/b.md)');
+    });
+
+    it('shows a document whose links could not be rewritten and moves on', async () => {
+      const { platform, workspace } = await linked();
+      const read = platform.readTextFile.bind(platform);
+      platform.readTextFile = async (path) => {
+        if (path === '/w/a.md') throw new Error('locked');
+        return read(path);
+      };
+      expect(await workspace.renameEntry(entry('/w/notes/b.md'), 'done')).toBe('/w/notes/done.md');
+      expect(workspace.error).toBe('locked');
+      expect(platform.files.get('/w/notes/c.md')).toBe('Beside [b](done.md).\n');
+    });
+  });
 });

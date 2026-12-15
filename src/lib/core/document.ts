@@ -33,6 +33,11 @@ export function openDoc(path: string, raw: string): Doc {
   return { id: nextId++, path, text, savedText: text, format, lossless };
 }
 
+/** The same document with other text, as a document the editor loads anew. */
+export function rewriteDoc(doc: Doc, text: string, savedText: string): Doc {
+  return { ...doc, id: nextId++, text, savedText };
+}
+
 export function isDirty(doc: Doc): boolean {
   return doc.text !== doc.savedText;
 }

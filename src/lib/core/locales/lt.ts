@@ -140,6 +140,10 @@ export const locale: Locale = {
     'notes.unsaved': 'Pastabos laikomos faile šalia dokumento, kai jis įrašomas.',
     'notes.unreadable':
       'Pastabų failo {name} nepavyko perskaityti, todėl šio dokumento pastabos išjungtos.',
+    'tree.move': 'Move to…',
+    'tree.moveTo': 'Folder to move it to',
+    'tree.moveAction': 'Move',
+    'notice.relinked': 'Documents with updated links: {count}',
     'language.label': 'Kalba',
     'sidebar.tabFiles': 'Failai',
     'sidebar.tabOutline': 'Struktūra',

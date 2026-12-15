@@ -139,6 +139,10 @@ export const locale: Locale = {
       'Notizen werden in einer Datei neben dem Dokument gespeichert, sobald es gespeichert ist.',
     'notes.unreadable':
       'Die Notizdatei {name} konnte nicht gelesen werden; Notizen sind für dieses Dokument ausgeschaltet.',
+    'tree.move': 'Move to…',
+    'tree.moveTo': 'Folder to move it to',
+    'tree.moveAction': 'Move',
+    'notice.relinked': 'Documents with updated links: {count}',
     'language.label': 'Sprache',
     'sidebar.tabFiles': 'Dateien',
     'sidebar.tabOutline': 'Gliederung',

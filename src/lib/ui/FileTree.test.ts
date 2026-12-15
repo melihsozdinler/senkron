@@ -109,14 +109,14 @@ describe('FileTree', () => {
       const onaction = open();
       await fireEvent.click(more('a.md'));
       expect(screen.getByRole('menu', { name: 'Actions for a.md' })).toBeInTheDocument();
-      expect(items()).toEqual(['Rename', 'Move to trash']);
+      expect(items()).toEqual(['Rename', 'Move to…', 'Move to trash']);
       expect(more('a.md')).toHaveAttribute('aria-expanded', 'true');
       await waitFor(() => expect(screen.getByRole('menuitem', { name: 'Rename' })).toHaveFocus());
 
       // Opening another closes the first, at whatever depth.
       await fireEvent.click(more('deep'));
       expect(screen.getAllByRole('menu')).toHaveLength(1);
-      expect(items()).toEqual(['New file', 'New folder', 'Rename', 'Move to trash']);
+      expect(items()).toEqual(['New file', 'New folder', 'Rename', 'Move to…', 'Move to trash']);
 
       await fireEvent.click(screen.getByRole('menuitem', { name: 'New folder' }));
       expect(onaction).toHaveBeenCalledWith(
@@ -178,6 +178,80 @@ describe('FileTree', () => {
         ['rename', 'b.md'],
         ['rename', 'notes']
       ]);
+    });
+  });
+
+  describe('dragging', () => {
+    const row = (name: string) => screen.getByText(name).closest('button, summary') as HTMLElement;
+    const item = (name: string) => screen.getByText(name).closest('li') as HTMLElement;
+    const open = () => {
+      const onmove = vi.fn();
+      render(FileTree, { entries, activePath: null, onopen: vi.fn(), root: '/w', onmove });
+      return onmove;
+    };
+    /** Fires a drag event and says whether the row may be dropped there. */
+    const over = async (target: HTMLElement) => {
+      const event = new Event('dragover', { bubbles: true, cancelable: true });
+      target.dispatchEvent(event);
+      await Promise.resolve();
+      return event.defaultPrevented;
+    };
+
+    it('is off unless somebody handles a move', async () => {
+      render(FileTree, { entries, activePath: null, onopen: vi.fn() });
+      expect(row('a.md')).not.toHaveAttribute('draggable');
+      await fireEvent.dragStart(row('a.md'));
+      expect(await over(item('notes'))).toBe(false);
+    });
+
+    it('drops a file into the folder it is held over', async () => {
+      const onmove = open();
+      expect(row('a.md')).toHaveAttribute('draggable', 'true');
+      await fireEvent.dragStart(row('a.md'));
+      expect(await over(row('c.md'))).toBe(true);
+      await waitFor(() => expect(item('deep')).toHaveClass('over'));
+      expect(item('notes')).not.toHaveClass('over');
+      await fireEvent.drop(row('c.md'));
+      expect(onmove).toHaveBeenCalledWith(
+        expect.objectContaining({ path: '/w/a.md' }),
+        '/w/notes/deep'
+      );
+      expect(item('deep')).not.toHaveClass('over');
+    });
+
+    it('drops onto the open folder outside every other folder', async () => {
+      const onmove = open();
+      await fireEvent.dragStart(row('c.md'));
+      expect(await over(screen.getByRole('tree'))).toBe(true);
+      await waitFor(() => expect(screen.getByRole('tree')).toHaveClass('over'));
+      await fireEvent.drop(screen.getByRole('tree'));
+      expect(onmove).toHaveBeenCalledWith(
+        expect.objectContaining({ path: '/w/notes/deep/c.md' }),
+        '/w'
+      );
+    });
+
+    it('refuses the folder a row is already in, and a folder into itself', async () => {
+      const onmove = open();
+      await fireEvent.dragStart(row('b.md'));
+      expect(await over(item('notes'))).toBe(false);
+      await fireEvent.drop(item('notes'));
+      await fireEvent.dragEnd(row('b.md'));
+
+      await fireEvent.dragStart(row('notes'));
+      expect(await over(item('deep'))).toBe(false);
+      await fireEvent.drop(item('deep'));
+      expect(onmove).not.toHaveBeenCalled();
+    });
+
+    it('forgets the row when the drag ends elsewhere', async () => {
+      const onmove = open();
+      await fireEvent.dragStart(row('a.md'));
+      await over(item('notes'));
+      await fireEvent.dragEnd(row('a.md'));
+      expect(item('notes')).not.toHaveClass('over');
+      await fireEvent.drop(item('notes'));
+      expect(onmove).not.toHaveBeenCalled();
     });
   });
 });

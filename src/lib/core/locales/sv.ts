@@ -136,6 +136,10 @@ export const locale: Locale = {
     'notes.unsaved': 'Anteckningar sparas i en fil bredvid dokumentet när det har sparats.',
     'notes.unreadable':
       'Anteckningsfilen {name} kunde inte läsas, så anteckningar är avstängda för det här dokumentet.',
+    'tree.move': 'Move to…',
+    'tree.moveTo': 'Folder to move it to',
+    'tree.moveAction': 'Move',
+    'notice.relinked': 'Documents with updated links: {count}',
     'language.label': 'Språk',
     'sidebar.tabFiles': 'Filer',
     'sidebar.tabOutline': 'Disposition',

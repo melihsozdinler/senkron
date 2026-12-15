@@ -143,6 +143,10 @@ export const locale: Locale = {
     'notes.unsaved': 'Notatki są przechowywane w pliku obok dokumentu po jego zapisaniu.',
     'notes.unreadable':
       'Nie udało się odczytać pliku notatek {name}, więc notatki są wyłączone dla tego dokumentu.',
+    'tree.move': 'Move to…',
+    'tree.moveTo': 'Folder to move it to',
+    'tree.moveAction': 'Move',
+    'notice.relinked': 'Documents with updated links: {count}',
     'language.label': 'Język',
     'sidebar.tabFiles': 'Pliki',
     'sidebar.tabOutline': 'Konspekt',

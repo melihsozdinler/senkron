@@ -1210,6 +1210,38 @@ describe('App', () => {
       expect(platform.files.get('/w/a.md')).toBe('# A\n');
     });
 
+    it('moves a document to another folder and fixes the links that lead to it', async () => {
+      const platform = setup(
+        {},
+        { '/w/a.md': 'See [b](notes/b.md).\n', '/w/notes/b.md': '# B\n', '/w/done/c.md': '' },
+        { recentFiles: ['/w/notes/b.md'] }
+      );
+      await click('Open Folder');
+      await click('a.md');
+      await waitFor(() => expect(editor()).toHaveValue('See [b](notes/b.md).\n'));
+      await act('b.md', 'Move to…');
+      const dialog = screen.getByRole('dialog', { name: 'Actions for b.md' });
+      const folders = within(dialog).getByRole('combobox', { name: 'Folder to move it to' });
+      expect([...folders.querySelectorAll('option')].map((option) => option.textContent)).toEqual([
+        'w',
+        'done'
+      ]);
+      await fireEvent.change(folders, { target: { value: '/w/done' } });
+      await fireEvent.click(within(dialog).getByRole('button', { name: 'Move' }));
+
+      await waitFor(() => expect(platform.files.has('/w/done/b.md')).toBe(true));
+      await waitFor(() => expect(editor()).toHaveValue('See [b](done/b.md).\n'));
+      expect(platform.files.get('/w/a.md')).toBe('See [b](done/b.md).\n');
+      expect(screen.getByTestId('doc-state')).toHaveTextContent('Saved');
+      expect(await screen.findByRole('status')).toHaveTextContent(
+        'Documents with updated links: 1'
+      );
+      expect(screen.queryByRole('dialog')).toBeNull();
+      await waitFor(() =>
+        expect(savedSettings(platform).recentFiles).toEqual(['/w/a.md', '/w/done/b.md'])
+      );
+    });
+
     it('renames the open document and remembers it by its new name', async () => {
       const platform = await opened({}, { recentFiles: ['/w/notes/b.md', '/w/a.md'] });
       await click('a.md');
@@ -1968,7 +2000,9 @@ describe('App', () => {
       await fireEvent.input(screen.getByRole('textbox', { name: 'Edit' }), {
         target: { value: 'This one.' }
       });
-      await fireEvent.click(within(screen.getByRole('listitem')).getByRole('button', { name: 'Save' }));
+      await fireEvent.click(
+        within(screen.getByRole('listitem')).getByRole('button', { name: 'Save' })
+      );
       await waitFor(() => expect(stored(platform)[0].text).toBe('This one.'));
 
       await click('Delete');

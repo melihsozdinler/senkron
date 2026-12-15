@@ -139,6 +139,10 @@ export const locale: Locale = {
       'Οι σημειώσεις φυλάσσονται σε αρχείο δίπλα στο έγγραφο μόλις αυτό αποθηκευτεί.',
     'notes.unreadable':
       'Δεν ήταν δυνατή η ανάγνωση του αρχείου σημειώσεων {name}, οπότε οι σημειώσεις είναι απενεργοποιημένες για αυτό το έγγραφο.',
+    'tree.move': 'Move to…',
+    'tree.moveTo': 'Folder to move it to',
+    'tree.moveAction': 'Move',
+    'notice.relinked': 'Documents with updated links: {count}',
     'language.label': 'Γλώσσα',
     'sidebar.tabFiles': 'Αρχεία',
     'sidebar.tabOutline': 'Διάρθρωση',

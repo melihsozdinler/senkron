@@ -137,6 +137,10 @@ export const locale: Locale = {
     'notes.unsaved': 'Noter gemmes i en fil ved siden af dokumentet, når det er gemt.',
     'notes.unreadable':
       'Notefilen {name} kunne ikke læses, så noter er slået fra for dette dokument.',
+    'tree.move': 'Move to…',
+    'tree.moveTo': 'Folder to move it to',
+    'tree.moveAction': 'Move',
+    'notice.relinked': 'Documents with updated links: {count}',
     'language.label': 'Sprog',
     'sidebar.tabFiles': 'Filer',
     'sidebar.tabOutline': 'Disposition',

@@ -1,9 +1,9 @@
 <script lang="ts" module>
-  export type TreeAction = 'newFile' | 'newFolder' | 'rename' | 'trash';
+  export type TreeAction = 'newFile' | 'newFolder' | 'rename' | 'move' | 'trash';
 
   const ACTIONS: Record<FileEntry['kind'], TreeAction[]> = {
-    dir: ['newFile', 'newFolder', 'rename', 'trash'],
-    file: ['rename', 'trash']
+    dir: ['newFile', 'newFolder', 'rename', 'move', 'trash'],
+    file: ['rename', 'move', 'trash']
   };
 
   const MENU = Symbol('file-tree-menu');
@@ -12,7 +12,7 @@
 <script lang="ts">
   import { getContext, setContext, tick } from 'svelte';
   import { SvelteSet } from 'svelte/reactivity';
-  import type { FileEntry } from '$lib/core/tree';
+  import { canMoveInto, type FileEntry } from '$lib/core/tree';
   import { t } from '$lib/state/i18n.svelte';
   import FileTree from './FileTree.svelte';
   import Icon from './Icon.svelte';
@@ -23,22 +23,28 @@
     onopen: (path: string) => void;
     /** Without it the tree only opens files. */
     onaction?: (action: TreeAction, entry: FileEntry) => void;
+    /** The open folder. With `onmove`, rows can be dragged into folders and onto it. */
+    root?: string;
+    onmove?: (entry: FileEntry, folder: string) => void;
     depth?: number;
   }
 
-  let { entries, activePath, onopen, onaction, depth = 0 }: Props = $props();
+  let { entries, activePath, onopen, onaction, root, onmove, depth = 0 }: Props = $props();
 
   interface Shared {
     /** The entry whose menu is open. */
     path: string | null;
     /** The folders that were closed; every other folder is shown open. */
     closed: SvelteSet<string>;
+    /** The row being dragged, and the folder it is held over. */
+    dragged: FileEntry | null;
+    over: string | null;
   }
 
   // One menu at most is open in the whole tree, so its state is shared by every level.
   // So is which folders are closed, which then survives the tree being listed again.
   const inherited = getContext<Shared | undefined>(MENU);
-  const own = $state<Shared>({ path: null, closed: new SvelteSet() });
+  const own = $state<Shared>({ path: null, closed: new SvelteSet(), dragged: null, over: null });
   const menu = inherited ?? own;
   if (!inherited) setContext(MENU, own);
 
@@ -48,6 +54,42 @@
   }
 
   let list: HTMLUListElement;
+
+  function ondragstart(event: DragEvent, entry: FileEntry) {
+    if (!onmove) return;
+    event.stopPropagation();
+    menu.dragged = entry;
+    menu.path = null;
+    event.dataTransfer?.setData('text/plain', entry.name);
+    if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move';
+  }
+
+  function ondragend() {
+    menu.dragged = null;
+    menu.over = null;
+  }
+
+  /** Takes the row held over `folder`, when it can go there. */
+  function ondragover(event: DragEvent, folder: string | undefined) {
+    if (folder === undefined || menu.dragged === null) return;
+    // The innermost folder under the pointer is the one meant.
+    event.stopPropagation();
+    if (!canMoveInto(menu.dragged, folder)) {
+      menu.over = null;
+      return;
+    }
+    event.preventDefault();
+    menu.over = folder;
+  }
+
+  function ondrop(event: DragEvent, folder: string | undefined) {
+    const entry = menu.dragged;
+    if (folder === undefined || entry === null) return;
+    event.stopPropagation();
+    event.preventDefault();
+    ondragend();
+    if (canMoveInto(entry, folder)) onmove?.(entry, folder);
+  }
 
   async function openMenu(entry: FileEntry) {
     menu.path = entry.path;
@@ -105,15 +147,21 @@
 <ul
   class="tree"
   class:nested={depth > 0}
+  class:over={depth === 0 && root !== undefined && menu.over === root}
   role={depth === 0 ? 'tree' : 'group'}
   style:--depth={depth}
   bind:this={list}
+  ondragover={depth === 0 ? (event) => ondragover(event, root) : undefined}
+  ondrop={depth === 0 ? (event) => ondrop(event, root) : undefined}
 >
   {#each entries as entry (entry.path)}
     <li
       role="treeitem"
       aria-selected={entry.path === activePath}
       aria-expanded={entry.kind === 'dir' ? !menu.closed.has(entry.path) : undefined}
+      class:over={entry.kind === 'dir' && menu.over === entry.path}
+      ondragover={entry.kind === 'dir' ? (event) => ondragover(event, entry.path) : undefined}
+      ondrop={entry.kind === 'dir' ? (event) => ondrop(event, entry.path) : undefined}
     >
       {#if onaction}
         <button
@@ -151,6 +199,9 @@
           ontoggle={(event) => ontoggle(event, entry)}
         >
           <summary
+            draggable={onmove ? 'true' : undefined}
+            ondragstart={(event) => ondragstart(event, entry)}
+            {ondragend}
             oncontextmenu={(event) => oncontextmenu(event, entry)}
             onkeydown={(event) => onrowkeydown(event, entry)}
           >
@@ -163,6 +214,7 @@
             {activePath}
             {onopen}
             {onaction}
+            {onmove}
             depth={depth + 1}
           />
         </details>
@@ -172,6 +224,9 @@
           class="file"
           class:active={entry.path === activePath}
           title={entry.path}
+          draggable={onmove ? 'true' : undefined}
+          ondragstart={(event) => ondragstart(event, entry)}
+          {ondragend}
           onclick={() => onopen(entry.path)}
           oncontextmenu={(event) => oncontextmenu(event, entry)}
           onkeydown={(event) => onrowkeydown(event, entry)}
@@ -211,6 +266,18 @@
   }
   li {
     position: relative;
+  }
+  /* The folder a dragged row would land in. */
+  li.over,
+  .tree.over {
+    border-radius: 6px;
+    box-shadow: inset 0 0 0 2px var(--accent);
+  }
+  /* Room under the last row to drop something onto the open folder itself. */
+  .tree:not(.nested) {
+    min-height: 100%;
+    padding-bottom: 1.5rem;
+    box-sizing: border-box;
   }
   summary,
   .file {
