@@ -18,6 +18,8 @@
     onadd: (text: string) => void;
     onedit: (id: string, text: string) => void;
     onremove: (id: string) => void;
+    /** Marks a note as dealt with, or as open again. */
+    onresolve?: (id: string, resolved: boolean) => void;
     /** Asks to see the text a comment is on. */
     onshow: (note: LiveNote) => void;
   }
@@ -32,6 +34,7 @@
     onadd,
     onedit,
     onremove,
+    onresolve,
     onshow
   }: Props = $props();
 
@@ -40,7 +43,12 @@
   /** The note being rewritten, and its text so far. */
   let editing = $state<{ id: string; text: string } | null>(null);
 
+  /** Notes that were dealt with stay out of the way until asked for. */
+  let showResolved = $state(false);
+
   const sorted = $derived(sortNotes(notes));
+  const resolvedCount = $derived(notes.filter((note) => note.resolved).length);
+  const visible = $derived(sorted.filter((note) => showResolved || !note.resolved));
   const quote = $derived(excerpt(selected));
   const dates = $derived(
     new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium', timeStyle: 'short' })
@@ -106,9 +114,15 @@
     {#if sorted.length === 0}
       <p class="hint">{t('notes.empty')}</p>
     {:else}
+      {#if resolvedCount > 0}
+        <label class="resolved-toggle">
+          <input type="checkbox" bind:checked={showResolved} />
+          {t('notes.showResolved', { count: resolvedCount })}
+        </label>
+      {/if}
       <ul>
-        {#each sorted as note (note.id)}
-          <li class:active={note.id === active} data-note={note.id}>
+        {#each visible as note (note.id)}
+          <li class:active={note.id === active} class:resolved={note.resolved} data-note={note.id}>
             {#if note.anchor !== null && note.range !== null}
               <button
                 type="button"
@@ -147,6 +161,18 @@
               <p class="text">{note.text}</p>
               <div class="row">
                 <time datetime={note.updated ?? note.created}>{when(note)}</time>
+                {#if onresolve}
+                  <button
+                    type="button"
+                    class="icon check"
+                    aria-pressed={note.resolved === true}
+                    aria-label={note.resolved ? t('notes.reopen') : t('notes.resolve')}
+                    title={note.resolved ? t('notes.reopen') : t('notes.resolve')}
+                    onclick={() => onresolve(note.id, !note.resolved)}
+                  >
+                    <span aria-hidden="true">✓</span>
+                  </button>
+                {/if}
                 <button
                   type="button"
                   class="icon"
@@ -256,6 +282,29 @@
     border: 1px solid var(--border);
     border-radius: 8px;
     background: var(--surface);
+  }
+  li.resolved {
+    opacity: 0.65;
+  }
+  li.resolved .text {
+    text-decoration: line-through;
+  }
+  .resolved-toggle {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    margin: 0 0.3rem;
+    color: var(--text-muted);
+    font-size: 0.9em;
+  }
+  button.check {
+    width: 1.6rem;
+    height: 1.6rem;
+    font-weight: 700;
+    line-height: 1;
+  }
+  button.check[aria-pressed='true'] {
+    color: var(--accent);
   }
   li.active {
     border-color: var(--note-line);

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { parseNotes, serializeNotes, type Note } from '$lib/core/notes';
 import { MemoryPlatform } from '$lib/platform/memory';
-import { Notes } from './notes.svelte';
+import { FolderNotes, Notes } from './notes.svelte';
 
 const TEXT = 'Hello brave new world';
 const SIDECAR = '/w/a.md.notes.json';
@@ -259,5 +259,92 @@ describe('following the document', () => {
     await notes.open('/w/a.md', () => TEXT);
     await following;
     expect(platform.writes).toEqual([]);
+  });
+});
+
+describe('resolving', () => {
+  it('marks a note as dealt with in the notes file, and opens it again', async () => {
+    const { notes, stored } = setup({ [SIDECAR]: serializeNotes([comment]) });
+    await notes.open('/w/a.md', () => TEXT);
+    notes.resolve('c1', true, TEXT);
+    await notes.settle(TEXT);
+    expect(notes.items[0].resolved).toBe(true);
+    expect(stored()[0]).toMatchObject({ id: 'c1', resolved: true });
+
+    const before = notes.items;
+    notes.resolve('c1', true, TEXT);
+    expect(notes.items[0]).toBe(before[0]);
+
+    notes.resolve('c1', false, TEXT);
+    await notes.settle(TEXT);
+    expect(stored()).toEqual([comment]);
+  });
+
+  it('does nothing while the notes file cannot be used', async () => {
+    const { notes, platform } = setup({ [SIDECAR]: 'broken' });
+    await notes.open('/w/a.md', () => TEXT);
+    notes.resolve('c1', true, TEXT);
+    await notes.settle(TEXT);
+    expect(platform.files.get(SIDECAR)).toBe('broken');
+  });
+});
+
+describe('ready', () => {
+  it('settles once the notes of the document were read', async () => {
+    const { notes } = setup({ [SIDECAR]: serializeNotes([comment]) });
+    void notes.open('/w/a.md', () => TEXT);
+    expect(notes.items).toEqual([]);
+    await notes.ready;
+    expect(notes.items).toHaveLength(1);
+    void notes.open(null, () => '');
+    await notes.ready;
+    expect(notes.items).toEqual([]);
+  });
+});
+
+describe('FolderNotes', () => {
+  const files = {
+    '/w/b.md': 'B',
+    '/w/sub/c.md': 'C',
+    '/w/bad.md': 'X',
+    [SIDECAR]: serializeNotes([comment]),
+    '/w/sub/c.md.notes.json': serializeNotes([{ ...comment, id: 'c2' }]),
+    '/w/bad.md.notes.json': 'not json',
+    '/w/b.md.notes.json': serializeNotes([])
+  };
+  const paths = ['/w/a.md', '/w/b.md', '/w/bad.md', '/w/sub/c.md'];
+
+  it('reads the notes of every document that has some, skipping files it cannot read', async () => {
+    const { platform } = setup(files);
+    const folder = new FolderNotes(platform);
+    const reading = folder.load(paths);
+    expect(folder.loading).toBe(true);
+    await reading;
+    expect(folder.loading).toBe(false);
+    expect(folder.items.map((doc) => [doc.path, doc.notes.map((note) => note.id)])).toEqual([
+      ['/w/a.md', ['c1']],
+      ['/w/sub/c.md', ['c2']]
+    ]);
+  });
+
+  it('shows only what the latest reading found', async () => {
+    const { platform } = setup(files);
+    const folder = new FolderNotes(platform);
+    const first = folder.load(paths);
+    const second = folder.load(['/w/sub/c.md']);
+    await Promise.all([first, second]);
+    expect(folder.items.map((doc) => doc.path)).toEqual(['/w/sub/c.md']);
+    expect(folder.loading).toBe(false);
+  });
+
+  it('forgets everything when cleared, also while reading', async () => {
+    const { platform } = setup(files);
+    const folder = new FolderNotes(platform);
+    await folder.load(paths);
+    const reading = folder.load(paths);
+    folder.clear();
+    await reading;
+    expect(folder.items).toEqual([]);
+    expect(folder.loading).toBe(false);
   });
 });

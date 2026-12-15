@@ -48,7 +48,13 @@ const NOTES: LiveNote[] = [
 ];
 
 function setup(props: Partial<Parameters<typeof render<typeof NotesPanel>>[1]> = {}) {
-  const handlers = { onadd: vi.fn(), onedit: vi.fn(), onremove: vi.fn(), onshow: vi.fn() };
+  const handlers = {
+    onadd: vi.fn(),
+    onedit: vi.fn(),
+    onremove: vi.fn(),
+    onresolve: vi.fn(),
+    onshow: vi.fn()
+  };
   const view = render(NotesPanel, {
     notes: NOTES,
     selected: '',
@@ -197,5 +203,35 @@ describe('NotesPanel', () => {
     expect(box()).not.toHaveFocus();
     await rerender({ focusRequest: 1 });
     expect(box()).toHaveFocus();
+  });
+});
+
+describe('resolved notes', () => {
+  const withResolved = NOTES.map((note) =>
+    note.id === 'early' ? { ...note, resolved: true as const } : note
+  );
+
+  it('asks to resolve a note', async () => {
+    const { onresolve } = setup();
+    expect(screen.queryByRole('checkbox')).toBeNull();
+    await fireEvent.click(within(cards()[1]).getByRole('button', { name: 'Mark as resolved' }));
+    expect(onresolve).toHaveBeenCalledWith('early', true);
+  });
+
+  it('keeps resolved notes out of the way until asked for, and can reopen them', async () => {
+    const { onresolve } = setup({ notes: withResolved });
+    expect(cards().map((card) => card.dataset.note)).toEqual(['doc', 'late', 'lost']);
+    await fireEvent.click(screen.getByRole('checkbox', { name: 'Show resolved (1)' }));
+    expect(cards().map((card) => card.dataset.note)).toEqual(['doc', 'early', 'late', 'lost']);
+    expect(cards()[1]).toHaveClass('resolved');
+    const reopen = within(cards()[1]).getByRole('button', { name: 'Reopen' });
+    expect(reopen).toHaveAttribute('aria-pressed', 'true');
+    await fireEvent.click(reopen);
+    expect(onresolve).toHaveBeenCalledWith('early', false);
+  });
+
+  it('has no resolve button without a handler', () => {
+    setup({ onresolve: undefined });
+    expect(screen.queryByRole('button', { name: 'Mark as resolved' })).toBeNull();
   });
 });

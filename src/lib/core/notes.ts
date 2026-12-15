@@ -27,6 +27,14 @@ export interface Note {
   updated: string | null;
   /** Null for a note about the whole document. */
   anchor: Anchor | null;
+  /** Set when the note was dealt with; left out otherwise. */
+  resolved?: true;
+}
+
+/** The notes of one document of a folder. */
+export interface DocNotes {
+  path: string;
+  notes: Note[];
 }
 
 /** A note of the open document. `range` is null when its text cannot be found (or it has none). */
@@ -56,7 +64,8 @@ export function anchorAt(text: string, range: Range): Anchor {
 
 function commonSuffix(a: string, b: string): number {
   let length = 0;
-  while (length < a.length && length < b.length && a.at(-1 - length) === b.at(-1 - length)) length++;
+  while (length < a.length && length < b.length && a.at(-1 - length) === b.at(-1 - length))
+    length++;
   return length;
 }
 
@@ -82,11 +91,7 @@ export function locate(text: string, anchor: Anchor): Range | null {
       commonSuffix(text.slice(Math.max(0, from - CONTEXT), from), anchor.before) +
       commonPrefix(text.slice(to, to + CONTEXT), anchor.after);
     const distance = Math.abs(from - anchor.from);
-    if (
-      best === null ||
-      score > best.score ||
-      (score === best.score && distance < best.distance)
-    ) {
+    if (best === null || score > best.score || (score === best.score && distance < best.distance)) {
       best = { from, score, distance };
     }
   }
@@ -104,7 +109,9 @@ export function attach(notes: Note[], text: string): LiveNote[] {
 /** Looks again for comments whose text was missing; it may be back. */
 export function reattach(notes: LiveNote[], text: string): LiveNote[] {
   return notes.map((note) =>
-    note.anchor !== null && note.range === null ? { ...note, range: locate(text, note.anchor) } : note
+    note.anchor !== null && note.range === null
+      ? { ...note, range: locate(text, note.anchor) }
+      : note
   );
 }
 
@@ -195,7 +202,8 @@ export function parseNotes(raw: string): Note[] {
       text: note.text,
       created: note.created,
       updated: typeof note.updated === 'string' ? note.updated : null,
-      anchor: parseAnchor(note.anchor)
+      anchor: parseAnchor(note.anchor),
+      ...(note.resolved === true ? { resolved: true as const } : {})
     };
   });
 }
@@ -204,4 +212,26 @@ export function parseNotes(raw: string): Note[] {
 export function excerpt(quote: string, max = 120): string {
   const flat = quote.replace(/\s+/g, ' ').trim();
   return flat.length <= max ? flat : flat.slice(0, max - 1).trimEnd() + '…';
+}
+
+/** `note` marked as dealt with, or as open again. */
+export function withResolved<T extends Note>(note: T, resolved: boolean): T {
+  const { resolved: _was, ...rest } = note;
+  return (resolved ? { ...rest, resolved: true } : rest) as T;
+}
+
+/**
+ * The notes of a folder with those of the open document as they are now,
+ * which may be ahead of its notes file. Documents without notes are left out.
+ */
+export function withOpenNotes(
+  folder: DocNotes[],
+  openPath: string | null,
+  open: Note[]
+): DocNotes[] {
+  const merged =
+    openPath === null
+      ? folder
+      : [...folder.filter((doc) => doc.path !== openPath), { path: openPath, notes: open }];
+  return merged.filter((doc) => doc.notes.length > 0).sort((a, b) => a.path.localeCompare(b.path));
 }

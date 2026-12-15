@@ -2207,6 +2207,52 @@ describe('App', () => {
       expect(html).toContain('Which one?');
     });
 
+    it('resolves a comment: it leaves the count, the export and stays faint in the editor', async () => {
+      const platform = await start({ [SIDECAR]: existing });
+      await waitFor(() => expect(screen.getByTestId('notes-count')).toHaveTextContent('1'));
+      await click('Mark as resolved');
+      await waitFor(() => expect(stored(platform)[0]).toMatchObject({ resolved: true }));
+      expect(screen.queryByTestId('notes-count')).toBeNull();
+      expect(screen.queryByText('Which one?')).toBeNull();
+      await click('Export');
+      expect(screen.queryByRole('menuitemcheckbox')).toBeNull();
+      await click('Export');
+
+      await fireEvent.click(screen.getByRole('checkbox', { name: 'Show resolved (1)' }));
+      await click('Reopen');
+      await waitFor(() => expect(stored(platform)[0].resolved).toBeUndefined());
+      expect(screen.getByTestId('notes-count')).toHaveTextContent('1');
+    });
+
+    it('lists the notes of the whole folder and opens a document at a note', async () => {
+      const other = JSON.stringify({
+        version: 1,
+        notes: [
+          {
+            id: 'o1',
+            text: 'Check the second',
+            created: '2026-12-14T10:00:00.000Z',
+            updated: null,
+            anchor: { from: 0, to: 6, quote: 'second', before: 'The ', after: ' file' }
+          }
+        ]
+      });
+      await start({
+        [SIDECAR]: existing,
+        '/w/sub/b.md': 'The second file\n',
+        '/w/sub/b.md.notes.json': other
+      });
+      await click('Open Folder');
+      await click('All documents');
+      const b = await screen.findByRole('region', { name: 'b.md' });
+      expect(screen.getByRole('region', { name: 'a.md' })).toHaveTextContent('Which one?');
+      await fireEvent.click(within(b).getByRole('button', { name: /Check the second/ }));
+      await waitFor(() => expect(editor().value).toBe('The second file\n'));
+      await waitFor(() => expect(editor().dataset.selected).toBe('4-10'));
+      await click('This document');
+      expect(screen.getByText('Check the second')).toBeInTheDocument();
+    });
+
     it('does not offer to export notes when there are none', async () => {
       await start();
       await click('Export');

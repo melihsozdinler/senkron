@@ -72,4 +72,19 @@ describe('sameRanges', () => {
     expect(sameRanges([a], [{ ...a, to: 3 }])).toBe(false);
     expect(sameRanges([a], [{ ...a, from: 0 }])).toBe(false);
   });
+
+  it('tells a resolved comment from an open one', () => {
+    expect(sameRanges([a], [{ ...a, resolved: true }])).toBe(false);
+    expect(sameRanges([{ ...a, resolved: true }], [{ ...a, resolved: true }])).toBe(true);
+    expect(sameRanges([a], [{ ...a, resolved: false }])).toBe(true);
+  });
+});
+
+describe('resolved comments', () => {
+  it('keep their place and are marked as resolved', () => {
+    const state = stateWith([{ id: 'a', from: 6, to: 11, resolved: true }]);
+    expect(noteRanges(state)).toEqual([{ id: 'a', from: 6, to: 11, resolved: true }]);
+    const moved = state.update({ changes: { from: 0, insert: 'xx' } }).state;
+    expect(noteRanges(moved)).toEqual([{ id: 'a', from: 8, to: 13, resolved: true }]);
+  });
 });

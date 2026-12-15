@@ -95,6 +95,10 @@ export const editorTheme = EditorView.theme({
     borderBottom: '2px solid var(--note-line)',
     borderRadius: '2px 2px 0 0'
   },
+  '.cm-note.cm-note-resolved': {
+    backgroundColor: 'transparent',
+    borderBottom: '1px dotted var(--note-line)'
+  },
   '.cm-md-code': {
     fontFamily: 'var(--font-mono)',
     fontSize: '0.92em',

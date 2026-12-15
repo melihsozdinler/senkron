@@ -16,7 +16,7 @@
     outline,
     type OutlineItem
   } from '$lib/core/markdown/outline';
-  import type { LiveNote } from '$lib/core/notes';
+  import { locate, withOpenNotes, type LiveNote, type Note } from '$lib/core/notes';
   import {
     basename,
     dirname,
@@ -72,7 +72,7 @@
   import { WorkspaceCatalog } from '$lib/state/catalog.svelte';
   import { compare, compareVersion, type Comparison } from '$lib/state/compare';
   import { openImage, saveEdited, storeImages, type EditableImage } from '$lib/state/images';
-  import { Notes } from '$lib/state/notes.svelte';
+  import { FolderNotes, Notes } from '$lib/state/notes.svelte';
   import { Workspace } from '$lib/state/workspace.svelte';
   import BacklinkList from './BacklinkList.svelte';
   import AppMenu, { type MenuSection } from './AppMenu.svelte';
@@ -81,6 +81,7 @@
   import HistoryDialog from './HistoryDialog.svelte';
   import ImageDialog from './ImageDialog.svelte';
   import NameDialog from './NameDialog.svelte';
+  import AllNotes from './AllNotes.svelte';
   import NotesPanel from './NotesPanel.svelte';
   import ExportMenu, { type ExportAction } from './ExportMenu.svelte';
   import FileTree, { type TreeAction } from './FileTree.svelte';
@@ -423,6 +424,10 @@
 
   // svelte-ignore state_referenced_locally
   const notes = new Notes(platform, (error) => workspace.report(error));
+  // svelte-ignore state_referenced_locally
+  const folderNotes = new FolderNotes(platform);
+  /** Whether the Notes tab lists the open document's notes or those of the whole folder. */
+  let notesScope = $state<'document' | 'folder'>('document');
   /** The selected text of the open document. */
   let selection = $state({ from: 0, to: 0 });
   let notesFocus = $state(0);
@@ -458,8 +463,51 @@
   );
   /** The text the editor marks as commented. */
   const noteRanges = $derived(
-    notes.items.flatMap((note) => (note.range === null ? [] : [{ id: note.id, ...note.range }]))
+    notes.items.flatMap((note) =>
+      note.range === null
+        ? []
+        : [{ id: note.id, ...note.range, ...(note.resolved ? { resolved: true } : {}) }]
+    )
   );
+  /** How many notes of the document are still to be dealt with. */
+  const openNotes = $derived(notes.items.filter((note) => !note.resolved).length);
+  /** The notes of the folder, with the open document's as they are now. */
+  const allNotes = $derived(
+    withOpenNotes(folderNotes.items, workspace.doc?.path ?? null, notes.items)
+  );
+  const showsFolderNotes = $derived(
+    workspace.root !== null && (notesScope === 'folder' || !workspace.doc)
+  );
+
+  // The folder's notes are read when their list is on show, and again when its files change.
+  $effect(() => {
+    const paths = filePaths;
+    const wanted = sidebar && tab === 'notes' && showsFolderNotes;
+    untrack(() => {
+      if (wanted) void folderNotes.load(paths);
+    });
+  });
+
+  $effect(() => {
+    void workspace.root;
+    untrack(() => folderNotes.clear());
+  });
+
+  /** Opens the document a note of the folder is in, at the text the note is on. */
+  async function openNote(path: string, note: Note | null) {
+    if (workspace.doc?.path !== path) {
+      await workspace.openFile(path);
+      await tick();
+    }
+    const doc = workspace.doc;
+    if (doc?.path !== path || note === null) return;
+    await notes.ready;
+    const live = notes.items.find((item) => item.id === note.id);
+    const range = live?.range ?? (note.anchor === null ? null : locate(doc.text, note.anchor));
+    if (range === null) return;
+    await tick();
+    editor?.select(range.from, range.to);
+  }
   /** The comment the cursor is in. */
   const activeNote = $derived(
     noteRanges.find((range) => cursor >= range.from && cursor <= range.to)?.id ?? null
@@ -530,10 +578,12 @@
 
   /** The notes an export takes along, when that is asked for and there are any. */
   function notesForExport(): ExportNotes | undefined {
-    if (!exportNotes || notes.items.length === 0) return undefined;
+    // A note that was dealt with has nothing left to tell the reader.
+    const open = notes.items.filter((note) => !note.resolved);
+    if (!exportNotes || open.length === 0) return undefined;
     return {
       title: t('sidebar.tabNotes'),
-      notes: notes.items.map((note) => ({
+      notes: open.map((note) => ({
         text: note.text,
         quote: note.anchor?.quote ?? null,
         range: note.range,
@@ -1024,7 +1074,7 @@
         disabled={!workspace.doc}
         busy={exporting}
         onexport={runExport}
-        notes={notes.items.length}
+        notes={openNotes}
         includeNotes={exportNotes}
         onincludenotes={(include) => (exportNotes = include)}
       />
@@ -1064,8 +1114,8 @@
               onclick={() => (item.id === 'search' ? showSearch() : (tab = item.id))}
             >
               <Icon name={item.icon} size={16} />
-              {#if item.id === 'notes' && notes.items.length > 0}
-                <span class="count" data-testid="notes-count">{notes.items.length}</span>
+              {#if item.id === 'notes' && openNotes > 0}
+                <span class="count" data-testid="notes-count">{openNotes}</span>
               {/if}
             </button>
           {/each}
@@ -1086,7 +1136,32 @@
               {/if}
             {/if}
           {:else if tab === 'notes'}
-            {#if !workspace.doc}
+            {#if workspace.root !== null && workspace.doc}
+              <div class="scope" role="group" aria-label={t('notes.scope')}>
+                <button
+                  type="button"
+                  aria-pressed={notesScope === 'document'}
+                  onclick={() => (notesScope = 'document')}
+                >
+                  {t('notes.scopeDocument')}
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={notesScope === 'folder'}
+                  onclick={() => (notesScope = 'folder')}
+                >
+                  {t('notes.scopeFolder')}
+                </button>
+              </div>
+            {/if}
+            {#if showsFolderNotes}
+              <AllNotes
+                items={allNotes}
+                loading={folderNotes.loading}
+                root={workspace.root}
+                onopen={openNote}
+              />
+            {:else if !workspace.doc}
               <p class="hint">{t('notes.noDocument')}</p>
             {:else}
               <NotesPanel
@@ -1099,6 +1174,7 @@
                 onadd={addNote}
                 onedit={(id, text) => notes.edit(id, text, workspace.doc?.text ?? '')}
                 onremove={removeNote}
+                onresolve={(id, resolved) => notes.resolve(id, resolved, workspace.doc?.text ?? '')}
                 onshow={showNote}
               />
             {/if}
@@ -1511,6 +1587,30 @@
   }
   .no-sidebar .body {
     grid-template-columns: 1fr;
+  }
+  .scope {
+    display: flex;
+    gap: 0.15rem;
+    margin: 0 0.3rem 0.6rem;
+    padding: 2px;
+    border-radius: 7px;
+    background: var(--hover);
+  }
+  .scope button {
+    flex: 1;
+    padding: 0.2rem 0.4rem;
+    border: 0;
+    border-radius: 5px;
+    background: none;
+    color: var(--text-muted);
+    font: inherit;
+    font-size: 0.9em;
+    cursor: pointer;
+  }
+  .scope button[aria-pressed='true'] {
+    background: var(--surface);
+    color: var(--text-strong);
+    box-shadow: 0 0 0 1px var(--border);
   }
   .tabs {
     display: flex;

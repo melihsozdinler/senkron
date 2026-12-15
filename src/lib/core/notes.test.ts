@@ -13,7 +13,9 @@ import {
   serializeNotes,
   sortNotes,
   type LiveNote,
-  type Note
+  type Note,
+  withOpenNotes,
+  withResolved
 } from './notes';
 
 const note = (id: string, anchor: Note['anchor'] = null, created = '2026-12-14T10:00:00.000Z') => ({
@@ -73,13 +75,19 @@ describe('anchorAt and locate', () => {
 
   it('always finds text that is still there', () => {
     fc.assert(
-      fc.property(fc.string(), fc.string({ minLength: 1 }), fc.string(), fc.string(), (a, quote, b, extra) => {
-        const anchor = anchorAt(a + quote + b, { from: a.length, to: a.length + quote.length });
-        const changed = extra + a + quote + b;
-        const found = locate(changed, anchor);
-        expect(found).not.toBeNull();
-        expect(changed.slice(found!.from, found!.to)).toBe(quote);
-      })
+      fc.property(
+        fc.string(),
+        fc.string({ minLength: 1 }),
+        fc.string(),
+        fc.string(),
+        (a, quote, b, extra) => {
+          const anchor = anchorAt(a + quote + b, { from: a.length, to: a.length + quote.length });
+          const changed = extra + a + quote + b;
+          const found = locate(changed, anchor);
+          expect(found).not.toBeNull();
+          expect(changed.slice(found!.from, found!.to)).toBe(quote);
+        }
+      )
     );
   });
 });
@@ -89,7 +97,10 @@ describe('live notes', () => {
   const stored = [note('n'), note('c', anchorAt(text, { from: 6, to: 11 }))];
 
   it('places stored notes in the text', () => {
-    expect(attach(stored, `> ${text}`).map((item) => item.range)).toEqual([null, { from: 8, to: 13 }]);
+    expect(attach(stored, `> ${text}`).map((item) => item.range)).toEqual([
+      null,
+      { from: 8, to: 13 }
+    ]);
     expect(attach(stored, 'Hello world').map((item) => item.range)).toEqual([null, null]);
   });
 
@@ -131,7 +142,13 @@ describe('live notes', () => {
       { ...note('early', anchorAt(text, { from: 0, to: 5 })), range: { from: 0, to: 5 } },
       { ...note('doc1'), range: null }
     ];
-    expect(sortNotes(live).map((item) => item.id)).toEqual(['doc1', 'doc2', 'early', 'late', 'lost']);
+    expect(sortNotes(live).map((item) => item.id)).toEqual([
+      'doc1',
+      'doc2',
+      'early',
+      'late',
+      'lost'
+    ]);
     expect(live[0].id).toBe('lost');
   });
 });
@@ -139,7 +156,10 @@ describe('live notes', () => {
 describe('the notes file', () => {
   const notes = [
     note('a'),
-    { ...note('b', { from: 1, to: 4, quote: 'ell', before: 'h', after: 'o' }), updated: '2026-12-15T08:00:00.000Z' }
+    {
+      ...note('b', { from: 1, to: 4, quote: 'ell', before: 'h', after: 'o' }),
+      updated: '2026-12-15T08:00:00.000Z'
+    }
   ];
 
   it('is read back as it was written', () => {
@@ -154,7 +174,13 @@ describe('the notes file', () => {
       notes: [{ id: 'a', text: 't', created: 'c', anchor: { from: 0, to: 1, quote: 'x' } }]
     });
     expect(parseNotes(raw)).toEqual([
-      { id: 'a', text: 't', created: 'c', updated: null, anchor: { from: 0, to: 1, quote: 'x', before: '', after: '' } }
+      {
+        id: 'a',
+        text: 't',
+        created: 'c',
+        updated: null,
+        anchor: { from: 0, to: 1, quote: 'x', before: '', after: '' }
+      }
     ]);
   });
 
@@ -165,8 +191,14 @@ describe('the notes file', () => {
     ['notes that are not a list', '{"version":1,"notes":{}}'],
     ['a note that is not an object', '{"version":1,"notes":[1]}'],
     ['a note without text', '{"version":1,"notes":[{"id":"a","created":"c"}]}'],
-    ['a broken anchor', '{"version":1,"notes":[{"id":"a","text":"t","created":"c","anchor":{"from":3,"to":1,"quote":"x"}}]}'],
-    ['an anchor that is not an object', '{"version":1,"notes":[{"id":"a","text":"t","created":"c","anchor":5}]}']
+    [
+      'a broken anchor',
+      '{"version":1,"notes":[{"id":"a","text":"t","created":"c","anchor":{"from":3,"to":1,"quote":"x"}}]}'
+    ],
+    [
+      'an anchor that is not an object',
+      '{"version":1,"notes":[{"id":"a","text":"t","created":"c","anchor":5}]}'
+    ]
   ])('refuses %s', (_, raw) => {
     expect(() => parseNotes(raw)).toThrow();
   });
@@ -177,5 +209,58 @@ describe('excerpt', () => {
     expect(excerpt('  two\n\nlines ')).toBe('two lines');
     expect(excerpt('abcdefghij', 6)).toBe('abcde…');
     expect(excerpt('abc def ghi', 9)).toBe('abc def…');
+  });
+});
+
+describe('resolved notes', () => {
+  const note = {
+    id: 'n',
+    text: 'Done?',
+    created: '2026-12-14T10:00:00.000Z',
+    updated: null,
+    anchor: null
+  };
+
+  it('are stored with a flag that open notes do not carry', () => {
+    const resolved = withResolved(note, true);
+    expect(resolved).toEqual({ ...note, resolved: true });
+    expect(parseNotes(serializeNotes([resolved, note]))).toEqual([resolved, note]);
+    expect(serializeNotes([withResolved(resolved, false)])).toBe(serializeNotes([note]));
+  });
+
+  it('are read as open when the flag is anything but true', () => {
+    const raw = JSON.stringify({ version: 1, notes: [{ ...note, resolved: 'yes' }] });
+    expect(parseNotes(raw)).toEqual([note]);
+  });
+});
+
+describe('withOpenNotes', () => {
+  const note = (id: string) => ({
+    id,
+    text: id,
+    created: '2026-12-14T10:00:00.000Z',
+    updated: null,
+    anchor: null
+  });
+  const folder = [
+    { path: '/w/b.md', notes: [note('b1')] },
+    { path: '/w/a.md', notes: [note('a1')] }
+  ];
+
+  it('lists the documents by path, with the open one as it is now', () => {
+    expect(withOpenNotes(folder, '/w/a.md', [note('a1'), note('a2')])).toEqual([
+      { path: '/w/a.md', notes: [note('a1'), note('a2')] },
+      folder[0]
+    ]);
+    expect(withOpenNotes(folder, '/w/c.md', [note('c1')]).map((doc) => doc.path)).toEqual([
+      '/w/a.md',
+      '/w/b.md',
+      '/w/c.md'
+    ]);
+  });
+
+  it('leaves out documents without notes', () => {
+    expect(withOpenNotes(folder, '/w/a.md', [])).toEqual([folder[0]]);
+    expect(withOpenNotes(folder, null, []).map((doc) => doc.path)).toEqual(['/w/a.md', '/w/b.md']);
   });
 });

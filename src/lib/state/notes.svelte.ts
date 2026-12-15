@@ -6,6 +6,8 @@ import {
   parseNotes,
   reattach,
   serializeNotes,
+  withResolved,
+  type DocNotes,
   type LiveNote,
   type Range
 } from '$lib/core/notes';
@@ -34,6 +36,8 @@ export class Notes {
   private readonly report: (error: unknown) => void;
   /** What the notes file holds; null when there is no file. */
   private written: string | null = null;
+  /** Settles when the notes of the document shown last were read. */
+  ready: Promise<void> = Promise.resolve();
   /** Counts the documents shown; only the latest may put its notes on show. */
   private loads = 0;
   /** Reads and writes of notes files run one after another. */
@@ -55,8 +59,8 @@ export class Notes {
     this.path = docPath === null ? null : notesPath(docPath);
     this.written = null;
     const path = this.path;
-    if (path === null) return Promise.resolve();
-    return this.enqueue(async () => {
+    if (path === null) return (this.ready = Promise.resolve());
+    return (this.ready = this.enqueue(async () => {
       try {
         if (!(await this.platform.fileExists(path))) return;
         const raw = await this.platform.readTextFile(path);
@@ -68,7 +72,7 @@ export class Notes {
       } catch (error) {
         if (ticket === this.loads) this.problem = messageOf(error);
       }
-    });
+    }));
   }
 
   /** Adds a comment on `range` of `text`, or a note about the whole document without one. */
@@ -98,6 +102,15 @@ export class Notes {
       note.id === id && note.text !== trimmed
         ? { ...note, text: trimmed, updated: new Date().toISOString() }
         : note
+    );
+    void this.store(text);
+  }
+
+  /** Marks a note as dealt with, or as open again. */
+  resolve(id: string, resolved: boolean, text: string): void {
+    if (this.problem !== null) return;
+    this.items = this.items.map((note) =>
+      note.id === id && (note.resolved === true) !== resolved ? withResolved(note, resolved) : note
     );
     void this.store(text);
   }
@@ -183,5 +196,46 @@ export class Notes {
     const step = this.queue.then(action);
     this.queue = step;
     return step;
+  }
+}
+
+/** More documents than this are not looked through for notes. */
+export const MAX_NOTED_FILES = 3000;
+
+/** The notes of every document of the open folder, read from their notes files. */
+export class FolderNotes {
+  items = $state<DocNotes[]>([]);
+  loading = $state(false);
+  /** Counts the readings; only the latest may show what it found. */
+  private loads = 0;
+
+  constructor(private readonly platform: Platform) {}
+
+  /** Reads the notes of the documents at `paths`. A notes file that cannot be read is skipped. */
+  async load(paths: string[]): Promise<void> {
+    const ticket = ++this.loads;
+    this.loading = true;
+    const found: DocNotes[] = [];
+    for (const path of paths.slice(0, MAX_NOTED_FILES)) {
+      try {
+        const file = notesPath(path);
+        if (!(await this.platform.fileExists(file))) continue;
+        const notes = parseNotes(await this.platform.readTextFile(file));
+        if (notes.length > 0) found.push({ path, notes });
+      } catch {
+        // Its document says so when it is opened.
+      }
+      if (ticket !== this.loads) return;
+    }
+    if (ticket !== this.loads) return;
+    this.items = found;
+    this.loading = false;
+  }
+
+  /** Forgets what was read, as when another folder is opened. */
+  clear(): void {
+    this.loads++;
+    this.items = [];
+    this.loading = false;
   }
 }
