@@ -9,6 +9,7 @@ pub mod assets;
 pub mod cloud;
 pub mod entries;
 pub mod files;
+pub mod history;
 pub mod search;
 pub mod tree;
 

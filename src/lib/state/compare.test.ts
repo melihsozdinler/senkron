@@ -3,7 +3,7 @@ import { diffLines, diffStats } from '$lib/core/diff';
 import type { Comparison } from './compare';
 import { newDoc, openDoc } from '$lib/core/document';
 import { MemoryPlatform } from '$lib/platform/memory';
-import { compare } from './compare';
+import { compare, compareVersion } from './compare';
 
 const linesOf = (result: Comparison | null) => diffLines(result!.other, result!.current);
 
@@ -42,5 +42,27 @@ describe('compare', () => {
     expect(await compare(doc, 'file', new MemoryPlatform(FILES, { file: null }))).toBeNull();
     const missing = new MemoryPlatform(FILES, { file: '/w/gone.md' });
     await expect(compare(doc, 'file', missing)).rejects.toThrow('No such file');
+  });
+});
+
+describe('compareVersion', () => {
+  it('sets the editor text against an earlier version, ignoring its line endings', async () => {
+    const platform = new MemoryPlatform(FILES);
+    await platform.saveVersion('/w/a.md', '# A\r\n\r\nolder line\r\n', true);
+    const [version] = await platform.listVersions('/w/a.md');
+    const doc = openDoc('/w/a.md', FILES['/w/a.md']);
+    const result = await compareVersion(doc, version, 'Yesterday', platform);
+    expect(result).toMatchObject({ source: 'version', name: 'Yesterday', path: '/w/a.md' });
+    expect(result!.other).toBe('# A\n\nolder line\n');
+    expect(diffStats(linesOf(result))).toEqual({ added: 1, removed: 1 });
+  });
+
+  it('has no versions for a document without a file, and fails for one that is gone', async () => {
+    const platform = new MemoryPlatform(FILES);
+    expect(await compareVersion(newDoc(), { id: 1, size: 0 }, 'x', platform)).toBeNull();
+    const doc = openDoc('/w/a.md', FILES['/w/a.md']);
+    await expect(compareVersion(doc, { id: 1, size: 0 }, 'x', platform)).rejects.toThrow(
+      'No such version'
+    );
   });
 });

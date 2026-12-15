@@ -26,10 +26,12 @@
     /** Turns a piece of Markdown into the HTML the document would show. */
     render: (markdown: string) => Promise<string>;
     onpickfile: () => void;
+    /** Puts the other version in place of the current text; offered only when given. */
+    onrestore?: () => void;
     onclose: () => void;
   }
 
-  let { otherName, other, current, render, onpickfile, onclose }: Props = $props();
+  let { otherName, other, current, render, onpickfile, onrestore, onclose }: Props = $props();
 
   let layout = $state<DiffLayout>('split');
   let content = $state<DiffContent>('source');
@@ -133,6 +135,11 @@
         {t('mode.preview')}
       </button>
     </div>
+    {#if onrestore}
+      <button type="button" class="plain" disabled={identical} onclick={onrestore}>
+        {t('history.restore')}
+      </button>
+    {/if}
     <button type="button" class="plain" onclick={onpickfile}>{t('compare.file')}</button>
     <button
       type="button"

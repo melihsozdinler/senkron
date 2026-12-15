@@ -3,7 +3,11 @@ import { imageMimeType } from '$lib/core/export/assets';
 import { basename, isInside, isMarkdownPath, joinPath, movedPath } from '$lib/core/paths';
 import { searchText, type FileMatches } from '$lib/core/search';
 import { buildTree, type FileEntry } from '$lib/core/tree';
-import type { FileKind, Platform } from './port';
+import type { DocVersion, FileKind, Platform } from './port';
+
+/** Saves closer together than this count as one version, as in the desktop shell. */
+export const VERSION_WINDOW_MS = 5 * 60 * 1000;
+export const MAX_VERSIONS = 60;
 
 export interface MemoryOptions {
   /** Folder returned by `pickFolder`. */
@@ -17,6 +21,8 @@ export interface MemoryOptions {
   copy?: (html: string | null, text: string) => void | Promise<void>;
   /** Cloud storage folders to report. */
   cloud?: CloudFolder[];
+  /** The clock versions are stamped by; defaults to the real one. */
+  now?: () => number;
   /** Where settings are kept; defaults to memory only. */
   storage?: Pick<Storage, 'getItem' | 'setItem'>;
 }
@@ -30,6 +36,8 @@ export class MemoryPlatform implements Platform {
   readonly settings = new Map<string, string>();
   readonly binaries = new Map<string, Uint8Array>();
   readonly folders = new Set<string>();
+  /** The versions kept of each document, oldest first. */
+  readonly versions = new Map<string, { id: number; contents: string; kept: boolean }[]>();
   /** What was moved to the trash, in order. */
   readonly trashed: string[] = [];
   readonly saveDialogs: { suggestedName: string; folder: string | null; kind: FileKind }[] = [];
@@ -174,6 +182,43 @@ export class MemoryPlatform implements Platform {
     }
     this.binaries.set(path, bytes);
     return path;
+  }
+
+  async saveVersion(path: string, contents: string, kept: boolean): Promise<void> {
+    const list = this.versions.get(path) ?? [];
+    const newest = list[list.length - 1];
+    if (newest?.contents === contents) return;
+    const now = (this.options.now ?? Date.now)();
+    const sameWindow =
+      newest !== undefined &&
+      Math.floor(newest.id / VERSION_WINDOW_MS) === Math.floor(now / VERSION_WINDOW_MS);
+    if (!kept && newest && !newest.kept && sameWindow) list.pop();
+    // Never earlier than the newest, whatever the clock says.
+    list.push({ id: newest ? Math.max(now, newest.id + 1) : now, contents, kept });
+    this.versions.set(path, list.slice(-MAX_VERSIONS));
+  }
+
+  async listVersions(path: string): Promise<DocVersion[]> {
+    this.throwIfFailing();
+    const list = this.versions.get(path) ?? [];
+    return list
+      .map(({ id, contents }) => ({ id, size: new TextEncoder().encode(contents).length }))
+      .reverse();
+  }
+
+  async readVersion(path: string, id: number): Promise<string> {
+    this.throwIfFailing();
+    const version = this.versions.get(path)?.find((item) => item.id === id);
+    if (!version) throw new Error(`${path}: No such version`);
+    return version.contents;
+  }
+
+  async moveVersions(from: string, to: string): Promise<void> {
+    const list = this.versions.get(from);
+    if (!list || from === to) return;
+    this.versions.delete(from);
+    const merged = [...(this.versions.get(to) ?? []), ...list].sort((a, b) => a.id - b.id);
+    this.versions.set(to, merged);
   }
 
   async searchFolder(root: string, query: string): Promise<FileMatches[]> {

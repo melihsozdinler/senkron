@@ -973,4 +973,92 @@ describe('file operations', () => {
       expect(platform.files.get('/w/notes/c.md')).toBe('Beside [b](done.md).\n');
     });
   });
+
+  describe('versions', () => {
+    const versions = (platform: MemoryPlatform, path = '/w/a.md') =>
+      (platform.versions.get(path) ?? []).map((version) => version.contents);
+
+    it('keeps what was found on opening and what is saved', async () => {
+      const { platform, workspace } = setup();
+      await workspace.openFile();
+      workspace.setText('# A\n\nmore\n');
+      await workspace.save();
+      await workspace.openFile('/w/notes/b.md');
+      expect(versions(platform)).toEqual(['# A\n', '# A\n\nmore\n']);
+      // Exactly what is on disk, line endings and all.
+      expect(versions(platform, '/w/notes/b.md')).toEqual(['# B\r\n\r\nbody\r\n']);
+    });
+
+    it('goes on working when a version cannot be kept', async () => {
+      const { platform, workspace } = setup();
+      platform.saveVersion = async () => {
+        throw new Error('disk full');
+      };
+      await workspace.openFile();
+      workspace.setText('changed');
+      expect(await workspace.save()).toBe(true);
+      await workspace.replaceText('again');
+      expect(workspace.doc!.text).toBe('again');
+      expect(workspace.error).toBeNull();
+    });
+
+    it('puts an earlier text back without saving it, keeping what it replaces', async () => {
+      const { platform, workspace } = setup();
+      await workspace.openFile();
+      const before = workspace.doc!.id;
+      workspace.setText('unsaved work');
+      await workspace.replaceText('# Older\n');
+      expect(workspace.doc!.text).toBe('# Older\n');
+      expect(workspace.doc!.id).not.toBe(before);
+      expect(workspace.dirty).toBe(true);
+      expect(platform.files.get('/w/a.md')).toBe('# A\n');
+      expect(versions(platform)).toEqual(['# A\n', 'unsaved work']);
+      // Saving afterwards does not ask: the file is as this app left it.
+      expect(await workspace.save()).toBe(true);
+      expect(platform.confirmations).toEqual([]);
+    });
+
+    it('does nothing when the text is the same or no document is open', async () => {
+      const { platform, workspace } = setup();
+      await workspace.replaceText('x');
+      await workspace.openFile();
+      const before = workspace.doc!.id;
+      await workspace.replaceText('# A\n');
+      expect(workspace.doc!.id).toBe(before);
+      expect(versions(platform)).toEqual(['# A\n']);
+    });
+
+    it('keeps a conflict in view after putting a text back', async () => {
+      const { platform, workspace } = setup();
+      await workspace.openFile();
+      workspace.setText('mine');
+      platform.files.set('/w/a.md', 'theirs');
+      await workspace.syncWithDisk();
+      await workspace.replaceText('older');
+      expect(workspace.conflict).toBe(true);
+    });
+
+    it('leaves the text alone when another document was opened meanwhile', async () => {
+      const { platform, workspace } = setup();
+      await workspace.openFile();
+      workspace.setText('unsaved');
+      let release = () => {};
+      platform.saveVersion = () => new Promise<void>((resolve) => (release = resolve));
+      const replacing = workspace.replaceText('older');
+      await workspace.newFile();
+      release();
+      await replacing;
+      expect(workspace.doc!.text).toBe('');
+    });
+
+    it('takes versions along when a document or its folder is renamed', async () => {
+      const { platform, workspace } = setup();
+      await workspace.openFolder();
+      await workspace.openFile('/w/notes/b.md');
+      const folder = { path: '/w/notes', kind: 'dir' as const, name: 'notes' };
+      await workspace.renameEntry(folder, 'ideas');
+      expect(versions(platform, '/w/notes/b.md')).toEqual([]);
+      expect(versions(platform, '/w/ideas/b.md')).toHaveLength(1);
+    });
+  });
 });

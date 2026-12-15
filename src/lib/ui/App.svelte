@@ -26,6 +26,7 @@
     joinPath,
     movedPath
   } from '$lib/core/paths';
+  import { formatMoment } from '$lib/core/moment';
   import { formatZoom, rememberZoom, zoomChoices, zoomIn, zoomOut } from '$lib/core/zoom';
   import {
     forgetVisit,
@@ -56,7 +57,7 @@
   import Editor from '$lib/editor/Editor.svelte';
   import type { FollowedLink } from '$lib/editor/links';
   import { renderDiagram } from '$lib/editor/preview/widgets';
-  import type { Platform } from '$lib/platform/port';
+  import type { DocVersion, Platform } from '$lib/platform/port';
   import {
     copyRichText,
     exportDocx,
@@ -68,7 +69,7 @@
   } from '$lib/state/exporter';
   import { i18n, t, tCount } from '$lib/state/i18n.svelte';
   import { WorkspaceCatalog } from '$lib/state/catalog.svelte';
-  import { compare, type Comparison } from '$lib/state/compare';
+  import { compare, compareVersion, type Comparison } from '$lib/state/compare';
   import { openImage, saveEdited, storeImages, type EditableImage } from '$lib/state/images';
   import { Notes } from '$lib/state/notes.svelte';
   import { Workspace } from '$lib/state/workspace.svelte';
@@ -76,6 +77,7 @@
   import AppMenu, { type MenuSection } from './AppMenu.svelte';
   import DiffView from './DiffView.svelte';
   import { browserCodec, type ImageCodec } from './image-codec';
+  import HistoryDialog from './HistoryDialog.svelte';
   import ImageDialog from './ImageDialog.svelte';
   import NameDialog from './NameDialog.svelte';
   import NotesPanel from './NotesPanel.svelte';
@@ -565,7 +567,7 @@
   let comparison = $state<Comparison | null>(null);
 
   /** Shows what differs between the editor and the saved file, or a file to pick. */
-  async function runCompare(source: Comparison['source']) {
+  async function runCompare(source: 'saved' | 'file') {
     const doc = workspace.doc;
     if (!doc) return;
     try {
@@ -584,7 +586,47 @@
     // The comparison belongs to the document it was made for.
     void workspace.doc?.id;
     comparison = null;
+    history = null;
   });
+
+  /** The versions offered in the history dialog: null while it is closed. */
+  let history = $state<{ versions: DocVersion[] | null } | null>(null);
+
+  async function showHistory() {
+    const doc = workspace.doc;
+    if (!doc || doc.path === null) return;
+    const opened = (history = { versions: null });
+    try {
+      const versions = await platform.listVersions(doc.path);
+      if (history === opened) history = { versions };
+    } catch (error) {
+      if (history === opened) history = null;
+      workspace.report(error);
+    }
+  }
+
+  /** Shows what differs between the editor and an earlier version. */
+  async function runVersion(version: DocVersion) {
+    const doc = workspace.doc;
+    if (!doc) return;
+    try {
+      const name = formatMoment(version.id, i18n.language);
+      const result = await compareVersion(doc, version, name, platform);
+      if (workspace.doc?.id !== doc.id) return;
+      workspace.dismissError();
+      if (result !== null) comparison = result;
+    } catch (error) {
+      workspace.report(error);
+    }
+  }
+
+  /** Puts the version being compared in place of the text; saving it is left to the user. */
+  async function restoreVersion() {
+    const version = comparison;
+    if (version === null || version.source !== 'version') return;
+    await workspace.replaceText(version.other);
+    showNotice(t('history.restored'));
+  }
 
   /** The image open in the image tools, and how to tell the editor the outcome. */
   let editing = $state.raw<{ image: EditableImage; done: (target: string | null) => void } | null>(
@@ -793,7 +835,8 @@
         id: 'save',
         items: [
           { id: 'save', label: t('toolbar.save'), shortcut: key('Mod+S'), disabled: none, run: () => workspace.save() },
-          { id: 'save-as', label: t('menu.saveAs'), shortcut: key('Mod+Shift+S'), disabled: none, run: () => workspace.saveAs() }
+          { id: 'save-as', label: t('menu.saveAs'), shortcut: key('Mod+Shift+S'), disabled: none, run: () => workspace.saveAs() },
+          { id: 'history', label: t('history.menu'), disabled: !workspace.doc?.path, run: showHistory }
         ]
       },
       {
@@ -1147,6 +1190,7 @@
             current={comparison.current}
             render={(markdown) => renderFragment(markdown, workspace.doc!, exportContext)}
             onpickfile={() => runCompare('file')}
+            onrestore={comparison.source === 'version' ? restoreVersion : undefined}
             onclose={() => (comparison = null)}
           />
         {/if}
@@ -1256,6 +1300,10 @@
     onsubmit={(folder) => moveEntry(entry, folder)}
     onclose={() => (moving = null)}
   />
+{/if}
+
+{#if history}
+  <HistoryDialog versions={history.versions} onpick={runVersion} onclose={() => (history = null)} />
 {/if}
 
 {#if editing}

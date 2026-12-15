@@ -991,6 +991,7 @@ describe('App', () => {
         'Start page',
         'Save',
         'Save as…',
+        'Version history…',
         'Copy Markdown source',
         'Copy as rich text',
         'Zoom in',
@@ -1003,6 +1004,7 @@ describe('App', () => {
         'Start page',
         'Save',
         'Save as…',
+        'Version history…',
         'Copy Markdown source',
         'Copy as rich text',
         'Zoom in',
@@ -1641,6 +1643,88 @@ describe('App', () => {
       expect(scale()).toBe('1');
       await waitFor(() => expect(savedSettings(platform).uiScale).toBe(1.25));
       expect(savedSettings(platform).zooms).toEqual({});
+    });
+  });
+
+  describe('version history', () => {
+    const menu = async (name: string) => {
+      await click('Menu');
+      await fireEvent.click(screen.getByRole('menuitem', { name }));
+    };
+
+    async function edited() {
+      const platform = setup();
+      await click('Open File');
+      await waitFor(() => expect(editor()).toHaveValue('# A\n'));
+      await fireEvent.input(editor(), { target: { value: '# A\n\nsecond\n' } });
+      await click('Save');
+      await waitFor(() => expect(platform.versions.get('/w/a.md')).toHaveLength(2));
+      return platform;
+    }
+
+    it('is not offered for a document without a file', async () => {
+      setup();
+      await click('New');
+      await click('Menu');
+      expect(screen.getByRole('menuitem', { name: 'Version history…' })).toBeDisabled();
+    });
+
+    it('lists the versions, compares with one and puts it back', async () => {
+      const platform = await edited();
+      await menu('Version history…');
+      const dialog = await screen.findByRole('dialog', { name: 'Version history' });
+      const versions = await within(dialog).findAllByRole('button');
+      expect(versions).toHaveLength(2);
+      await fireEvent.click(versions[1]);
+      expect(screen.queryByRole('dialog', { name: 'Version history' })).toBeNull();
+
+      const diff = await screen.findByRole('dialog', { name: 'Compare' });
+      expect(within(diff).getByTestId('diff-stats')).toHaveTextContent('+2 −0');
+      await fireEvent.click(within(diff).getByRole('button', { name: 'Restore this version' }));
+      await waitFor(() => expect(editor()).toHaveValue('# A\n'));
+      expect(screen.queryByRole('dialog', { name: 'Compare' })).toBeNull();
+      expect(screen.getByTestId('doc-state')).toHaveTextContent('Unsaved changes');
+      expect(screen.getByRole('status')).toHaveTextContent('Version restored. Save to keep it.');
+      expect(platform.files.get('/w/a.md')).toBe('# A\n\nsecond\n');
+    });
+
+    it('does not offer to put back a version that is the same, or another file', async () => {
+      await edited();
+      await menu('Version history…');
+      const dialog = await screen.findByRole('dialog', { name: 'Version history' });
+      await fireEvent.click((await within(dialog).findAllByRole('button'))[0]);
+      const diff = await screen.findByRole('dialog', { name: 'Compare' });
+      expect(within(diff).getByRole('button', { name: 'Restore this version' })).toBeDisabled();
+      await fireEvent.click(within(diff).getByRole('button', { name: 'Close comparison' }));
+      await click('Compare');
+      expect(await screen.findByRole('dialog', { name: 'Compare' })).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Restore this version' })).toBeNull();
+    });
+
+    it('says so when the versions cannot be read', async () => {
+      const platform = await edited();
+      platform.failNext = 'history is locked';
+      await menu('Version history…');
+      expect(await screen.findByRole('alert')).toHaveTextContent('history is locked');
+      expect(screen.queryByRole('dialog', { name: 'Version history' })).toBeNull();
+
+      await menu('Version history…');
+      const dialog = await screen.findByRole('dialog', { name: 'Version history' });
+      const versions = await within(dialog).findAllByRole('button');
+      platform.failNext = 'version is gone';
+      await fireEvent.click(versions[0]);
+      await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('version is gone'));
+      expect(screen.queryByRole('dialog', { name: 'Compare' })).toBeNull();
+    });
+
+    it('closes with the document it belongs to', async () => {
+      await edited();
+      await menu('Version history…');
+      await screen.findByRole('dialog', { name: 'Version history' });
+      await shortcut('n');
+      await waitFor(() =>
+        expect(screen.queryByRole('dialog', { name: 'Version history' })).toBeNull()
+      );
     });
   });
 

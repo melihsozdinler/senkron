@@ -124,6 +124,23 @@ describe('TauriPlatform', () => {
     mocks.invoke.mockResolvedValueOnce(true);
     expect(await platform.fileExists('/w/a.md')).toBe(true);
     expect(mocks.invoke).toHaveBeenLastCalledWith('file_exists', { path: '/w/a.md' });
+    await platform.saveVersion('/w/a.md', 'text', true);
+    expect(mocks.invoke).toHaveBeenLastCalledWith('history_save', {
+      path: '/w/a.md',
+      contents: 'text',
+      kept: true
+    });
+    mocks.invoke.mockResolvedValueOnce([{ id: 5, size: 4 }]);
+    expect(await platform.listVersions('/w/a.md')).toEqual([{ id: 5, size: 4 }]);
+    expect(mocks.invoke).toHaveBeenLastCalledWith('history_list', { path: '/w/a.md' });
+    mocks.invoke.mockResolvedValueOnce('text');
+    expect(await platform.readVersion('/w/a.md', 5)).toBe('text');
+    expect(mocks.invoke).toHaveBeenLastCalledWith('history_read', { path: '/w/a.md', id: 5 });
+    await platform.moveVersions('/w/a.md', '/w/b.md');
+    expect(mocks.invoke).toHaveBeenLastCalledWith('history_move', {
+      from: '/w/a.md',
+      to: '/w/b.md'
+    });
     await platform.createFile('/w/new.md');
     expect(mocks.invoke).toHaveBeenLastCalledWith('create_file', { path: '/w/new.md' });
     await platform.renameEntry('/w/a.md', '/w/b.md');

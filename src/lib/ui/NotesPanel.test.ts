@@ -79,7 +79,9 @@ describe('NotesPanel', () => {
     setup();
     const lost = cards()[3];
     expect(within(lost).getByText('removed words')).toBeInTheDocument();
-    expect(within(lost).getByText('The commented text is no longer in the document')).toBeInTheDocument();
+    expect(
+      within(lost).getByText('The commented text is no longer in the document')
+    ).toBeInTheDocument();
     expect(within(lost).queryByRole('button', { name: 'removed words' })).toBeNull();
   });
 

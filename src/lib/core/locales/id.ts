@@ -156,6 +156,13 @@ export const locale: Locale = {
     'table.alignRight': 'Align column right',
     'view.spellcheck': 'Check spelling',
     'view.spellcheckHint': 'Underline words the system does not know',
+    'history.menu': 'Version history…',
+    'history.title': 'Version history',
+    'history.empty':
+      'No earlier versions yet. One is kept when the document is opened and when it is saved.',
+    'history.kept': 'Versions are kept on this computer, outside the folder of the document.',
+    'history.restore': 'Restore this version',
+    'history.restored': 'Version restored. Save to keep it.',
     'language.label': 'Bahasa',
     'sidebar.tabFiles': 'File',
     'sidebar.tabOutline': 'Kerangka',

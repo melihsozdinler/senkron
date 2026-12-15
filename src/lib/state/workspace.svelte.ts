@@ -130,6 +130,10 @@ export class Workspace {
       const doc = this.doc;
       const path = doc?.path ? movedPath(doc.path, entry.path, to) : null;
       if (doc && path !== null) doc.path = path;
+      for (const file of files) {
+        const now = movedPath(file, entry.path, to);
+        if (now !== null) await this.platform.moveVersions(file, now).catch(() => undefined);
+      }
       failure = (await this.relinkAll({ from: entry.path, to, files })) ?? failure;
     });
     if (moved) this.reportNotes(failure);
@@ -318,7 +322,34 @@ export class Workspace {
       if (ticket !== this.loads) return false;
     }
     this.show(openDoc(path, contents), contents);
+    // What was found is kept, so a later mistake can be put right from it.
+    this.keep(path, contents, true);
     return true;
+  }
+
+  /**
+   * Keeps a version of a document in the background. History is a safety
+   * net; a failure to add to it must not get in the way of the work itself.
+   */
+  private keep(path: string, contents: string, kept: boolean): void {
+    void this.platform.saveVersion(path, contents, kept).catch(() => undefined);
+  }
+
+  /**
+   * Puts `text` in place of the document's text, as when an earlier version
+   * is restored. It is not saved; what it replaces is kept as a version
+   * first when it was never saved.
+   */
+  async replaceText(text: string): Promise<void> {
+    const doc = this.doc;
+    if (!doc || text === doc.text) return;
+    if (doc.path !== null && isDirty(doc)) {
+      await this.platform.saveVersion(doc.path, serializeDoc(doc), true).catch(() => undefined);
+    }
+    if (this.doc !== doc) return;
+    const conflict = this.conflict;
+    this.show(rewriteDoc(doc, text, doc.savedText), this.onDisk);
+    this.conflict = conflict;
   }
 
   setText(text: string): void {
@@ -456,6 +487,7 @@ export class Workspace {
     doc.path = path;
     doc.savedText = text;
     doc.lossless = true;
+    this.keep(path, contents, false);
     // The user may have opened another document while this one was being written.
     if (this.doc === doc) {
       this.onDisk = contents;

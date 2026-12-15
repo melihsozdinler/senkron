@@ -10,6 +10,7 @@ use std::sync::Mutex;
 
 use senkron_core::access::Access;
 use senkron_core::cloud::CloudFolder;
+use senkron_core::history::{Kind, Version};
 use senkron_core::search::FileMatches;
 use senkron_core::tree::{FileEntry, TreeLimits};
 use tauri::Manager;
@@ -298,6 +299,74 @@ fn cloud_folders(
     Ok(folders)
 }
 
+/// Where earlier versions of documents are kept: in the app's own data folder,
+/// so that the folders of the documents themselves stay as they are.
+struct History(Option<PathBuf>);
+
+impl History {
+    fn store(&self) -> Result<&Path, String> {
+        self.0
+            .as_deref()
+            .ok_or_else(|| "No place to keep versions on this system".to_string())
+    }
+}
+
+fn now_ms() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|elapsed| elapsed.as_millis() as u64)
+        .unwrap_or(0)
+}
+
+/// Keeps the text of a document as a version of it. `kept` is for text that
+/// must not be thinned out: what was found on opening, or what was replaced.
+#[tauri::command(async)]
+fn history_save(
+    path: String,
+    contents: String,
+    kept: bool,
+    granted: tauri::State<Granted>,
+    history: tauri::State<History>,
+) -> Result<bool, String> {
+    granted.check(&path)?;
+    let kind = if kept { Kind::Kept } else { Kind::Saved };
+    senkron_core::history::save(history.store()?, &path, &contents, kind, now_ms())
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command(async)]
+fn history_list(
+    path: String,
+    granted: tauri::State<Granted>,
+    history: tauri::State<History>,
+) -> Result<Vec<Version>, String> {
+    granted.check(&path)?;
+    Ok(senkron_core::history::list(history.store()?, &path))
+}
+
+#[tauri::command(async)]
+fn history_read(
+    path: String,
+    id: u64,
+    granted: tauri::State<Granted>,
+    history: tauri::State<History>,
+) -> Result<String, String> {
+    granted.check(&path)?;
+    senkron_core::history::read(history.store()?, &path, id).map_err(|e| e.to_string())
+}
+
+/// Takes the versions of a document along to its new path.
+#[tauri::command(async)]
+fn history_move(
+    from: String,
+    to: String,
+    granted: tauri::State<Granted>,
+    history: tauri::State<History>,
+) -> Result<(), String> {
+    granted.check(&to)?;
+    senkron_core::history::rename(history.store()?, &from, &to).map_err(|e| e.to_string())
+}
+
 /// Opens the system print dialog for the window, which can also save a PDF.
 #[tauri::command]
 fn print_page(window: tauri::WebviewWindow) -> Result<(), String> {
@@ -351,6 +420,8 @@ pub fn run() {
         .setup(|app| {
             let granted = Granted::load(app.handle());
             app.manage(granted);
+            let versions = app.path().app_data_dir().ok().map(|dir| dir.join("history"));
+            app.manage(History(versions));
             #[cfg(target_os = "macos")]
             install_menu(app)?;
             Ok(())
@@ -374,6 +445,10 @@ pub fn run() {
             save_asset,
             search_folder,
             cloud_folders,
+            history_save,
+            history_list,
+            history_read,
+            history_move,
             print_page
         ])
         .run(tauri::generate_context!())

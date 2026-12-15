@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MemoryPlatform } from './memory';
+import { MemoryPlatform, MAX_VERSIONS } from './memory';
 
 describe('MemoryPlatform', () => {
   it('reads, writes and records writes', async () => {
@@ -269,5 +269,95 @@ describe('MemoryPlatform', () => {
     expect(await platform.requestClose()).toBe(true);
     await platform.onBeforeClose(async () => false);
     expect(await platform.requestClose()).toBe(false);
+  });
+
+  describe('versions', () => {
+    const MINUTE = 60_000;
+    function make() {
+      const clock = { now: 10 * MINUTE };
+      const platform = new MemoryPlatform({}, { now: () => clock.now });
+      const texts = async (path = '/w/a.md') =>
+        Promise.all(
+          (await platform.listVersions(path)).map((version) =>
+            platform.readVersion(path, version.id)
+          )
+        );
+      return { clock, platform, texts };
+    }
+
+    it('keeps versions newest first, with their size', async () => {
+      const { clock, platform, texts } = make();
+      await platform.saveVersion('/w/a.md', 'one', true);
+      clock.now += 10 * MINUTE;
+      await platform.saveVersion('/w/a.md', 'two é', false);
+      expect(await platform.listVersions('/w/a.md')).toEqual([
+        { id: 20 * MINUTE, size: 6 },
+        { id: 10 * MINUTE, size: 3 }
+      ]);
+      expect(await texts()).toEqual(['two é', 'one']);
+      expect(await platform.listVersions('/w/other.md')).toEqual([]);
+    });
+
+    it('does not keep the same text twice in a row', async () => {
+      const { platform, texts } = make();
+      await platform.saveVersion('/w/a.md', 'same', true);
+      await platform.saveVersion('/w/a.md', 'same', false);
+      expect(await texts()).toEqual(['same']);
+    });
+
+    it('counts saves close together as one, and never drops a kept version', async () => {
+      const { clock, platform, texts } = make();
+      await platform.saveVersion('/w/a.md', 'opened', true);
+      for (const text of ['a', 'ab', 'abc']) {
+        clock.now += MINUTE;
+        await platform.saveVersion('/w/a.md', text, false);
+      }
+      expect(await texts()).toEqual(['abc', 'opened']);
+      clock.now += 5 * MINUTE;
+      await platform.saveVersion('/w/a.md', 'abcd', false);
+      await platform.saveVersion('/w/a.md', 'put back', true);
+      await platform.saveVersion('/w/a.md', 'abcde', false);
+      expect(await texts()).toEqual(['abcde', 'put back', 'abcd', 'abc', 'opened']);
+    });
+
+    it('keeps versions in order when the clock goes back, and forgets the oldest', async () => {
+      const { clock, platform, texts } = make();
+      await platform.saveVersion('/w/a.md', 'first', true);
+      clock.now -= MINUTE;
+      await platform.saveVersion('/w/a.md', 'second', true);
+      expect(await texts()).toEqual(['second', 'first']);
+      for (let index = 0; index < MAX_VERSIONS; index++) {
+        await platform.saveVersion('/w/a.md', `v${index}`, true);
+      }
+      const kept = await texts();
+      expect(kept).toHaveLength(MAX_VERSIONS);
+      expect(kept[kept.length - 1]).toBe('v0');
+    });
+
+    it('takes versions along to a new path, joining the ones there', async () => {
+      const { clock, platform, texts } = make();
+      await platform.saveVersion('/w/a.md', 'from a', true);
+      clock.now += MINUTE;
+      await platform.saveVersion('/w/b.md', 'from b', true);
+      await platform.moveVersions('/w/a.md', '/w/b.md');
+      await platform.moveVersions('/w/none.md', '/w/b.md');
+      await platform.moveVersions('/w/b.md', '/w/b.md');
+      expect(await texts('/w/b.md')).toEqual(['from b', 'from a']);
+      expect(await platform.listVersions('/w/a.md')).toEqual([]);
+    });
+
+    it('fails to read a version that is not there', async () => {
+      const { platform } = make();
+      await expect(platform.readVersion('/w/a.md', 1)).rejects.toThrow('/w/a.md: No such version');
+      platform.failNext = 'denied';
+      await expect(platform.listVersions('/w/a.md')).rejects.toThrow('denied');
+    });
+
+    it('stamps versions by the real clock unless told otherwise', async () => {
+      const platform = new MemoryPlatform();
+      const before = Date.now();
+      await platform.saveVersion('/w/a.md', 'now', false);
+      expect((await platform.listVersions('/w/a.md'))[0].id).toBeGreaterThanOrEqual(before);
+    });
   });
 });

@@ -10,6 +10,14 @@ import type { FileEntry } from '$lib/core/tree';
 /** What a save dialog is for; decides the file-type filter it offers. */
 export type FileKind = 'markdown' | 'html' | 'text' | 'docx';
 
+/** An earlier version of a document. */
+export interface DocVersion {
+  /** When it was taken, in milliseconds since 1970; also what names it. */
+  id: number;
+  /** Its size in bytes. */
+  size: number;
+}
+
 export interface Platform {
   readonly kind: 'tauri' | 'memory';
 
@@ -45,6 +53,17 @@ export interface Platform {
    * anything; resolves to the path it ended up at.
    */
   saveAsset(folder: string, name: string, bytes: Uint8Array): Promise<string>;
+  /**
+   * Keeps the stored text of a document as a version of it, outside its
+   * folder. The same text is not kept twice in a row, and versions made by
+   * saves close together count as one, unless `kept` says this one must stay.
+   */
+  saveVersion(path: string, contents: string, kept: boolean): Promise<void>;
+  /** The versions kept of a document, newest first. */
+  listVersions(path: string): Promise<DocVersion[]>;
+  readVersion(path: string, id: number): Promise<string>;
+  /** Takes the versions of a document along to its new path. */
+  moveVersions(from: string, to: string): Promise<void>;
   /** Finds `query` in every Markdown file under `root`. */
   searchFolder(root: string, query: string): Promise<FileMatches[]>;
 
