@@ -1,10 +1,12 @@
+<p align="center"><img src="src-tauri/icons/128x128@2x.png" width="112" height="112" alt="Senkron"></p>
+
 # Senkron
 
 **English** · [Türkçe](#türkçe)
 
 A free, open-source, local-first Markdown editor for the desktop. No accounts, no telemetry, no paid tier.
 
-**Status:** early, but usable for writing. There are no ready-made installers yet; build it from source (see [Develop](#develop)). Import is planned (see the [roadmap](#roadmap)).
+**Status:** early, but usable for writing. Preview builds for Apple Silicon Macs are on the [releases page](https://github.com/melihsozdinler/senkron/releases); on other systems build it from source (see [Develop](#develop)). Import is planned (see the [roadmap](#roadmap)).
 
 ## Features
 
@@ -15,6 +17,8 @@ A free, open-source, local-first Markdown editor for the desktop. No accounts, n
 - **Editing helpers.** Paste an address over selected text to make a link, press `Tab` to nest list items, brackets close themselves, and bold, italic and link have shortcuts (`Cmd/Ctrl+B`, `I`, `K`).
 - **Images.** Paste or drop an image and it is stored in an `assets` folder next to the document.
 - **Image tools.** Hover over an image in the document and press "Edit image" to crop it (drag the frame or type numbers), resize it, convert it between PNG, JPEG and WebP, and lower the quality to make the file smaller; the new size is shown before you save. The result is saved as a copy next to the original and the document is pointed at it, so the original file is never changed and one undo brings it back. Location and camera details are not carried over into the copy.
+- **Tables.** Inside a table, `Tab` and `Shift+Tab` move from cell to cell and line the columns up, and `Enter` goes down a row, adding one under the last. A row of buttons above the table adds and removes rows and columns and aligns the column the cursor is in. `Cmd/Ctrl+Alt+T` starts a new table.
+- **Spelling.** The system's spelling checker underlines words it does not know, in the languages the system is set up for. It can be turned off in the view menu.
 - **Find and replace**, with matches inside hidden markup revealed.
 - **Focus mode and typewriter mode** for long writing sessions.
 - **Word and character count** in the status bar.
@@ -23,7 +27,10 @@ A free, open-source, local-first Markdown editor for the desktop. No accounts, n
 
 - **Start page** with suggested and recent documents. Suggestions are ranked on this computer from your own history: how often and how lately a document was opened, what you usually open after the current one, and whether it is in the open workspace. Nothing is sent anywhere.
 - **Workspaces.** Every folder you open is remembered with the document it was last showing. Switch between them from the sidebar, or create a new workspace folder and start writing in it.
-- **File browser** in the sidebar, drawn as a tree with a filter box: folders open and close with a click, and files sit under their folder. Create documents and folders, rename them, or move them to the trash: from the button on each row, a right click, or `F2` to rename. A name that is taken is never replaced, the open document follows a rename, and what you remove goes to the system trash, where it can be restored.
+- **File browser** in the sidebar, drawn as a tree with a filter box: folders open and close with a click, and files sit under their folder. Create documents and folders, rename them, move them to another folder (drag a row onto a folder, or use "Move to…"), or move them to the trash: from the button on each row, a right click, or `F2` to rename. A name that is taken is never replaced, the open document follows a rename, and what you remove goes to the system trash, where it can be restored.
+- **Links follow the files.** When a document, picture or folder is renamed or moved, the links and images that lead to it are rewritten in every document of the folder, and a moved document's own links are counted from its new place.
+- **Links between documents.** Type `[[` and pick a document: `[[Plan]]`, `[[Plan#Heading]]` or `[[Plan|shown text]]`. `Cmd/Ctrl`+click follows a link, to another document or to a heading, and starts the document when there is none by that name. Under the outline, **Linked from** lists the documents that link to the open one.
+- **Tags.** A `#tag` in the text is marked, offered again while you type, and listed above the files with the number of its documents; pressing one narrows the file list to them. A tag covers the ones under it, so `#work` also finds `#work/alpha`.
 - **Quick open** (`Cmd/Ctrl+P`): jump to any file in the folder by typing a few letters.
 - **Search across the folder** (`Cmd/Ctrl+Shift+F`), case-insensitive, including Turkish letters (`İ`/`ı`).
 - **Outline** of the document's headings that follows the cursor.
@@ -36,6 +43,7 @@ A free, open-source, local-first Markdown editor for the desktop. No accounts, n
 - **iCloud Drive, Google Drive, Dropbox and OneDrive folders** are found on the computer and offered on the start page. Senkron opens the folder the storage app keeps in sync; it never signs in to an account or talks to a cloud service.
 - **Changes from other devices.** When a sync replaces the open file, it is reloaded as the window comes back. If you have unsaved text, nothing is replaced, and saving asks first.
 - **Auto-save** (off by default). It never overwrites a file that changed on disk.
+- **Version history.** A version of a document is kept when it is opened and when it is saved, up to 60 of them, with saves less than five minutes apart counted as one. "Version history…" in the menu lists them; pick one to compare it with the current text and, if you want, restore it. Versions are kept in the app's own data folder on this computer, not beside the document, and follow a document that is renamed or moved in the app.
 
 ### Export and copy
 
@@ -73,13 +81,20 @@ A free, open-source, local-first Markdown editor for the desktop. No accounts, n
 | `Cmd/Ctrl+E` | Switch between live preview and source |
 | `Cmd/Ctrl+D` | Compare |
 | `Cmd/Ctrl+B` / `I` / `K` | Bold / italic / link |
+| `Cmd/Ctrl+Alt+T` | Start a table |
+| `Tab` / `Shift+Tab` / `Enter` in a table | Next cell / previous cell / next row |
+| `Cmd/Ctrl`+click | Follow a link, a `[[document link]]` or a `#tag` |
 | `Cmd/Ctrl +` / `-` / `0` | Zoom in / out / reset |
 | `Cmd/Ctrl+\` | Show or hide the sidebar |
 | `F2` | Rename the file or folder that has the focus in the sidebar |
 
 ### Known limits
 
-- The file browser renames in place; it cannot move a file to another folder. Links and images in other documents are not updated when a file or folder is renamed.
+- Links are rewritten only for renames and moves made in the app, and only in the documents of the open folder. The open document is loaded again when its links are rewritten, which empties its undo history. Links by reference to a definition elsewhere and absolute paths are left as they are.
+- `[[Document links]]` and `#tags` are written to exports as plain text. The list of tags and of linking documents is read when a folder is opened and after each save here; changes another program makes meanwhile show up the next time the folder is opened. Folders with more than 3000 documents are not read through.
+- Table editing works on tables that start their lines, not on ones inside a quote or a list, and it rewrites the whole table with its columns lined up. Columns line up by character count, so text in scripts with wide characters may look uneven.
+- Spelling is checked by the system's web view: the languages and the suggestions are the system's, and they could not be tested here on Windows or Linux.
+- Version history is local to this computer and is not synced. Versions of a document that was renamed or moved outside the app stay under its old name, and versions of a removed document are not deleted. Documents larger than 4 MB are not copied.
 - The file browser lists Markdown files, and folders that hold some or hold nothing at all. A new folder disappears from the list once it holds only other kinds of files.
 - The image tools work on PNG, JPEG, WebP, BMP and AVIF files stored on the computer; not on SVG, GIF, web images or images written into the document as data. WebP can only be written where the system's web view can encode it, which the macOS one currently cannot, so there the choice is PNG or JPEG. The original image stays in the folder after editing; nothing removes it for you.
 - In a Word export, formulas are kept as their TeX source and Mermaid diagrams as their code; neither is drawn. Footnotes are listed at the end instead of at the foot of the page. Pictures on the web, and SVG, WebP and AVIF pictures, are not embedded: their description is written in their place. Code is not coloured.
@@ -95,7 +110,7 @@ A free, open-source, local-first Markdown editor for the desktop. No accounts, n
 
 Masaüstü için ücretsiz, açık kaynaklı, dosyalarınızı kendi bilgisayarınızda tutan bir Markdown editörü. Hesap yok, veri toplama yok, ücretli sürüm yok.
 
-**Durum:** erken aşamada, ama yazı yazmak için kullanılabilir. Henüz hazır kurulum paketi yok; kaynaktan derlemeniz gerekir ([Develop](#develop) bölümüne bakın). İçe aktarma planlanıyor ([yol haritası](#roadmap)).
+**Durum:** erken aşamada, ama yazı yazmak için kullanılabilir. Apple Silicon Mac'ler için ön sürümler [sürümler sayfasında](https://github.com/melihsozdinler/senkron/releases); diğer sistemlerde kaynaktan derlemeniz gerekir ([Develop](#develop) bölümüne bakın). İçe aktarma planlanıyor ([yol haritası](#roadmap)).
 
 ### Yazma
 
@@ -104,6 +119,8 @@ Masaüstü için ücretsiz, açık kaynaklı, dosyalarınızı kendi bilgisayar�
 - **Düzenleme yardımcıları.** Seçili metnin üzerine bir adres yapıştırınca bağlantı olur, `Tab` liste maddesini içeri alır, parantezler kendiliğinden kapanır; kalın, italik ve bağlantı için kısayollar vardır (`Cmd/Ctrl+B`, `I`, `K`).
 - **Görseller.** Yapıştırdığınız ya da sürükleyip bıraktığınız görsel, belgenin yanındaki `assets` klasörüne kaydedilir.
 - **Görsel araçları.** Belgedeki bir görselin üzerine gelip "Görseli düzenle"ye basın: kırpın (çerçeveyi sürükleyerek ya da sayı yazarak), yeniden boyutlandırın, PNG, JPEG ve WebP arasında dönüştürün, dosyayı küçültmek için kaliteyi düşürün; yeni boyut kaydetmeden önce gösterilir. Sonuç, özgün dosyanın yanına kopya olarak kaydedilir ve belge ona yönlendirilir; özgün dosya hiç değişmez ve tek bir geri al onu geri getirir. Konum ve kamera bilgileri kopyaya taşınmaz.
+- **Tablolar.** Tablonun içinde `Tab` ve `Shift+Tab` hücreden hücreye geçer ve sütunları hizalar; `Enter` bir alt satıra iner, son satırın altında yenisini açar. Tablonun üstündeki düğmeler satır ve sütun ekler, siler ve imlecin bulunduğu sütunu hizalar. `Cmd/Ctrl+Alt+T` yeni bir tablo başlatır.
+- **Yazım denetimi.** Sistemin yazım denetleyicisi, tanımadığı sözcüklerin altını sistemde kurulu dillerde çizer. Görünüm menüsünden kapatılabilir.
 - **Bul ve değiştir.** Gizlenmiş işaretlemenin içindeki eşleşmeler de gösterilir.
 - **Odak modu ve daktilo modu**, uzun yazı oturumları için.
 - **Sözcük ve karakter sayısı** durum çubuğunda.
@@ -112,7 +129,10 @@ Masaüstü için ücretsiz, açık kaynaklı, dosyalarınızı kendi bilgisayar�
 
 - **Başlangıç sayfası**, önerilen ve son açılan belgelerle. Öneriler bu bilgisayarda, kendi geçmişinizden sıralanır: belgenin ne sıklıkla ve ne kadar yakın zamanda açıldığı, şu anki belgeden sonra genellikle hangisini açtığınız ve açık çalışma alanında olup olmadığı. Hiçbir şey dışarı gönderilmez.
 - **Çalışma alanları.** Açtığınız her klasör, en son gösterdiği belgeyle birlikte hatırlanır. Kenar çubuğundan aralarında geçiş yapabilir ya da yeni bir çalışma alanı klasörü oluşturup yazmaya başlayabilirsiniz.
-- **Dosya gezgini** kenar çubuğunda, süzme kutusuyla ve ağaç görünümünde: klasörler tıklayınca açılıp kapanır, dosyalar klasörlerinin altında durur. Belge ve klasör oluşturun, yeniden adlandırın ya da çöp kutusuna taşıyın: her satırdaki düğmeden, sağ tıklamayla ya da yeniden adlandırmak için `F2` ile. Kullanılan bir adın üzerine asla yazılmaz, açık belge yeni adını izler ve kaldırdığınız şey sistemin çöp kutusuna gider; oradan geri alınabilir.
+- **Dosya gezgini** kenar çubuğunda, süzme kutusuyla ve ağaç görünümünde: klasörler tıklayınca açılıp kapanır, dosyalar klasörlerinin altında durur. Belge ve klasör oluşturun, yeniden adlandırın, başka bir klasöre taşıyın (satırı bir klasörün üzerine sürükleyin ya da "Taşı…" seçeneğini kullanın) ya da çöp kutusuna taşıyın: her satırdaki düğmeden, sağ tıklamayla ya da yeniden adlandırmak için `F2` ile. Kullanılan bir adın üzerine asla yazılmaz, açık belge yeni adını izler ve kaldırdığınız şey sistemin çöp kutusuna gider; oradan geri alınabilir.
+- **Bağlantılar dosyaları izler.** Bir belge, görsel ya da klasör yeniden adlandırıldığında veya taşındığında, ona giden bağlantılar ve görseller klasördeki bütün belgelerde yeniden yazılır; taşınan belgenin kendi bağlantıları da yeni yerine göre düzeltilir.
+- **Belgeler arası bağlantı.** `[[` yazıp bir belge seçin: `[[Plan]]`, `[[Plan#Başlık]]` ya da `[[Plan|görünen metin]]`. `Cmd/Ctrl`+tıklama bağlantıyı izler: başka bir belgeye ya da bir başlığa gider, o adda belge yoksa belgeyi başlatır. Taslağın altındaki **Bağlananlar** listesi, açık belgeye bağlantı veren belgeleri gösterir.
+- **Etiketler.** Metindeki `#etiket` işaretlenir, yazarken yeniden önerilir ve dosyaların üstünde belge sayısıyla listelenir; birine basmak dosya listesini o belgelere daraltır. Bir etiket altındakileri de kapsar: `#iş`, `#iş/alfa` etiketini de bulur.
 - **Hızlı aç** (`Cmd/Ctrl+P`): birkaç harf yazarak klasördeki herhangi bir dosyaya atlayın.
 - **Klasörde arama** (`Cmd/Ctrl+Shift+F`): büyük/küçük harf ayırmaz, Türkçe harfleri (`İ`/`ı`) doğru eşler.
 - **Belge taslağı**: başlıkların listesi imleci izler.
@@ -125,6 +145,7 @@ Masaüstü için ücretsiz, açık kaynaklı, dosyalarınızı kendi bilgisayar�
 - **iCloud Drive, Google Drive, Dropbox ve OneDrive klasörleri** bilgisayarda bulunur ve başlangıç sayfasında sunulur. Senkron, depolama uygulamasının eşitlediği klasörü açar; hiçbir hesaba giriş yapmaz, hiçbir bulut servisiyle konuşmaz.
 - **Başka cihazlardan gelen değişiklikler.** Eşitleme açık dosyayı değiştirdiğinde, pencereye döndüğünüzde dosya yeniden yüklenir. Kaydedilmemiş metniniz varsa hiçbir şey değiştirilmez ve kaydetmeden önce size sorulur.
 - **Otomatik kaydetme** (varsayılan olarak kapalı). Diskte değişmiş bir dosyanın üzerine asla yazmaz.
+- **Sürüm geçmişi.** Belge açıldığında ve kaydedildiğinde bir sürümü saklanır; en çok 60 sürüm tutulur ve beş dakikadan kısa aralıklı kayıtlar tek sürüm sayılır. Menüdeki "Sürüm geçmişi…" bunları listeler; birini seçip şimdiki metinle karşılaştırabilir, isterseniz geri yükleyebilirsiniz. Sürümler belgenin yanında değil, bu bilgisayarda uygulamanın kendi veri klasöründe tutulur ve uygulama içinde yeniden adlandırılan ya da taşınan belgeyi izler.
 
 ### Dışa aktarma ve kopyalama
 
@@ -162,13 +183,20 @@ macOS'te `Cmd`, Windows ve Linux'ta `Ctrl`.
 | `Cmd/Ctrl+E` | Canlı önizleme ile kaynak arasında geç |
 | `Cmd/Ctrl+D` | Karşılaştır |
 | `Cmd/Ctrl+B` / `I` / `K` | Kalın / italik / bağlantı |
+| `Cmd/Ctrl+Alt+T` | Tablo başlat |
+| Tabloda `Tab` / `Shift+Tab` / `Enter` | Sonraki hücre / önceki hücre / sonraki satır |
+| `Cmd/Ctrl`+tıklama | Bağlantıyı, `[[belge bağlantısını]]` ya da `#etiketi` izle |
 | `Cmd/Ctrl +` / `-` / `0` | Yakınlaştır / uzaklaştır / sıfırla |
 | `Cmd/Ctrl+\` | Kenar çubuğunu göster ya da gizle |
 | `F2` | Kenar çubuğunda odaktaki dosyayı ya da klasörü yeniden adlandır |
 
 ### Bilinen sınırlar
 
-- Dosya gezgini yerinde yeniden adlandırır; bir dosyayı başka klasöre taşıyamaz. Bir dosya ya da klasör yeniden adlandırıldığında başka belgelerdeki bağlantılar ve görseller güncellenmez.
+- Bağlantılar yalnızca uygulama içinde yapılan yeniden adlandırma ve taşımalarda, yalnızca açık klasördeki belgelerde yeniden yazılır. Açık belgenin bağlantıları yeniden yazıldığında belge yeniden yüklenir; bu, geri alma geçmişini boşaltır. Başka yerdeki bir tanıma başvuran bağlantılara ve mutlak yollara dokunulmaz.
+- `[[Belge bağlantıları]]` ve `#etiketler` dışa aktarıma düz metin olarak yazılır. Etiket ve bağlanan belge listeleri, klasör açıldığında ve buradaki her kayıttan sonra okunur; bu arada başka bir programın yaptığı değişiklikler klasör yeniden açıldığında görünür. 3000'den fazla belge içeren klasörlerin tamamı okunmaz.
+- Tablo düzenleme, satır başından başlayan tablolarda çalışır; alıntı ya da liste içindekilerde çalışmaz ve tabloyu sütunları hizalanmış olarak baştan yazar. Sütunlar karakter sayısına göre hizalanır; geniş karakterli yazılarda hizalama düzensiz görünebilir.
+- Yazım denetimini sistemin web görünümü yapar: diller ve öneriler sistemindir; Windows ve Linux'ta burada denenemedi.
+- Sürüm geçmişi bu bilgisayara özeldir ve eşitlenmez. Uygulama dışında yeniden adlandırılan ya da taşınan bir belgenin sürümleri eski adının altında kalır; silinen bir belgenin sürümleri silinmez. 4 MB'den büyük belgeler kopyalanmaz.
 - Dosya gezgini Markdown dosyalarını ve içinde Markdown olan ya da hiçbir şey olmayan klasörleri listeler. Yeni bir klasör, içinde yalnızca başka türde dosyalar kalınca listeden kaybolur.
 - Görsel araçları bilgisayarda duran PNG, JPEG, WebP, BMP ve AVIF dosyalarında çalışır; SVG, GIF, web görselleri ve belgenin içine veri olarak yazılmış görsellerde çalışmaz. WebP yalnızca sistemin web görünümü kodlayabiliyorsa yazılabilir; macOS'teki şu an kodlayamıyor, orada seçenek PNG ya da JPEG'dir. Düzenlemeden sonra özgün görsel klasörde kalır; onu sizin yerinize hiçbir şey silmez.
 - Word dışa aktarımında formüller TeX kaynağı, Mermaid diyagramları kod olarak kalır; ikisi de çizilmez. Dipnotlar sayfa altında değil, belgenin sonunda listelenir. Web'deki görseller ile SVG, WebP ve AVIF görselleri gömülmez; yerlerine açıklamaları yazılır. Kod renklendirilmez.
@@ -227,6 +255,10 @@ Adding a feature means: put the logic in `core` (TypeScript) or `senkron-core` (
 Senkron never rewrites your Markdown. The editor works on the text as written; on save, the original line endings (LF or CRLF) and byte-order mark are restored, and the file is replaced atomically. A property test in `src/lib/core/text-format.test.ts` checks the round trip.
 
 Notes and comments follow the same rule by living outside the document, in `<name>.notes.json` beside it. Each comment stores the place of its text together with the words and what surrounds them (`src/lib/core/notes.ts`), so it is found again after the document changed; while the document is open, the editor carries the marks through every edit (`src/lib/editor/notes.ts`).
+
+### Links, tags and history
+
+`src/lib/core/links.ts` finds every link, image and `[[document link]]` with the Markdown parser and rewrites only the addresses that must change after a move (`relink`), so the rest of each file stays byte for byte as it was. `src/lib/core/catalog.ts` reads what each document links to and how it is tagged; `src/lib/state/catalog.svelte.ts` keeps that for the open folder. `[[links]]` and `#tags` are part of the grammar (`src/lib/core/markdown/syntax.ts`), which is how code is left alone. Versions of documents are kept by `src-tauri/crates/senkron-core/src/history.rs` under the app's data folder, one folder per document path.
 
 ### Live preview
 
