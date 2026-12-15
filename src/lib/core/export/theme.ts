@@ -50,6 +50,11 @@ export const DOCUMENT_CSS = `
 .senkron-doc th { background: var(--doc-soft); font-weight: 600; }
 .senkron-doc figure.diagram { text-align: center; break-inside: avoid; }
 .senkron-doc math[display="block"] { margin: 1em 0; overflow-x: auto; }
+.senkron-doc mark.note { background: #fff1b8; color: inherit; border-bottom: 2px solid #e8b100; }
+.senkron-doc .note-ref { font-size: 0.75em; margin-inline-start: 0.15em; }
+.senkron-doc .note-ref a { text-decoration: none; }
+.senkron-doc .notes { margin-top: 2.5em; padding-top: 0.5em; border-top: 1px solid var(--doc-border, #d9d9d9); font-size: 0.92em; }
+.senkron-doc .notes q { font-style: italic; color: var(--doc-muted); }
 .senkron-doc .footnotes { margin-top: 2.5em; font-size: 0.9em; color: var(--doc-muted); }
 .senkron-doc .sr-only {
   position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0);

@@ -233,3 +233,45 @@ describe('web images', () => {
     expect(html).toContain('src="data:image/png;base64,AAAA"');
   });
 });
+
+describe('notes in a rendered document', () => {
+  const markdown = '# Title\n\nHello brave new world.\n\nSee [[Plan|the plan]].\n';
+  const from = markdown.indexOf('brave');
+  const notes = {
+    title: 'Notes',
+    notes: [
+      { text: 'General <b>note</b>\nsecond line', quote: null, range: null },
+      { text: 'Why brave?', quote: 'brave new', range: { from, to: from + 9 } },
+      { text: 'Lost', quote: 'gone  words', range: null }
+    ]
+  };
+
+  it('marks the commented text and lists the notes at the end', async () => {
+    const { html, title } = await renderDocument(markdown, 'x', { notes });
+    expect(title).toBe('Title');
+    expect(html).toContain(
+      'Hello <mark class="note">brave new</mark><sup class="note-ref"><a href="#note-1">1</a></sup> world.'
+    );
+    expect(html).toContain('<section class="notes"><h2>Notes</h2>');
+    expect(html).toContain('<ol><li id="note-1" value="1"><q>brave new</q> Why brave?</li></ol>');
+    expect(html).toContain(
+      '<ul><li>General &#x3C;b>note&#x3C;/b><br>second line</li><li><q>gone words</q> Lost</li></ul>'
+    );
+  });
+
+  it('adds nothing without notes, and no list when there are none', async () => {
+    expect((await renderDocument(markdown, 'x')).html).not.toContain('class="note');
+    const empty = await renderDocument(markdown, 'x', { notes: { title: 'Notes', notes: [] } });
+    expect(empty.html).not.toContain('<section');
+  });
+
+  it('does not take the heading of the notes for the title', async () => {
+    const { title } = await renderDocument('plain text', 'fallback', { notes });
+    expect(title).toBe('fallback');
+  });
+
+  it('writes document links as their words', async () => {
+    expect((await renderDocument(markdown, 'x')).html).toContain('<p>See the plan.</p>');
+    expect(await renderText(markdown)).toContain('See the plan.');
+  });
+});

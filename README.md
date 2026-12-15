@@ -47,7 +47,7 @@ A free, open-source, local-first Markdown editor for the desktop. No accounts, n
 
 ### Export and copy
 
-- **Export** to a single self-contained HTML file, to a Word document (.docx), to PDF through the print dialog, or to plain text.
+- **Export** to a single self-contained HTML file, to a Word document (.docx), to PDF through the print dialog, or to plain text. When the document has notes, the export menu offers **Include notes and comments**: in a Word file a comment becomes a real Word comment on its text; in HTML, PDF and rich text the commented text is marked and numbered, and the notes are listed at the end.
 - **Word documents** keep the structure: headings use Word's own heading styles, lists are real lists, tables are tables, links work, and pictures stored beside the document are put inside the file.
 - **Copy** the Markdown source, or the formatted text as rich text for pasting into mail and word processors.
 
@@ -91,14 +91,14 @@ A free, open-source, local-first Markdown editor for the desktop. No accounts, n
 ### Known limits
 
 - Links are rewritten only for renames and moves made in the app, and only in the documents of the open folder. The open document is loaded again when its links are rewritten, which empties its undo history. Links by reference to a definition elsewhere and absolute paths are left as they are.
-- `[[Document links]]` and `#tags` are written to exports as plain text. The list of tags and of linking documents is read when a folder is opened and after each save here; changes another program makes meanwhile show up the next time the folder is opened. Folders with more than 3000 documents are not read through.
+- In an export a `[[document link]]` is written as its words, not as a link, and `#tags` stay as they are. The list of tags and of linking documents is read when a folder is opened and after each save here; changes another program makes meanwhile show up the next time the folder is opened. Folders with more than 3000 documents are not read through.
 - Table editing works on tables that start their lines, not on ones inside a quote or a list, and it rewrites the whole table with its columns lined up. Columns line up by character count, so text in scripts with wide characters may look uneven.
 - Spelling is checked by the system's web view: the languages and the suggestions are the system's, and they could not be tested here on Windows or Linux.
 - Version history is local to this computer and is not synced. Versions of a document that was renamed or moved outside the app stay under its old name, and versions of a removed document are not deleted. Documents larger than 4 MB are not copied.
 - The file browser lists Markdown files, and folders that hold some or hold nothing at all. A new folder disappears from the list once it holds only other kinds of files.
 - The image tools work on PNG, JPEG, WebP, BMP and AVIF files stored on the computer; not on SVG, GIF, web images or images written into the document as data. WebP can only be written where the system's web view can encode it, which the macOS one currently cannot, so there the choice is PNG or JPEG. The original image stays in the folder after editing; nothing removes it for you.
 - In a Word export, formulas are kept as their TeX source and Mermaid diagrams as their code; neither is drawn. Footnotes are listed at the end instead of at the foot of the page. Pictures on the web, and SVG, WebP and AVIF pictures, are not embedded: their description is written in their place. Code is not coloured.
-- Notes and comments are not part of an export or a print. A comment finds its text again by its words, so when the commented words themselves are rewritten in another program the comment is kept but no longer marked. If the notes file is changed by another program while the document is open, the next change to a note here replaces it. A notes file this version cannot read is left alone and notes are switched off for that document.
+- Notes go into an export only when that is turned on, and never into plain text. A comment on a code block, a formula or a diagram cannot be marked there and is listed with the notes at the end; a comment on text written with escapes marks the whole stretch of text around it. Word comments carry "Senkron" as their author. How Word shows them could not be checked here: there is no Word on this computer. A comment finds its text again by its words, so when the commented words themselves are rewritten in another program the comment is kept but no longer marked. If the notes file is changed by another program while the document is open, the next change to a note here replaces it. A notes file this version cannot read is left alone and notes are switched off for that document.
 - Documents larger than about 1 MB are previewed only in part; source mode shows all of them.
 - The rendered comparison works block by block, not word by word.
 - Opening a single file gives the app access to that file's whole folder.
@@ -149,7 +149,7 @@ Masaüstü için ücretsiz, açık kaynaklı, dosyalarınızı kendi bilgisayar�
 
 ### Dışa aktarma ve kopyalama
 
-- **Dışa aktarma**: kendi kendine yeten tek bir HTML dosyasına, Word belgesine (.docx), yazdırma penceresi üzerinden PDF'e ya da düz metne.
+- **Dışa aktarma**: kendi kendine yeten tek bir HTML dosyasına, Word belgesine (.docx), yazdırma penceresi üzerinden PDF'e ya da düz metne. Belgenin notları varsa dışa aktarma menüsünde **Notları ve yorumları dahil et** seçeneği çıkar: Word dosyasında yorum, metninin üzerinde gerçek bir Word yorumu olur; HTML, PDF ve zengin metinde yorum yapılan metin işaretlenip numaralanır ve notlar sonda listelenir.
 - **Word belgeleri** yapıyı korur: başlıklar Word'ün kendi başlık stillerini kullanır, listeler gerçek listedir, tablolar tablodur, bağlantılar çalışır ve belgenin yanında duran görseller dosyanın içine konur.
 - **Kopyalama**: Markdown kaynağını ya da biçimlendirilmiş metni (e-postaya ve kelime işlemcilere yapıştırmak için zengin metin olarak).
 
@@ -193,14 +193,14 @@ macOS'te `Cmd`, Windows ve Linux'ta `Ctrl`.
 ### Bilinen sınırlar
 
 - Bağlantılar yalnızca uygulama içinde yapılan yeniden adlandırma ve taşımalarda, yalnızca açık klasördeki belgelerde yeniden yazılır. Açık belgenin bağlantıları yeniden yazıldığında belge yeniden yüklenir; bu, geri alma geçmişini boşaltır. Başka yerdeki bir tanıma başvuran bağlantılara ve mutlak yollara dokunulmaz.
-- `[[Belge bağlantıları]]` ve `#etiketler` dışa aktarıma düz metin olarak yazılır. Etiket ve bağlanan belge listeleri, klasör açıldığında ve buradaki her kayıttan sonra okunur; bu arada başka bir programın yaptığı değişiklikler klasör yeniden açıldığında görünür. 3000'den fazla belge içeren klasörlerin tamamı okunmaz.
+- Dışa aktarımda `[[belge bağlantısı]]` bağlantı olarak değil, sözcükleri olarak yazılır; `#etiketler` olduğu gibi kalır. Etiket ve bağlanan belge listeleri, klasör açıldığında ve buradaki her kayıttan sonra okunur; bu arada başka bir programın yaptığı değişiklikler klasör yeniden açıldığında görünür. 3000'den fazla belge içeren klasörlerin tamamı okunmaz.
 - Tablo düzenleme, satır başından başlayan tablolarda çalışır; alıntı ya da liste içindekilerde çalışmaz ve tabloyu sütunları hizalanmış olarak baştan yazar. Sütunlar karakter sayısına göre hizalanır; geniş karakterli yazılarda hizalama düzensiz görünebilir.
 - Yazım denetimini sistemin web görünümü yapar: diller ve öneriler sistemindir; Windows ve Linux'ta burada denenemedi.
 - Sürüm geçmişi bu bilgisayara özeldir ve eşitlenmez. Uygulama dışında yeniden adlandırılan ya da taşınan bir belgenin sürümleri eski adının altında kalır; silinen bir belgenin sürümleri silinmez. 4 MB'den büyük belgeler kopyalanmaz.
 - Dosya gezgini Markdown dosyalarını ve içinde Markdown olan ya da hiçbir şey olmayan klasörleri listeler. Yeni bir klasör, içinde yalnızca başka türde dosyalar kalınca listeden kaybolur.
 - Görsel araçları bilgisayarda duran PNG, JPEG, WebP, BMP ve AVIF dosyalarında çalışır; SVG, GIF, web görselleri ve belgenin içine veri olarak yazılmış görsellerde çalışmaz. WebP yalnızca sistemin web görünümü kodlayabiliyorsa yazılabilir; macOS'teki şu an kodlayamıyor, orada seçenek PNG ya da JPEG'dir. Düzenlemeden sonra özgün görsel klasörde kalır; onu sizin yerinize hiçbir şey silmez.
 - Word dışa aktarımında formüller TeX kaynağı, Mermaid diyagramları kod olarak kalır; ikisi de çizilmez. Dipnotlar sayfa altında değil, belgenin sonunda listelenir. Web'deki görseller ile SVG, WebP ve AVIF görselleri gömülmez; yerlerine açıklamaları yazılır. Kod renklendirilmez.
-- Notlar ve yorumlar dışa aktarıma ve yazdırmaya dahil değildir. Bir yorum metnini sözcüklerinden yeniden bulur; yorum yapılan sözcüklerin kendisi başka bir programda değiştirilirse yorum korunur ama artık işaretlenmez. Belge açıkken not dosyası başka bir programca değiştirilirse, buradaki bir sonraki not değişikliği onun yerine yazılır. Bu sürümün okuyamadığı bir not dosyasına dokunulmaz ve o belge için notlar kapatılır.
+- Notlar dışa aktarıma yalnızca seçenek açıkken girer; düz metne hiç girmez. Kod bloğu, formül ya da diyagram üzerindeki yorum orada işaretlenemez ve sondaki notlarla listelenir; kaçış karakteriyle yazılmış metindeki yorum, çevresindeki metin parçasının tümünü işaretler. Word yorumlarının yazarı "Senkron" olarak görünür. Word'ün bunları nasıl gösterdiği burada denetlenemedi: bu bilgisayarda Word yok. Bir yorum metnini sözcüklerinden yeniden bulur; yorum yapılan sözcüklerin kendisi başka bir programda değiştirilirse yorum korunur ama artık işaretlenmez. Belge açıkken not dosyası başka bir programca değiştirilirse, buradaki bir sonraki not değişikliği onun yerine yazılır. Bu sürümün okuyamadığı bir not dosyasına dokunulmaz ve o belge için notlar kapatılır.
 - Yaklaşık 1 MB'den büyük belgelerin önizlemesi kısmen yapılır; kaynak modu tamamını gösterir.
 - Görüntülenmiş karşılaştırma sözcük sözcük değil, blok blok çalışır.
 - Tek bir dosyayı açmak, uygulamaya o dosyanın bütün klasörüne erişim verir.

@@ -1,5 +1,6 @@
 import { docName, type Doc } from '$lib/core/document';
 import { imageMimeType, toDataUri } from '$lib/core/export/assets';
+import type { ExportNotes } from '$lib/core/export/notes';
 import type { RenderedDocument, RenderOptions } from '$lib/core/export/render';
 import { resolveImageSource } from '$lib/core/images';
 import { basename, dirname } from '$lib/core/paths';
@@ -22,9 +23,14 @@ export function exportName(doc: Doc, extension: string): string {
 }
 
 /** Renders the document with local images embedded and diagrams drawn. */
-export async function renderForExport(doc: Doc, context: ExportContext): Promise<RenderedDocument> {
+export async function renderForExport(
+  doc: Doc,
+  context: ExportContext,
+  notes?: ExportNotes
+): Promise<RenderedDocument> {
   const { renderDocument } = await loadRenderer();
-  return renderDocument(doc.text, exportName(doc, '').slice(0, -1), renderOptions(doc, context));
+  const options = { ...renderOptions(doc, context), notes };
+  return renderDocument(doc.text, exportName(doc, '').slice(0, -1), options);
 }
 
 function renderOptions(doc: Doc, context: ExportContext): RenderOptions {
@@ -68,12 +74,20 @@ async function saveAs(
   return t('export.saved', { name: basename(path) });
 }
 
-/** Each export resolves to a message for the user, or null when cancelled. */
+/**
+ * Each export resolves to a message for the user, or null when cancelled.
+ * With `notes`, the notes and comments of the document go into it; plain
+ * text never carries them.
+ */
 
-export function exportHtml(doc: Doc, context: ExportContext): Promise<string | null> {
+export function exportHtml(
+  doc: Doc,
+  context: ExportContext,
+  notes?: ExportNotes
+): Promise<string | null> {
   return saveAs(doc, context, 'html', 'html', async () => {
     const { wrapHtml } = await loadRenderer();
-    return wrapHtml(await renderForExport(doc, context));
+    return wrapHtml(await renderForExport(doc, context, notes));
   });
 }
 
@@ -98,11 +112,16 @@ function dataUriBytes(url: string): Uint8Array | null {
  * A Word document. Pictures stored beside the document are put inside the
  * file; those on the web are not fetched and appear as their description.
  */
-export function exportDocx(doc: Doc, context: ExportContext): Promise<string | null> {
+export function exportDocx(
+  doc: Doc,
+  context: ExportContext,
+  notes?: ExportNotes
+): Promise<string | null> {
   return saveAs(doc, context, 'docx', 'docx', async () => {
     const { renderDocx } = await loadDocx();
     return renderDocx(doc.text, {
       title: exportName(doc, '').slice(0, -1),
+      notes,
       async loadImage(target) {
         const source = resolveImageSource(target, doc.path);
         if (source.kind === 'file') return context.platform.readBinaryFile(source.path);
@@ -112,9 +131,13 @@ export function exportDocx(doc: Doc, context: ExportContext): Promise<string | n
   });
 }
 
-export async function copyRichText(doc: Doc, context: ExportContext): Promise<string | null> {
+export async function copyRichText(
+  doc: Doc,
+  context: ExportContext,
+  notes?: ExportNotes
+): Promise<string | null> {
   const { renderText } = await loadRenderer();
-  const rendered = await renderForExport(doc, context);
+  const rendered = await renderForExport(doc, context, notes);
   await context.platform.copyRich(rendered.html, await renderText(doc.text));
   return t('export.copied');
 }
@@ -126,9 +149,10 @@ export async function copyRichText(doc: Doc, context: ExportContext): Promise<st
 export async function printDocument(
   doc: Doc,
   context: ExportContext,
-  mount: (html: string) => Promise<void>
+  mount: (html: string) => Promise<void>,
+  notes?: ExportNotes
 ): Promise<string | null> {
-  await mount((await renderForExport(doc, context)).html);
+  await mount((await renderForExport(doc, context, notes)).html);
   await context.platform.print();
   return null;
 }

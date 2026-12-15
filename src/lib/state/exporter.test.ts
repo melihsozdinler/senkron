@@ -184,3 +184,38 @@ describe('exportDocx', () => {
     await expect(exportDocx(doc, context)).rejects.toThrow('disk full');
   });
 });
+
+describe('notes in exports', () => {
+  const from = MARKDOWN.indexOf('Text');
+  const notes = {
+    title: 'Notes',
+    notes: [{ text: 'Check this', quote: 'Text', range: { from, to: from + 4 } }]
+  };
+
+  it('go into the HTML file, the copy and the print when asked for', async () => {
+    const { platform, doc, context } = setup();
+    await exportHtml(doc, context, notes);
+    expect(platform.files.get('/w/notes/report.html')).toContain('<mark class="note">Text</mark>');
+    await copyRichText(doc, context, notes);
+    expect(platform.clipboard?.html).toContain('Check this');
+    expect(platform.clipboard?.text).not.toContain('Check this');
+    let printed = '';
+    await printDocument(doc, context, async (html) => void (printed = html), notes);
+    expect(printed).toContain('<section class="notes">');
+  });
+
+  it('go into the Word file as comments', async () => {
+    const { platform, doc, context } = setup();
+    await exportDocx(doc, context, notes);
+    const names = unzip(platform.binaries.get('/w/notes/report.docx') as Uint8Array).map(
+      (entry) => entry.name
+    );
+    expect(names).toContain('word/comments.xml');
+  });
+
+  it('stay out when not asked for', async () => {
+    const { platform, doc, context } = setup();
+    await exportHtml(doc, context);
+    expect(platform.files.get('/w/notes/report.html')).not.toContain('class="note');
+  });
+});

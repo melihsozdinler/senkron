@@ -399,3 +399,57 @@ describe('renderDocx', () => {
     );
   });
 });
+
+describe('notes in a Word document', () => {
+  const markdown = 'Hello brave **new** world.\n\nSee [[Plan]].\n';
+  const from = markdown.indexOf('brave');
+  const notes = {
+    title: 'Notes',
+    notes: [
+      { text: 'General note', quote: null, range: null },
+      {
+        text: 'Why <brave>?\nReally',
+        quote: 'brave new',
+        range: { from, to: markdown.indexOf(' world') },
+        created: '2026-12-14T19:41:05.123Z'
+      },
+      { text: 'Lost', quote: 'gone  words', range: null, created: 'not a date' }
+    ]
+  };
+
+  it('turns a comment on text into a Word comment on that text', async () => {
+    const { names, text, body, relations } = await parts(markdown, { notes });
+    expect(names).toContain('word/comments.xml');
+    expect(body).toContain(
+      '<w:commentRangeStart w:id="1"/>' +
+        run('brave ') +
+        run('new', '<w:b/>') +
+        '<w:commentRangeEnd w:id="1"/><w:r><w:commentReference w:id="1"/></w:r>'
+    );
+    expect(text.get('word/comments.xml')).toContain(
+      '<w:comment w:id="1" w:author="Senkron" w:initials="S" w:date="2026-12-14T19:41:05Z">' +
+        `<w:p>${run('Why &lt;brave&gt;?')}</w:p><w:p>${run('Really')}</w:p></w:comment>`
+    );
+    expect(relations).toContain('relationships/comments" Target="comments.xml"');
+    expect(text.get('[Content_Types].xml')).toContain('PartName="/word/comments.xml"');
+  });
+
+  it('lists the other notes under a heading at the end', async () => {
+    const { body } = await parts(markdown, { notes });
+    expect(body).toContain('<w:pStyle w:val="Heading2"/></w:pPr>' + run('Notes'));
+    expect(paragraphs(body).slice(-2)).toEqual(['General note', '“gone words” Lost']);
+  });
+
+  it('adds no comments part without comments on text', async () => {
+    const general = { title: 'Notes', notes: [notes.notes[0]] };
+    const { names, text, body } = await parts(markdown, { notes: general });
+    expect(names).not.toContain('word/comments.xml');
+    expect(text.get('[Content_Types].xml')).not.toContain('comments');
+    expect(paragraphs(body).slice(-2)).toEqual(['Notes', 'General note']);
+    expect((await parts(markdown)).body).not.toContain('Notes');
+  });
+
+  it('writes document links as their words', async () => {
+    expect(paragraphs(await body(markdown))).toContain('See Plan.');
+  });
+});

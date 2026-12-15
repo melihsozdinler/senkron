@@ -15,6 +15,8 @@ export interface Settings {
   typewriter: boolean;
   /** Lets the system underline words it does not know. On unless the user turns it off. */
   spellcheck: boolean;
+  /** Writes notes and comments into exports. Off unless the user turns it on. */
+  exportNotes: boolean;
   /** The size of the interface around the document; 1 is the actual size. */
   uiScale: number;
   /** The scale each document was last read at, where it is not the actual size. */
@@ -50,6 +52,7 @@ export const DEFAULT_SETTINGS: Settings = {
   focusMode: false,
   typewriter: false,
   spellcheck: true,
+  exportNotes: false,
   uiScale: DEFAULT_ZOOM,
   zooms: {},
   lastFolder: null,
@@ -121,6 +124,7 @@ export function parseSettings(raw: string | null): Settings {
     focusMode: data.focusMode === true,
     typewriter: data.typewriter === true,
     spellcheck: data.spellcheck !== false,
+    exportNotes: data.exportNotes === true,
     uiScale: clampZoom(data.uiScale),
     zooms,
     lastFolder: typeof data.lastFolder === 'string' ? data.lastFolder : null,

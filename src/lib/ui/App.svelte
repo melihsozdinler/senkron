@@ -4,6 +4,7 @@
   import { cloudFolderOf, cloudName, type CloudFolder } from '$lib/core/cloud';
   import { docName } from '$lib/core/document';
   import { detectLanguage, LANGUAGES, textDirection } from '$lib/core/i18n';
+  import type { ExportNotes } from '$lib/core/export/notes';
   import { DOCUMENT_CSS } from '$lib/core/export/theme';
   import { flattenTree } from '$lib/core/fuzzy';
   import { editablePath, type ImageFormat } from '$lib/core/image-edit';
@@ -324,6 +325,7 @@
       focusMode: view.focus,
       typewriter: view.typewriter,
       spellcheck: view.spellcheck,
+      exportNotes,
       uiScale,
       zooms,
       lastFolder: workspace.root,
@@ -523,6 +525,22 @@
   // svelte-ignore state_referenced_locally
   const exportContext: ExportContext = { platform, renderDiagram };
   let exporting = $state(false);
+  /** Whether exports carry the notes and comments of the document. */
+  let exportNotes = $state(stored.exportNotes);
+
+  /** The notes an export takes along, when that is asked for and there are any. */
+  function notesForExport(): ExportNotes | undefined {
+    if (!exportNotes || notes.items.length === 0) return undefined;
+    return {
+      title: t('sidebar.tabNotes'),
+      notes: notes.items.map((note) => ({
+        text: note.text,
+        quote: note.anchor?.quote ?? null,
+        range: note.range,
+        created: note.created
+      }))
+    };
+  }
   /** The rendered document, placed in a print-only part of the page. */
   let printHtml = $state('');
   let notice = $state('');
@@ -538,17 +556,23 @@
     const doc = workspace.doc;
     if (!doc || exporting) return;
     exporting = true;
+    const taken = notesForExport();
     try {
       const message = await {
-        html: () => exportHtml(doc, exportContext),
-        docx: () => exportDocx(doc, exportContext),
+        html: () => exportHtml(doc, exportContext, taken),
+        docx: () => exportDocx(doc, exportContext, taken),
         text: () => exportText(doc, exportContext),
-        copy: () => copyRichText(doc, exportContext),
+        copy: () => copyRichText(doc, exportContext, taken),
         pdf: () =>
-          printDocument(doc, exportContext, async (html) => {
-            printHtml = html;
-            await tick();
-          })
+          printDocument(
+            doc,
+            exportContext,
+            async (html) => {
+              printHtml = html;
+              await tick();
+            },
+            taken
+          )
       }[action]();
       workspace.dismissError();
       if (message !== null) showNotice(message);
@@ -996,7 +1020,14 @@
         scale={uiScale}
         onscale={(value) => (uiScale = value)}
       />
-      <ExportMenu disabled={!workspace.doc} busy={exporting} onexport={runExport} />
+      <ExportMenu
+        disabled={!workspace.doc}
+        busy={exporting}
+        onexport={runExport}
+        notes={notes.items.length}
+        includeNotes={exportNotes}
+        onincludenotes={(include) => (exportNotes = include)}
+      />
       <button
         type="button"
         class="save"

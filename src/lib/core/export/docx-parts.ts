@@ -36,7 +36,7 @@ export const ROOT_RELATIONSHIPS = xmlFile(
     '</Relationships>'
 );
 
-export function contentTypes(imageExtensions: readonly string[]): string {
+export function contentTypes(imageExtensions: readonly string[], comments = false): string {
   const images = imageExtensions
     .map((extension) => {
       const type = extension === 'jpg' ? 'jpeg' : extension;
@@ -51,6 +51,9 @@ export function contentTypes(imageExtensions: readonly string[]): string {
       '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>' +
       '<Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>' +
       '<Override PartName="/word/numbering.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml"/>' +
+      (comments
+        ? '<Override PartName="/word/comments.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.comments+xml"/>'
+        : '') +
       '<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/>' +
       '</Types>'
   );

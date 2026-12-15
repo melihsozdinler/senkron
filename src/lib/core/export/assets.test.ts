@@ -33,6 +33,8 @@ describe('toBase64', () => {
 
 describe('toDataUri', () => {
   it('builds a data URI', () => {
-    expect(toDataUri(new TextEncoder().encode('hi'), 'image/png')).toBe('data:image/png;base64,aGk=');
+    expect(toDataUri(new TextEncoder().encode('hi'), 'image/png')).toBe(
+      'data:image/png;base64,aGk='
+    );
   });
 });

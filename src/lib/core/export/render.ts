@@ -14,6 +14,15 @@ import { unified } from 'unified';
 import { visit } from 'unist-util-visit';
 import { remoteHost } from '../images';
 import { escapeStrayDollars } from '../markdown/syntax';
+import {
+  markNotes,
+  offsetMapper,
+  orderNotes,
+  plainWikiLinks,
+  type ExportNotes,
+  type MarkNode,
+  type PlacedNote
+} from './notes';
 import { DOCUMENT_CSS, PAGE_CSS } from './theme';
 
 export interface RenderOptions {
@@ -29,6 +38,8 @@ export interface RenderOptions {
   remoteImages?: boolean;
   /** Returns the SVG for a mermaid diagram, or null to keep it as a code block. */
   renderDiagram?: (code: string) => Promise<string | null>;
+  /** Notes and comments to write into the document: comments marked in the text, all listed at its end. */
+  notes?: ExportNotes;
 }
 
 export interface RenderedDocument {
@@ -145,11 +156,81 @@ const toHast = (math: boolean) => {
   return math ? processor.use(rehypeKatex, { output: 'mathml' }) : processor;
 };
 
-async function parse(markdown: string, math: boolean): Promise<Root> {
+async function parse(
+  markdown: string,
+  math: boolean,
+  notes?: ExportNotes
+): Promise<{ tree: Root; placed: PlacedNote[] }> {
   const processor = toHast(math);
-  const tree = (await processor.run(processor.parse(escapeStrayDollars(markdown)))) as Root;
+  const escaped = escapeStrayDollars(markdown);
+  const parsed = processor.parse(escaped);
+  const placed = notes
+    ? markNotes(parsed as MarkNode, notes.notes, offsetMapper(markdown, escaped))
+    : [];
+  plainWikiLinks(parsed as MarkNode);
+  const tree = (await processor.run(parsed)) as Root;
   dropUnsafeLinks(tree);
-  return tree;
+  return { tree, placed };
+}
+
+/** A note's words, with its line breaks kept. */
+function noteText(text: string): ElementContent[] {
+  return text.split('\n').flatMap((line, index): ElementContent[] => {
+    const words: ElementContent = { type: 'text', value: line };
+    return index === 0
+      ? [words]
+      : [{ type: 'element', tagName: 'br', properties: {}, children: [] }, words];
+  });
+}
+
+/** The notes of the document as a list at its end; comments lead back to by their number. */
+function notesSection(title: string, placed: PlacedNote[]): Element {
+  const item = (note: PlacedNote): Element => ({
+    type: 'element',
+    tagName: 'li',
+    properties:
+      note.number === null ? {} : { id: `note-${note.number}`, value: String(note.number) },
+    children: [
+      ...(note.quote === null
+        ? []
+        : ([
+            {
+              type: 'element',
+              tagName: 'q',
+              properties: {},
+              children: [{ type: 'text', value: note.quote.replace(/\s+/g, ' ').trim() }]
+            },
+            { type: 'text', value: ' ' }
+          ] satisfies ElementContent[])),
+      ...noteText(note.text)
+    ]
+  });
+  const ordered = orderNotes(placed);
+  const list = (tagName: 'ol' | 'ul', notes: PlacedNote[]): Element[] =>
+    notes.length === 0
+      ? []
+      : [{ type: 'element', tagName, properties: {}, children: notes.map(item) }];
+  return {
+    type: 'element',
+    tagName: 'section',
+    properties: { className: ['notes'] },
+    children: [
+      {
+        type: 'element',
+        tagName: 'h2',
+        properties: {},
+        children: [{ type: 'text', value: title }]
+      },
+      ...list(
+        'ol',
+        ordered.filter((note) => note.number !== null)
+      ),
+      ...list(
+        'ul',
+        ordered.filter((note) => note.number === null)
+      )
+    ]
+  };
 }
 
 /**
@@ -162,11 +243,16 @@ export async function renderDocument(
   fallbackTitle: string,
   options: RenderOptions = {}
 ): Promise<RenderedDocument> {
-  const tree = await parse(markdown, true);
+  const { tree, placed } = await parse(markdown, true, options.notes);
   await embedAssets(tree, options);
   const highlighted = (await unified().use(rehypeHighlight, { detect: false }).run(tree)) as Root;
+  // The title is the document's own first heading, not the one over its notes.
+  const title = findTitle(highlighted) ?? fallbackTitle;
+  if (options.notes && placed.length > 0) {
+    highlighted.children.push(notesSection(options.notes.title, placed));
+  }
   return {
-    title: findTitle(highlighted) ?? fallbackTitle,
+    title,
     html: unified().use(rehypeStringify).stringify(highlighted)
   };
 }
@@ -214,7 +300,7 @@ function addListMarkers(tree: Root): void {
 
 /** The document as plain text: no markup, paragraphs separated by blank lines. */
 export async function renderText(markdown: string): Promise<string> {
-  const tree = await parse(markdown, false);
+  const { tree } = await parse(markdown, false);
   addListMarkers(tree);
   // Top-level blocks are separated by one blank line, whatever their type.
   const blocks = tree.children

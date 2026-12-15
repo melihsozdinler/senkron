@@ -163,6 +163,8 @@ export const locale: Locale = {
     'history.kept': 'Versions are kept on this computer, outside the folder of the document.',
     'history.restore': 'Restore this version',
     'history.restored': 'Version restored. Save to keep it.',
+    'export.notes': 'Include notes and comments',
+    'export.notesHint': 'In HTML, Word, PDF and rich text',
     'language.label': 'Bahasa',
     'sidebar.tabFiles': 'Fail',
     'sidebar.tabOutline': 'Rangka',

@@ -2180,6 +2180,39 @@ describe('App', () => {
       ]
     });
 
+    it('takes the notes along in an export only when asked to', async () => {
+      const platform = await start({ [SIDECAR]: existing });
+      await waitFor(() => expect(screen.getByTestId('notes-count')).toHaveTextContent('1'));
+      await click('Export');
+      const option = screen.getByRole('menuitemcheckbox', { name: /Include notes and comments/ });
+      expect(option).toHaveAttribute('aria-checked', 'false');
+      await fireEvent.click(screen.getByRole('menuitem', { name: /HTML file/ }));
+      await waitFor(() => expect(platform.files.has('/w/a.html')).toBe(true));
+      expect(platform.files.get('/w/a.html')).not.toContain('Which one?');
+
+      await click('Export');
+      await fireEvent.click(
+        screen.getByRole('menuitemcheckbox', { name: /Include notes and comments/ })
+      );
+      expect(
+        screen.getByRole('menuitemcheckbox', { name: /Include notes and comments/ })
+      ).toHaveAttribute('aria-checked', 'true');
+      await waitFor(() => expect(savedSettings(platform)).toMatchObject({ exportNotes: true }));
+      platform.files.delete('/w/a.html');
+      await fireEvent.click(screen.getByRole('menuitem', { name: /HTML file/ }));
+      await waitFor(() => expect(platform.files.has('/w/a.html')).toBe(true));
+      const html = platform.files.get('/w/a.html') ?? '';
+      expect(html).toContain('<mark class="note">brave</mark>');
+      expect(html).toContain('<h2>Notes</h2>');
+      expect(html).toContain('Which one?');
+    });
+
+    it('does not offer to export notes when there are none', async () => {
+      await start();
+      await click('Export');
+      expect(screen.queryByRole('menuitemcheckbox')).toBeNull();
+    });
+
     it('asks for a document first', async () => {
       setup();
       await fireEvent.click(tabNotes());

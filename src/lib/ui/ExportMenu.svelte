@@ -11,9 +11,20 @@
     disabled: boolean;
     busy: boolean;
     onexport: (action: ExportAction) => void;
+    /** How many notes the document has; with any, the menu offers to take them along. */
+    notes?: number;
+    includeNotes?: boolean;
+    onincludenotes?: (include: boolean) => void;
   }
 
-  let { disabled, busy, onexport }: Props = $props();
+  let {
+    disabled,
+    busy,
+    onexport,
+    notes = 0,
+    includeNotes = false,
+    onincludenotes
+  }: Props = $props();
 
   let open = $state(false);
   let root: HTMLDivElement;
@@ -32,7 +43,7 @@
     }
     if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
     event.preventDefault();
-    const items = [...root.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')];
+    const items = [...root.querySelectorAll<HTMLButtonElement>('[role^="menuitem"]')];
     const current = items.indexOf(document.activeElement as HTMLButtonElement);
     const step = event.key === 'ArrowDown' ? 1 : -1;
     items[(current + step + items.length) % items.length]?.focus();
@@ -66,11 +77,28 @@
           <span class="hint">{t(`export.${action}Hint`)}</span>
         </button>
       {/each}
+      {#if notes > 0}
+        <button
+          type="button"
+          class="notes"
+          role="menuitemcheckbox"
+          aria-checked={includeNotes}
+          onclick={() => onincludenotes?.(!includeNotes)}
+        >
+          <span class="label">{includeNotes ? '✓ ' : ''}{t('export.notes')}</span>
+          <span class="hint">{t('export.notesHint')}</span>
+        </button>
+      {/if}
     </div>
   {/if}
 </div>
 
 <style>
+  .notes {
+    margin-top: 0.25rem;
+    border-top: 1px solid var(--border) !important;
+    border-radius: 0 0 6px 6px !important;
+  }
   .export {
     position: relative;
   }

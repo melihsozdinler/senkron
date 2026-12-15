@@ -32,6 +32,15 @@ import {
   type NumberedList
 } from './docx-parts';
 import { imageInfo, type ImageInfo } from './image-size';
+import {
+  markNotes,
+  offsetMapper,
+  orderNotes,
+  plainWikiLinks,
+  type ExportNotes,
+  type MarkNode,
+  type PlacedNote
+} from './notes';
 import { zip, type ZipEntry } from './zip';
 
 export interface DocxOptions {
@@ -42,6 +51,11 @@ export interface DocxOptions {
    * its description instead. Only PNG, JPEG, GIF and BMP can be embedded.
    */
   loadImage?: (target: string) => Promise<Uint8Array | null>;
+  /**
+   * Notes and comments to write into the file: comments on text become
+   * Word comments on that text, the other notes are listed at the end.
+   */
+  notes?: ExportNotes;
 }
 
 /** The parts of the Markdown tree this file reads; every node type fits in it. */
@@ -57,6 +71,9 @@ interface Node {
   alt?: string | null;
   identifier?: string;
   align?: (string | null)[] | null;
+  /** On the marks of a comment: its number, and whether the comment starts here. */
+  note?: number;
+  first?: boolean;
 }
 
 interface Marks {
@@ -124,7 +141,11 @@ class Writer {
   readonly media: ZipEntry[] = [];
   private drawings = 0;
 
-  constructor(private readonly root: Node) {
+  constructor(
+    private readonly root: Node,
+    private readonly comments: PlacedNote[] = [],
+    private readonly notesTitle = ''
+  ) {
     walk(root, (node) => {
       const id = node.identifier ?? '';
       if (node.type === 'definition') this.definitions.set(id, node.url ?? '');
@@ -153,7 +174,10 @@ class Writer {
     );
   }
 
-  private relate(kind: 'image' | 'hyperlink' | 'styles' | 'numbering', target: string): string {
+  private relate(
+    kind: 'image' | 'hyperlink' | 'styles' | 'numbering' | 'comments',
+    target: string
+  ): string {
     const id = `rId${this.relations.length + 1}`;
     const type = `http://schemas.openxmlformats.org/officeDocument/2006/relationships/${kind}`;
     const mode = kind === 'hyperlink' ? ' TargetMode="External"' : '';
@@ -264,6 +288,16 @@ class Writer {
         return this.picture(this.targetOf(node), node.alt ?? '', marks);
       case 'footnoteReference':
         return this.footnoteMark(node, marks);
+      case 'noteMark':
+        return (
+          (node.first ? `<w:commentRangeStart w:id="${node.note}"/>` : '') +
+          this.inline(node.children, marks)
+        );
+      case 'noteRef':
+        return (
+          `<w:commentRangeEnd w:id="${node.note}"/>` +
+          `<w:r><w:commentReference w:id="${node.note}"/></w:r>`
+        );
       default:
         return this.inline(node.children, marks);
     }
@@ -410,13 +444,61 @@ class Writer {
     return this.block({ type: 'thematicBreak' }, { quote: 0, list: null }) + out;
   }
 
+  /** The notes that are not comments on some text, under a heading at the end. */
+  private looseNotes(): string {
+    const loose = this.comments.filter((note) => note.number === null);
+    if (loose.length === 0) return '';
+    const place: Place = { quote: 0, list: null };
+    return (
+      this.paragraph(this.run(this.notesTitle, {}), place, 'Heading2') +
+      loose
+        .map((note) => {
+          const quote =
+            note.quote === null
+              ? ''
+              : this.run(`“${note.quote.replace(/\s+/g, ' ').trim()}” `, { italic: true });
+          const lines = note.text.split('\n').map((line) => this.run(line, {}));
+          return this.paragraph(quote + lines.join('<w:r><w:br/></w:r>'), place);
+        })
+        .join('')
+    );
+  }
+
+  /** `word/comments.xml`: the comments the text refers to. */
+  private commentsPart(): string | null {
+    const placed = orderNotes(this.comments).filter((note) => note.number !== null);
+    if (placed.length === 0) return null;
+    const comment = (note: PlacedNote) =>
+      `<w:comment w:id="${note.number}" w:author="Senkron" w:initials="S"` +
+      (note.created && !Number.isNaN(Date.parse(note.created))
+        ? ` w:date="${escapeXml(new Date(note.created).toISOString().replace(/\.\d+Z$/, 'Z'))}"`
+        : '') +
+      '>' +
+      note.text
+        .split('\n')
+        .map((line) => `<w:p>${this.run(line, {})}</w:p>`)
+        .join('') +
+      '</w:comment>';
+    const w = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"';
+    return xmlFile(`<w:comments ${w}>${placed.map(comment).join('')}</w:comments>`);
+  }
+
+  /** Whether the file carries a part for comments. */
+  get hasComments(): boolean {
+    return this.comments.some((note) => note.number !== null);
+  }
+
   /** `word/document.xml` and the parts that depend on what it turned out to hold. */
   write(): ZipEntry[] {
     const encode = (text: string) => new TextEncoder().encode(text);
-    const body = this.blocks(this.root.children, { quote: 0, list: null }) + this.notes();
+    const body =
+      this.blocks(this.root.children, { quote: 0, list: null }) + this.notes() + this.looseNotes();
     this.relate('styles', 'styles.xml');
     this.relate('numbering', 'numbering.xml');
+    const comments = this.commentsPart();
+    if (comments !== null) this.relate('comments', 'comments.xml');
     return [
+      ...(comments === null ? [] : [{ name: 'word/comments.xml', data: encode(comments) }]),
       {
         name: 'word/document.xml',
         data: encode(
@@ -447,15 +529,21 @@ export async function renderDocx(markdown: string, options: DocxOptions): Promis
     .use(remarkFrontmatter, ['yaml', 'toml'])
     .use(remarkGfm)
     .use(remarkMath);
-  const tree = (await processor.run(processor.parse(escapeStrayDollars(markdown)))) as Node;
-  const writer = new Writer(tree);
+  const escaped = escapeStrayDollars(markdown);
+  const parsed = processor.parse(escaped);
+  const placed = options.notes
+    ? markNotes(parsed as MarkNode, options.notes.notes, offsetMapper(markdown, escaped))
+    : [];
+  plainWikiLinks(parsed as MarkNode);
+  const tree = (await processor.run(parsed)) as Node;
+  const writer = new Writer(tree, placed, options.notes?.title);
   if (options.loadImage) await writer.loadPictures(options.loadImage);
   const written = writer.write();
   const encode = (text: string) => new TextEncoder().encode(text);
   const extensions = [...new Set(writer.media.map((file) => file.name.split('.').pop() as string))];
   return zip([
     // Readers expect the list of content types first.
-    { name: '[Content_Types].xml', data: encode(contentTypes(extensions)) },
+    { name: '[Content_Types].xml', data: encode(contentTypes(extensions, writer.hasComments)) },
     { name: '_rels/.rels', data: encode(ROOT_RELATIONSHIPS) },
     { name: 'docProps/core.xml', data: encode(coreProperties(escapeXml(options.title))) },
     ...written,
