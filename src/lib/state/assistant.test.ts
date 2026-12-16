@@ -15,6 +15,7 @@ describe('detect', () => {
     expect(assistant.available).toBeNull();
     await assistant.detect();
     expect(assistant.available).toBe(true);
+    expect(assistant.program).toBe('/usr/local/bin/claude');
 
     const none = setup().assistant;
     await none.detect();
@@ -26,6 +27,7 @@ describe('detect', () => {
     platform.findAssistant = () => Promise.reject(new Error('no'));
     await assistant.detect();
     expect(assistant.available).toBe(false);
+    expect(assistant.program).toBeNull();
   });
 });
 

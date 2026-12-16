@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen } from '@testing-library/svelte';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ChatMessage } from '$lib/core/assistant';
 import AssistantPanel from './AssistantPanel.svelte';
 
@@ -85,13 +85,57 @@ describe('AssistantPanel', () => {
 
   it('offers to stop while an answer is awaited, and sends nothing meanwhile', async () => {
     const { onstop, onsend } = setup({ messages: MESSAGES.slice(0, 1), busy: true });
-    expect(screen.getByText('Working…')).toBeInTheDocument();
+    expect(screen.getByText('Thinking…')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Send' })).toBeNull();
     await fireEvent.input(box(), { target: { value: 'more' } });
     await fireEvent.keyDown(box(), { key: 'Enter' });
     expect(onsend).not.toHaveBeenCalled();
     await click('Stop');
     expect(onstop).toHaveBeenCalled();
+  });
+
+  it('shows what it is connected to and where it works', () => {
+    setup({ program: '/usr/local/bin/claude', where: 'notes' });
+    const card = screen.getByRole('group', { name: 'Connection' });
+    expect(card).toHaveTextContent('Claude Code');
+    expect(card).toHaveTextContent('/usr/local/bin/claude');
+    expect(card).toHaveTextContent('Connected');
+    expect(card).toHaveTextContent('Works in notes');
+    expect(card).toHaveTextContent('Files only, no shell, no web');
+    expect(card).not.toHaveClass('busy');
+  });
+
+  it('shows the connection without a path or a folder name too', () => {
+    setup({ busy: true });
+    const card = screen.getByRole('group', { name: 'Connection' });
+    expect(card).toHaveClass('busy');
+    expect(card).not.toHaveTextContent('Works in');
+  });
+
+  it('says so while Claude Code is looked for, and shows no connection yet', () => {
+    setup({ available: null });
+    expect(screen.getByText('Looking for Claude Code…')).toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'Connection' })).toBeNull();
+  });
+
+  describe('waiting', () => {
+    afterEach(() => vi.useRealTimers());
+
+    it('counts the seconds an answer takes, starting over for the next one', async () => {
+      vi.useFakeTimers();
+      const handlers = { onenable: vi.fn(), onsend: vi.fn(), onstop: vi.fn(), onreset: vi.fn() };
+      const props = { enabled: true, available: true, folder: true, messages: [], ...handlers };
+      const { rerender } = render(AssistantPanel, { ...props, busy: true });
+      const waiting = () => screen.getByText('Thinking…').parentElement;
+      expect(waiting()).not.toHaveTextContent(/\d/);
+      await vi.advanceTimersByTimeAsync(3000);
+      expect(waiting()).toHaveTextContent('3s');
+
+      await rerender({ ...props, busy: false });
+      expect(screen.queryByText('Thinking…')).toBeNull();
+      await rerender({ ...props, busy: true });
+      expect(waiting()).not.toHaveTextContent(/\d/);
+    });
   });
 
   it('starts a new conversation and can be turned off', async () => {

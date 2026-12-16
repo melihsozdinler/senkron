@@ -189,7 +189,7 @@ export const locale: Locale = {
     'assistant.conversation': 'Sohbet',
     'assistant.empty':
       'Belgeleriniz hakkında soru sorun veya açık belgede neyin değişeceğini söyleyin.',
-    'assistant.working': 'Çalışıyor…',
+    'assistant.working': 'Düşünüyor…',
     'assistant.placeholder': 'Asistana yazın…',
     'assistant.send': 'Gönder',
     'assistant.stop': 'Durdur',
@@ -222,6 +222,11 @@ export const locale: Locale = {
     'tour.privateTitle': 'Sizin ve size özel',
     'tour.privateText':
       'Senkron hiçbir yere bir şey göndermez. Tek istisna isteğe bağlı asistandır; kenar çubuğundan siz açana kadar kapalı kalır. Bu turu menüden yeniden açabilirsiniz.',
+    'assistant.connector': 'Bağlantı',
+    'assistant.connected': 'Bağlı',
+    'assistant.worksIn': '{folder} klasöründe çalışır',
+    'assistant.tools': 'Yalnızca dosyalar; kabuk ve web yok',
+    'assistant.searching': 'Claude Code aranıyor…',
     'language.label': 'Dil',
     'sidebar.tabFiles': 'Dosyalar',
     'sidebar.tabOutline': 'Ana hatlar',

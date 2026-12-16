@@ -12,6 +12,8 @@ export class Assistant {
   busy = $state(false);
   /** Whether Claude Code is installed; null until that was looked up. */
   available = $state<boolean | null>(null);
+  /** Where the Claude Code that was found is installed. */
+  program = $state<string | null>(null);
 
   private readonly platform: Platform;
   /** Names the conversation on the side of Claude Code. */
@@ -27,8 +29,10 @@ export class Assistant {
   /** Looks for Claude Code on this computer. */
   async detect(): Promise<void> {
     try {
-      this.available = (await this.platform.findAssistant()) !== null;
+      this.program = await this.platform.findAssistant();
+      this.available = this.program !== null;
     } catch {
+      this.program = null;
       this.available = false;
     }
   }

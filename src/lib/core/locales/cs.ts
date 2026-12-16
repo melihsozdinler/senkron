@@ -226,6 +226,11 @@ export const locale: Locale = {
     'tour.privateTitle': 'Yours, and private',
     'tour.privateText':
       'Senkron sends nothing anywhere. The one exception is the optional assistant, which stays off until you turn it on in the sidebar. This tour can be opened again from the menu.',
+    'assistant.connector': 'Připojení',
+    'assistant.connected': 'Připojeno',
+    'assistant.worksIn': 'Pracuje ve složce {folder}',
+    'assistant.tools': 'Jen soubory, bez shellu, bez webu',
+    'assistant.searching': 'Hledá se Claude Code…',
     'language.label': 'Jazyk',
     'sidebar.tabFiles': 'Soubory',
     'sidebar.tabOutline': 'Osnova',

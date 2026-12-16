@@ -51,6 +51,7 @@ A free, open-source, local-first Markdown editor for the desktop. No accounts, n
 - **Claude Code in the sidebar.** If [Claude Code](https://claude.com/claude-code) is installed on your computer, the Assistant tab lets you ask about the open folder or have a document changed: "shorten the introduction", "translate this document into English", "which notes mention the budget?". Senkron starts Claude Code in the open folder and shows its answer; a change it makes appears in the editor.
 - **Off until you turn it on.** Nothing is looked for or started before that, and the tab says what turning it on means.
 - **Files only, in the open folder.** The assistant is given tools to read, search and change files, and no shell and no access to the web. Reading or writing outside the open folder is refused.
+- **Shows what it is connected to.** A card at the top of the tab names the connection (Claude Code and where it is installed), the folder it works in and what it may use. While an answer is on its way the tab says so and counts the seconds.
 - **You can go back.** The open document is saved before a question is passed on, and that text is kept in its version history.
 
 ### Export and copy
@@ -162,6 +163,7 @@ Masaüstü için ücretsiz, açık kaynaklı, dosyalarınızı kendi bilgisayar�
 - **Kenar çubuğunda Claude Code.** Bilgisayarınızda [Claude Code](https://claude.com/claude-code) kuruluysa, Asistan sekmesinden açık klasör hakkında soru sorabilir ya da bir belgeyi değiştirtebilirsiniz: "girişi kısalt", "bu belgeyi İngilizceye çevir", "hangi notlarda bütçe geçiyor?". Senkron, Claude Code'u açık klasörde başlatır ve yanıtını gösterir; yaptığı değişiklik editörde görünür.
 - **Siz açana kadar kapalı.** Açılmadan önce hiçbir şey aranmaz ya da başlatılmaz; sekme, açmanın ne anlama geldiğini söyler.
 - **Yalnızca dosyalar, yalnızca açık klasör.** Asistana dosya okuma, arama ve değiştirme araçları verilir; kabuk ve web erişimi verilmez. Açık klasörün dışında okuma ve yazma reddedilir.
+- **Neye bağlı olduğunu gösterir.** Sekmenin üstündeki kart bağlantıyı (Claude Code ve kurulu olduğu yer), çalıştığı klasörü ve neleri kullanabildiğini gösterir. Yanıt beklenirken sekme bunu belirtir ve geçen saniyeleri sayar.
 - **Geri dönebilirsiniz.** Soru iletilmeden önce açık belge kaydedilir ve o metin sürüm geçmişinde saklanır.
 
 ### Dışa aktarma ve kopyalama

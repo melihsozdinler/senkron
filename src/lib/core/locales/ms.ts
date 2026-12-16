@@ -223,6 +223,11 @@ export const locale: Locale = {
     'tour.privateTitle': 'Yours, and private',
     'tour.privateText':
       'Senkron sends nothing anywhere. The one exception is the optional assistant, which stays off until you turn it on in the sidebar. This tour can be opened again from the menu.',
+    'assistant.connector': 'Sambungan',
+    'assistant.connected': 'Bersambung',
+    'assistant.worksIn': 'Bekerja dalam {folder}',
+    'assistant.tools': 'Fail sahaja, tiada shell, tiada web',
+    'assistant.searching': 'Mencari Claude Code…',
     'language.label': 'Bahasa',
     'sidebar.tabFiles': 'Fail',
     'sidebar.tabOutline': 'Rangka',

@@ -1,7 +1,8 @@
 <script lang="ts">
   import { tick } from 'svelte';
   import type { ChatMessage } from '$lib/core/assistant';
-  import { t } from '$lib/state/i18n.svelte';
+  import { i18n, t } from '$lib/state/i18n.svelte';
+  import Icon from './Icon.svelte';
 
   interface Props {
     /** The user turned the assistant on. */
@@ -10,6 +11,10 @@
     available: boolean | null;
     /** A folder is open for the assistant to work in. */
     folder: boolean;
+    /** Where the Claude Code that answers is installed. */
+    program?: string | null;
+    /** The name of the folder it works in. */
+    where?: string | null;
     messages: ChatMessage[];
     busy: boolean;
     onenable: (enabled: boolean) => void;
@@ -18,8 +23,19 @@
     onreset: () => void;
   }
 
-  let { enabled, available, folder, messages, busy, onenable, onsend, onstop, onreset }: Props =
-    $props();
+  let {
+    enabled,
+    available,
+    folder,
+    program = null,
+    where = null,
+    messages,
+    busy,
+    onenable,
+    onsend,
+    onstop,
+    onreset
+  }: Props = $props();
 
   let draft = $state('');
   let log = $state<HTMLDivElement>();
@@ -30,6 +46,23 @@
     void busy;
     void tick().then(() => log?.scrollTo?.({ top: log.scrollHeight }));
   });
+
+  /** Seconds the answer has been waited for. */
+  let waited = $state(0);
+  $effect(() => {
+    if (!busy) return;
+    waited = 0;
+    const since = Date.now();
+    const timer = setInterval(() => (waited = Math.floor((Date.now() - since) / 1000)), 1000);
+    return () => clearInterval(timer);
+  });
+  const seconds = $derived(
+    new Intl.NumberFormat(i18n.language, {
+      style: 'unit',
+      unit: 'second',
+      unitDisplay: 'narrow'
+    }).format(waited)
+  );
 
   function send(event: Event) {
     event.preventDefault();
@@ -58,7 +91,10 @@
       {t('assistant.enable')}
     </button>
   {:else if available === null}
-    <p class="hint" aria-busy="true">…</p>
+    <p class="hint searching" aria-busy="true">
+      <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
+      {t('assistant.searching')}
+    </p>
   {:else if !available}
     <p class="hint" role="alert">{t('assistant.missing')}</p>
     <button type="button" onclick={() => onenable(false)}>{t('assistant.disable')}</button>
@@ -66,6 +102,21 @@
     <p class="hint">{t('assistant.noFolder')}</p>
     <button type="button" onclick={() => onenable(false)}>{t('assistant.disable')}</button>
   {:else}
+    <div class="connector" class:busy role="group" aria-label={t('assistant.connector')}>
+      <span class="mark"><Icon name="assistant" size={18} /></span>
+      <strong class="who">Claude Code</strong>
+      <span class="state"><span class="lamp" aria-hidden="true"></span>{t('assistant.connected')}</span>
+      {#if program}<span class="path" dir="ltr" title={program}>{program}</span>{/if}
+      <span class="scope">
+        {#if where}
+          <span class="chip" title={where}>
+            <Icon name="folder" size={13} />
+            <span class="name">{t('assistant.worksIn', { folder: where })}</span>
+          </span>
+        {/if}
+        <span class="chip"><Icon name="file" size={13} />{t('assistant.tools')}</span>
+      </span>
+    </div>
     <div class="log" role="log" aria-label={t('assistant.conversation')} bind:this={log}>
       {#if messages.length === 0}
         <p class="hint">{t('assistant.empty')}</p>
@@ -76,12 +127,16 @@
         </p>
       {/each}
       {#if busy}
-        <p class="working" aria-live="polite">{t('assistant.working')}</p>
+        <p class="working" aria-live="polite">
+          <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span class="shimmer">{t('assistant.working')}</span>
+          {#if waited > 0}<span class="waited" aria-hidden="true">{seconds}</span>{/if}
+        </p>
       {/if}
     </div>
     <form onsubmit={send}>
       <textarea
-        rows="3"
+        rows="2"
         aria-label={t('assistant.placeholder')}
         placeholder={t('assistant.placeholder')}
         bind:value={draft}
@@ -146,8 +201,9 @@
   }
   .log p {
     margin: 0;
-    padding: 0.45rem 0.55rem;
-    border-radius: 8px;
+    padding: 0.5rem 0.65rem;
+    border-radius: 12px;
+    line-height: 1.45;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
   }
@@ -157,21 +213,188 @@
   .user {
     align-self: flex-end;
     max-width: 92%;
+    border-end-end-radius: 4px;
     background: var(--accent);
     color: var(--on-accent);
   }
   .log .assistant {
+    align-self: flex-start;
+    max-width: 100%;
     border: 1px solid var(--border);
+    border-end-start-radius: 4px;
     background: var(--surface);
     color: var(--text-strong);
   }
   .error {
-    border: 1px solid var(--border-strong);
-    color: var(--danger, #b3261e);
+    border: 1px solid color-mix(in srgb, var(--danger) 35%, transparent);
+    background: var(--danger-bg);
+    color: var(--danger);
   }
-  .working {
+  .log .working {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    align-self: flex-start;
+    padding: 0.4rem 0.7rem;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--surface);
     color: var(--text-muted);
-    font-style: italic;
+    white-space: nowrap;
+  }
+  .shimmer {
+    background: linear-gradient(
+      90deg,
+      var(--text-muted) 0%,
+      var(--text-muted) 35%,
+      var(--text-strong) 50%,
+      var(--text-muted) 65%,
+      var(--text-muted) 100%
+    );
+    background-size: 250% 100%;
+    background-clip: text;
+    -webkit-background-clip: text;
+    color: transparent;
+    animation: shimmer 1.8s linear infinite;
+  }
+  .waited {
+    font-size: 0.85em;
+    font-variant-numeric: tabular-nums;
+  }
+  .dots {
+    display: inline-flex;
+    gap: 3px;
+  }
+  .dots i {
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: var(--accent);
+    animation: bounce 1.2s ease-in-out infinite;
+  }
+  .dots i:nth-child(2) {
+    animation-delay: 0.15s;
+  }
+  .dots i:nth-child(3) {
+    animation-delay: 0.3s;
+  }
+  .searching {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  @keyframes shimmer {
+    from {
+      background-position: 100% 0;
+    }
+    to {
+      background-position: -150% 0;
+    }
+  }
+  @keyframes bounce {
+    0%,
+    60%,
+    100% {
+      transform: translateY(0);
+      opacity: 0.45;
+    }
+    30% {
+      transform: translateY(-3px);
+      opacity: 1;
+    }
+  }
+  @keyframes pulse {
+    0%,
+    100% {
+      box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 45%, transparent);
+    }
+    50% {
+      box-shadow: 0 0 0 4px transparent;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .shimmer,
+    .dots i,
+    .connector.busy .lamp {
+      animation: none;
+    }
+    .shimmer {
+      color: var(--text-muted);
+    }
+  }
+  .connector {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.45rem 0.55rem;
+    padding: 0.55rem 0.6rem;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--surface);
+  }
+  .mark {
+    display: grid;
+    place-items: center;
+    width: 1.9rem;
+    height: 1.9rem;
+    border-radius: 8px;
+    background: color-mix(in srgb, var(--accent) 14%, transparent);
+    color: var(--accent);
+  }
+  .who {
+    overflow: hidden;
+    color: var(--text-strong);
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .path {
+    grid-column: 1 / -1;
+    overflow: hidden;
+    font-family: var(--font-mono);
+    font-size: 0.76em;
+    color: var(--text-muted);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .state {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-size: 0.8em;
+    color: var(--text-muted);
+  }
+  .lamp {
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 50%;
+    background: #2e9e58;
+  }
+  .connector.busy .lamp {
+    background: var(--accent);
+    animation: pulse 1.2s ease-in-out infinite;
+  }
+  .scope {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem;
+  }
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    max-width: 100%;
+    padding: 0.12rem 0.5rem;
+    border-radius: 999px;
+    background: var(--chrome);
+    font-size: 0.78em;
+    color: var(--text-muted);
+  }
+  .chip .name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   form {
     display: flex;
@@ -183,7 +406,7 @@
     width: 100%;
     padding: 0.4rem 0.5rem;
     border: 1px solid var(--border-strong);
-    border-radius: 7px;
+    border-radius: 10px;
     background: var(--surface);
     color: var(--text);
     font: inherit;

@@ -1252,6 +1252,8 @@
               enabled={assistantOn}
               available={assistant.available}
               folder={workspace.root !== null}
+              program={assistant.program}
+              where={workspace.root === null ? null : basename(workspace.root)}
               messages={assistant.messages}
               busy={assistant.busy}
               onenable={(enabled) => {

@@ -218,6 +218,11 @@ export const locale: Locale = {
     'tour.privateTitle': 'Yours, and private',
     'tour.privateText':
       'Senkron sends nothing anywhere. The one exception is the optional assistant, which stays off until you turn it on in the sidebar. This tour can be opened again from the menu.',
+    'assistant.connector': 'कनेक्शन',
+    'assistant.connected': 'कनेक्ट है',
+    'assistant.worksIn': '{folder} में काम करता है',
+    'assistant.tools': 'केवल फ़ाइलें, शेल नहीं, वेब नहीं',
+    'assistant.searching': 'Claude Code खोजा जा रहा है…',
     'language.label': 'भाषा',
     'sidebar.tabFiles': 'फ़ाइलें',
     'sidebar.tabOutline': 'रूपरेखा',
