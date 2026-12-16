@@ -45,6 +45,13 @@ A free, open-source, local-first Markdown editor for the desktop. No accounts, n
 - **Auto-save** (off by default). It never overwrites a file that changed on disk.
 - **Version history.** A version of a document is kept when it is opened and when it is saved, up to 60 of them, with saves less than five minutes apart counted as one. "Version history…" in the menu lists them; pick one to compare it with the current text and, if you want, restore it. Versions are kept in the app's own data folder on this computer, not beside the document, and follow a document that is renamed or moved in the app.
 
+### Assistant (optional)
+
+- **Claude Code in the sidebar.** If [Claude Code](https://claude.com/claude-code) is installed on your computer, the Assistant tab lets you ask about the open folder or have a document changed: "shorten the introduction", "translate this document into English", "which notes mention the budget?". Senkron starts Claude Code in the open folder and shows its answer; a change it makes appears in the editor.
+- **Off until you turn it on.** Nothing is looked for or started before that, and the tab says what turning it on means.
+- **Files only, in the open folder.** The assistant is given tools to read, search and change files, and no shell and no access to the web. Reading or writing outside the open folder is refused.
+- **You can go back.** The open document is saved before a question is passed on, and that text is kept in its version history.
+
 ### Export and copy
 
 - **Export** to a single self-contained HTML file, to a Word document (.docx), to PDF through the print dialog, or to plain text. When the document has notes, the export menu offers **Include notes and comments**: in a Word file a comment becomes a real Word comment on its text; in HTML, PDF and rich text the commented text is marked and numbered, and the notes are listed at the end.
@@ -63,7 +70,7 @@ A free, open-source, local-first Markdown editor for the desktop. No accounts, n
 - **Access only to what you open.** The app reads and writes inside folders you picked in a system dialog (or the folder of a file you picked) and your detected cloud folders, and nowhere else. The list is kept outside the window, so nothing running inside it can widen it.
 - **Web images load only when you ask.** A button stands in for an image on another server until you press it, so opening a document tells nobody that you are reading it.
 - **Links never navigate the app away**, and unsafe link types are dropped on export.
-- **No network use of its own**: no accounts, no telemetry, no update pings.
+- **No network use of its own**: no accounts, no telemetry, no update pings. The one thing that reaches the network is the assistant, and only after you turn it on: Claude Code, which you installed and signed in to, sends what you write to it and the files it reads to Anthropic, on your account and at your cost. Senkron itself still sends nothing.
 
 ### Shortcuts
 
@@ -95,6 +102,7 @@ A free, open-source, local-first Markdown editor for the desktop. No accounts, n
 - Table editing works on tables that start their lines, not on ones inside a quote or a list, and it rewrites the whole table with its columns lined up. Columns line up by character count, so text in scripts with wide characters may look uneven.
 - Spelling is checked by the system's web view: the languages and the suggestions are the system's, and they could not be tested here on Windows or Linux.
 - Version history is local to this computer and is not synced. Versions of a document that was renamed or moved outside the app stay under its old name, and versions of a removed document are not deleted. Documents larger than 4 MB are not copied.
+- The assistant needs Claude Code installed and signed in; Senkron does not install it. The answer appears when it is complete, not word by word, and is shown as plain text. Only the open document gets a version to go back to: other files the assistant changes or creates do not, and a file it removes is gone. Hooks, instructions and permission rules from your own Claude Code settings apply to these runs as well, and rules there that allow more are not undone by Senkron. Stopping an answer ends the run, but what it had already written stays. Conversations are not kept after the folder or the app is closed. Tried on macOS only; Codex and Grok are not supported yet.
 - The file browser lists Markdown files, and folders that hold some or hold nothing at all. A new folder disappears from the list once it holds only other kinds of files.
 - The image tools work on PNG, JPEG, WebP, BMP and AVIF files stored on the computer; not on SVG, GIF, web images or images written into the document as data. WebP can only be written where the system's web view can encode it, which the macOS one currently cannot, so there the choice is PNG or JPEG. The original image stays in the folder after editing; nothing removes it for you.
 - In a Word export, formulas are kept as their TeX source and Mermaid diagrams as their code; neither is drawn. Footnotes are listed at the end instead of at the foot of the page. Pictures on the web, and SVG, WebP and AVIF pictures, are not embedded: their description is written in their place. Code is not coloured.
@@ -147,6 +155,13 @@ Masaüstü için ücretsiz, açık kaynaklı, dosyalarınızı kendi bilgisayar�
 - **Otomatik kaydetme** (varsayılan olarak kapalı). Diskte değişmiş bir dosyanın üzerine asla yazmaz.
 - **Sürüm geçmişi.** Belge açıldığında ve kaydedildiğinde bir sürümü saklanır; en çok 60 sürüm tutulur ve beş dakikadan kısa aralıklı kayıtlar tek sürüm sayılır. Menüdeki "Sürüm geçmişi…" bunları listeler; birini seçip şimdiki metinle karşılaştırabilir, isterseniz geri yükleyebilirsiniz. Sürümler belgenin yanında değil, bu bilgisayarda uygulamanın kendi veri klasöründe tutulur ve uygulama içinde yeniden adlandırılan ya da taşınan belgeyi izler.
 
+### Asistan (isteğe bağlı)
+
+- **Kenar çubuğunda Claude Code.** Bilgisayarınızda [Claude Code](https://claude.com/claude-code) kuruluysa, Asistan sekmesinden açık klasör hakkında soru sorabilir ya da bir belgeyi değiştirtebilirsiniz: "girişi kısalt", "bu belgeyi İngilizceye çevir", "hangi notlarda bütçe geçiyor?". Senkron, Claude Code'u açık klasörde başlatır ve yanıtını gösterir; yaptığı değişiklik editörde görünür.
+- **Siz açana kadar kapalı.** Açılmadan önce hiçbir şey aranmaz ya da başlatılmaz; sekme, açmanın ne anlama geldiğini söyler.
+- **Yalnızca dosyalar, yalnızca açık klasör.** Asistana dosya okuma, arama ve değiştirme araçları verilir; kabuk ve web erişimi verilmez. Açık klasörün dışında okuma ve yazma reddedilir.
+- **Geri dönebilirsiniz.** Soru iletilmeden önce açık belge kaydedilir ve o metin sürüm geçmişinde saklanır.
+
 ### Dışa aktarma ve kopyalama
 
 - **Dışa aktarma**: kendi kendine yeten tek bir HTML dosyasına, Word belgesine (.docx), yazdırma penceresi üzerinden PDF'e ya da düz metne. Belgenin notları varsa dışa aktarma menüsünde **Notları ve yorumları dahil et** seçeneği çıkar: Word dosyasında yorum, metninin üzerinde gerçek bir Word yorumu olur; HTML, PDF ve zengin metinde yorum yapılan metin işaretlenip numaralanır ve notlar sonda listelenir.
@@ -165,7 +180,7 @@ Masaüstü için ücretsiz, açık kaynaklı, dosyalarınızı kendi bilgisayar�
 - **Yalnızca açtıklarınıza erişim.** Uygulama, sistem penceresinden seçtiğiniz klasörlerin (ya da seçtiğiniz dosyanın klasörünün) ve bulunan bulut klasörlerinizin içinde okur ve yazar; başka hiçbir yerde değil. Bu liste pencerenin dışında tutulur, yani pencerenin içinde çalışan hiçbir şey onu genişletemez.
 - **Web görselleri yalnızca siz isteyince yüklenir.** Başka bir sunucudaki görselin yerinde, siz basana kadar bir düğme durur; böylece bir belgeyi açmanız, onu okuduğunuzu kimseye bildirmez.
 - **Bağlantılar uygulamayı başka bir sayfaya götürmez**; güvenli olmayan bağlantı türleri dışa aktarmada çıkarılır.
-- **Kendi başına ağ kullanmaz**: hesap yok, veri toplama yok, güncelleme denetimi yok.
+- **Kendi başına ağ kullanmaz**: hesap yok, veri toplama yok, güncelleme denetimi yok. Ağa ulaşan tek şey asistandır, o da yalnızca siz açtıktan sonra: sizin kurup oturum açtığınız Claude Code, ona yazdıklarınızı ve okuduğu dosyaları sizin hesabınızla ve sizin ücretinize Anthropic'e gönderir. Senkron'un kendisi yine hiçbir şey göndermez.
 
 ### Kısayollar
 
@@ -197,6 +212,7 @@ macOS'te `Cmd`, Windows ve Linux'ta `Ctrl`.
 - Tablo düzenleme, satır başından başlayan tablolarda çalışır; alıntı ya da liste içindekilerde çalışmaz ve tabloyu sütunları hizalanmış olarak baştan yazar. Sütunlar karakter sayısına göre hizalanır; geniş karakterli yazılarda hizalama düzensiz görünebilir.
 - Yazım denetimini sistemin web görünümü yapar: diller ve öneriler sistemindir; Windows ve Linux'ta burada denenemedi.
 - Sürüm geçmişi bu bilgisayara özeldir ve eşitlenmez. Uygulama dışında yeniden adlandırılan ya da taşınan bir belgenin sürümleri eski adının altında kalır; silinen bir belgenin sürümleri silinmez. 4 MB'den büyük belgeler kopyalanmaz.
+- Asistan için Claude Code'un kurulu ve oturumun açık olması gerekir; Senkron onu kurmaz. Yanıt sözcük sözcük değil, tamamlandığında görünür ve düz metin olarak gösterilir. Yalnızca açık belgenin geri dönülecek bir sürümü olur: asistanın değiştirdiği ya da oluşturduğu diğer dosyaların olmaz, sildiği dosya da gider. Kendi Claude Code ayarlarınızdaki kancalar, yönergeler ve izin kuralları bu çalıştırmalarda da geçerlidir; orada daha fazlasına izin veren kuralları Senkron geri almaz. Bir yanıtı durdurmak çalışmayı bitirir, ama o ana kadar yazdıkları kalır. Sohbetler klasör ya da uygulama kapatılınca saklanmaz. Yalnızca macOS'te denendi; Codex ve Grok henüz desteklenmiyor.
 - Dosya gezgini Markdown dosyalarını ve içinde Markdown olan ya da hiçbir şey olmayan klasörleri listeler. Yeni bir klasör, içinde yalnızca başka türde dosyalar kalınca listeden kaybolur.
 - Görsel araçları bilgisayarda duran PNG, JPEG, WebP, BMP ve AVIF dosyalarında çalışır; SVG, GIF, web görselleri ve belgenin içine veri olarak yazılmış görsellerde çalışmaz. WebP yalnızca sistemin web görünümü kodlayabiliyorsa yazılabilir; macOS'teki şu an kodlayamıyor, orada seçenek PNG ya da JPEG'dir. Düzenlemeden sonra özgün görsel klasörde kalır; onu sizin yerinize hiçbir şey silmez.
 - Word dışa aktarımında formüller TeX kaynağı, Mermaid diyagramları kod olarak kalır; ikisi de çizilmez. Dipnotlar sayfa altında değil, belgenin sonunda listelenir. Web'deki görseller ile SVG, WebP ve AVIF görselleri gömülmez; yerlerine açıklamaları yazılır. Kod renklendirilmez.
@@ -260,6 +276,10 @@ Notes and comments follow the same rule by living outside the document, in `<nam
 
 `src/lib/core/links.ts` finds every link, image and `[[document link]]` with the Markdown parser and rewrites only the addresses that must change after a move (`relink`), so the rest of each file stays byte for byte as it was. `src/lib/core/catalog.ts` reads what each document links to and how it is tagged; `src/lib/state/catalog.svelte.ts` keeps that for the open folder. `[[links]]` and `#tags` are part of the grammar (`src/lib/core/markdown/syntax.ts`), which is how code is left alone. Versions of documents are kept by `src-tauri/crates/senkron-core/src/history.rs` under the app's data folder, one folder per document path.
 
+### Assistant
+
+`src-tauri/crates/senkron-core/src/assistant.rs` decides where Claude Code is looked for (a desktop app does not inherit the shell's `PATH`), which arguments it is started with (file tools only, edits accepted, no MCP servers) and how its answer is read; the question goes in through standard input. `src/lib/state/assistant.svelte.ts` holds the conversation, and `App.svelte` saves the document before a question and reads the folder again after the answer.
+
 ### Live preview
 
 Markdown renders in place while the cursor is elsewhere and shows its source when the cursor reaches it. Rendering only decorates the text; it never edits it. Known limits: display math (`$$...$$`) cannot contain blank lines, and tables or diagrams nested in a quote or list stay as source.
@@ -278,7 +298,7 @@ Interface text lives in `src/lib/core/locales/`, one file per language. English 
 2. Live preview: headings, emphasis, links, images, code, lists and task lists, quotes, tables, KaTeX math, Mermaid diagrams — **done**
 3. Export: single-file HTML, Word (.docx), PDF through the print dialog, plain text, copy as rich text — **done**; a Typst PDF engine still to come
 4. Image tools: paste and drag-drop, resize, crop, convert, compress — **done**
-5. AI enhance through any local HTTP endpoint (request templates, presets, ComfyUI adapter)
+5. Assistant: Claude Code in the sidebar — **done**; Codex and other command-line agents, streamed answers, and AI enhance through a local HTTP endpoint still to come
 6. Import: HTML and paste, DOCX, CSV/XLSX, URL, basic PDF
 7. Optional pandoc formats, slides, local-model text tools, signed releases
 

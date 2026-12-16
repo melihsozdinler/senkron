@@ -18,6 +18,13 @@ export interface DocVersion {
   size: number;
 }
 
+/** What the assistant answered. */
+export interface AssistantReply {
+  text: string;
+  /** Names the conversation, to go on with it in the next question. */
+  session: string | null;
+}
+
 export interface Platform {
   readonly kind: 'tauri' | 'memory';
 
@@ -64,6 +71,16 @@ export interface Platform {
   readVersion(path: string, id: number): Promise<string>;
   /** Takes the versions of a document along to its new path. */
   moveVersions(from: string, to: string): Promise<void>;
+  /** Where Claude Code is installed on this computer; null when it is not, or cannot be run here. */
+  findAssistant(): Promise<string | null>;
+  /**
+   * Passes `prompt` to Claude Code, started in `folder`, and resolves to its
+   * answer. It may read and change the files of that folder meanwhile.
+   * `session` goes on with an earlier conversation.
+   */
+  askAssistant(folder: string, prompt: string, session: string | null): Promise<AssistantReply>;
+  /** Stops the answer that is being waited for, which then fails. */
+  stopAssistant(): Promise<void>;
   /** Finds `query` in every Markdown file under `root`. */
   searchFolder(root: string, query: string): Promise<FileMatches[]>;
 

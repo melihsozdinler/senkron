@@ -2141,6 +2141,114 @@ describe('App', () => {
     expect(platform.confirmations).toHaveLength(1);
   });
 
+  describe('assistant', () => {
+    const tabAssistant = () => screen.getByRole('tab', { name: 'Assistant' });
+    const box = () => screen.getByRole('textbox', { name: 'Message the assistant…' });
+    const ask = async (text: string) => {
+      await fireEvent.input(box(), { target: { value: text } });
+      await click('Send');
+    };
+    /** Opens the folder and a.md, and the assistant's tab, with `answer` standing in for Claude Code. */
+    const start = async (answer?: MemoryOptions['assistant'], settings?: object) => {
+      const platform = setup({ assistant: answer }, undefined, settings as Record<string, unknown>);
+      await click('Open Folder');
+      await fireEvent.click(await screen.findByRole('button', { name: 'a.md' }));
+      await waitFor(() => expect(editor().value).toBe('# A\n'));
+      await fireEvent.click(tabAssistant());
+      return platform;
+    };
+
+    it('is off until the user turns it on, and nothing is looked for before', async () => {
+      const platform = await start(() => ({ text: 'x', session: null }));
+      const find = vi.spyOn(platform, 'findAssistant');
+      expect(screen.getByText(/are sent to Anthropic by Claude Code/)).toBeInTheDocument();
+      expect(screen.queryByRole('textbox', { name: 'Message the assistant…' })).toBeNull();
+      expect(find).not.toHaveBeenCalled();
+
+      await click('Turn on the assistant');
+      await waitFor(() => expect(box()).toBeInTheDocument());
+      expect(find).toHaveBeenCalledTimes(1);
+      await waitFor(() => expect(savedSettings(platform)).toMatchObject({ assistant: true }));
+
+      await click('Turn off the assistant');
+      expect(screen.getByRole('button', { name: 'Turn on the assistant' })).toBeInTheDocument();
+      await waitFor(() => expect(savedSettings(platform)).toMatchObject({ assistant: false }));
+    });
+
+    it('says when Claude Code is not installed', async () => {
+      await start(undefined, { assistant: true });
+      expect(await screen.findByRole('alert')).toHaveTextContent('Claude Code was not found');
+    });
+
+    it('saves the document, lets the assistant change it and shows the result', async () => {
+      const asked: { folder: string; prompt: string; before: string | undefined }[] = [];
+      const platform = await start(
+        ({ folder, prompt }, files) => {
+          asked.push({ folder, prompt, before: files.files.get('/w/a.md') });
+          files.files.set('/w/a.md', '# A, improved\n');
+          files.files.set('/w/summary.md', '# Summary\n');
+          return { text: 'I rewrote the title.', session: 'abc-12345' };
+        },
+        { assistant: true }
+      );
+      await waitFor(() => expect(box()).toBeInTheDocument());
+      await fireEvent.input(editor(), { target: { value: '# A\n\nUnsaved line\n' } });
+      await ask('Improve the title');
+
+      expect(await screen.findByText('I rewrote the title.')).toBeInTheDocument();
+      // The assistant worked on what the editor held, not on an older file.
+      expect(asked).toEqual([
+        {
+          folder: '/w',
+          prompt: 'The document open in the editor is "a.md".\n\nImprove the title',
+          before: '# A\n\nUnsaved line\n'
+        }
+      ]);
+      await waitFor(() => expect(editor().value).toBe('# A, improved\n'));
+      expect(screen.getByTestId('doc-state')).toHaveTextContent('Saved');
+      // What was there before can be had back from the version history.
+      expect(
+        (platform.versions.get('/w/a.md') ?? []).some(
+          (version) => version.kept && version.contents === '# A\n\nUnsaved line\n'
+        )
+      ).toBe(true);
+      // A file the assistant made shows up among the files.
+      await fireEvent.click(screen.getByRole('tab', { name: 'Files' }));
+      expect(await screen.findByRole('button', { name: 'summary.md' })).toBeInTheDocument();
+    });
+
+    it('shows a failure in the conversation and can start over', async () => {
+      await start(
+        () => {
+          throw new Error('Not logged in');
+        },
+        { assistant: true }
+      );
+      await waitFor(() => expect(box()).toBeInTheDocument());
+      await ask('Hello');
+      expect(await screen.findByRole('alert')).toHaveTextContent('Not logged in');
+      await click('New conversation');
+      expect(screen.queryByText('Hello')).toBeNull();
+    });
+
+    it('stops an answer that is awaited', async () => {
+      await start(() => new Promise(() => {}), { assistant: true });
+      await waitFor(() => expect(box()).toBeInTheDocument());
+      await ask('Take your time');
+      await click('Stop');
+      expect(await screen.findByRole('alert')).toHaveTextContent('Stopped');
+      expect(screen.getByRole('button', { name: 'Send' })).toBeInTheDocument();
+    });
+
+    it('asks for a folder', async () => {
+      setup({ assistant: () => ({ text: 'x', session: null }) }, undefined, { assistant: true });
+      await fireEvent.click(tabAssistant());
+      expect(
+        await screen.findByText('Open a folder for the assistant to work in.')
+      ).toBeInTheDocument();
+    });
+  });
+
   describe('notes and comments', () => {
     const TEXT = 'Hello brave new world\n';
     const SIDECAR = '/w/a.md.notes.json';

@@ -87,8 +87,12 @@ pub fn save(store: &Path, doc: &str, contents: &str, kind: Kind, now: u64) -> Re
     }
     let dir = folder(store, doc);
     let mut known = entries(&dir);
-    if let Some((_, _, newest)) = known.last() {
+    if let Some((time, letter, newest)) = known.last() {
         if read_text(newest).is_ok_and(|text| text == contents) {
+            // The same text again; asked to stay, it is no longer one a later save may replace.
+            if kind == Kind::Kept && *letter == 's' {
+                let _ = fs::rename(newest, dir.join(format!("{time}-{}.md", kind.letter())));
+            }
             return Ok(false);
         }
     }
@@ -288,5 +292,20 @@ mod tests {
         rename(store.path(), "/w/a.md", "/w/b.md").unwrap();
         assert_eq!(texts(store.path(), "/w/b.md"), ["from b", "from a"]);
         assert!(list(store.path(), "/w/a.md").is_empty());
+    }
+
+    #[test]
+    fn a_saved_version_asked_to_stay_is_not_replaced_by_the_next_save() {
+        let store = tempfile::tempdir().unwrap();
+        let doc = "/w/a.md";
+        assert!(save(store.path(), doc, "before", Kind::Saved, 1_000).unwrap());
+        // The same text, now to be kept: nothing new, but it stays.
+        assert!(!save(store.path(), doc, "before", Kind::Kept, 2_000).unwrap());
+        assert!(save(store.path(), doc, "after", Kind::Saved, 3_000).unwrap());
+        let texts: Vec<String> = list(store.path(), doc)
+            .iter()
+            .map(|version| read(store.path(), doc, version.id).unwrap())
+            .collect();
+        assert_eq!(texts, ["after", "before"]);
     }
 }

@@ -9,6 +9,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 use senkron_core::access::Access;
+use senkron_core::assistant::Reply;
 use senkron_core::cloud::CloudFolder;
 use senkron_core::history::{Kind, Version};
 use senkron_core::search::FileMatches;
@@ -367,6 +368,62 @@ fn history_move(
     senkron_core::history::rename(history.store()?, &from, &to).map_err(|e| e.to_string())
 }
 
+/// The run of Claude Code that is answering, if one is.
+#[derive(Default)]
+struct Assistant(senkron_core::assistant::Running);
+
+fn home_folder() -> Option<PathBuf> {
+    std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).map(PathBuf::from)
+}
+
+fn assistant_program() -> Option<PathBuf> {
+    let home = home_folder();
+    let path = std::env::var_os("PATH");
+    senkron_core::assistant::find(home.as_deref(), path.as_deref(), |candidate| {
+        candidate.is_file()
+    })
+}
+
+/// Where Claude Code is installed on this computer, if it is.
+#[tauri::command(async)]
+fn assistant_find() -> Option<String> {
+    assistant_program().map(text_of)
+}
+
+/// Passes a question to Claude Code, started in `folder`, and waits for the
+/// answer. It may read and change files there; see `assistant::arguments`.
+#[tauri::command(async)]
+fn assistant_ask(
+    folder: String,
+    prompt: String,
+    session: Option<String>,
+    granted: tauri::State<Granted>,
+    assistant: tauri::State<Assistant>,
+) -> Result<Reply, String> {
+    let folder = granted.check(&folder)?;
+    if !folder.is_dir() {
+        return Err(format!("{} is not a folder", folder.display()));
+    }
+    let program = assistant_program().ok_or("Claude Code is not installed on this computer")?;
+    let home = home_folder();
+    let path = std::env::var_os("PATH");
+    let search = senkron_core::assistant::search_path(&program, home.as_deref(), path.as_deref());
+    senkron_core::assistant::ask(
+        &program,
+        &folder,
+        &prompt,
+        session.as_deref(),
+        &search,
+        &assistant.0,
+    )
+}
+
+/// Stops the answer that is being waited for.
+#[tauri::command]
+fn assistant_stop(assistant: tauri::State<Assistant>) {
+    senkron_core::assistant::stop(&assistant.0);
+}
+
 /// Opens the system print dialog for the window, which can also save a PDF.
 #[tauri::command]
 fn print_page(window: tauri::WebviewWindow) -> Result<(), String> {
@@ -422,6 +479,7 @@ pub fn run() {
             app.manage(granted);
             let versions = app.path().app_data_dir().ok().map(|dir| dir.join("history"));
             app.manage(History(versions));
+            app.manage(Assistant::default());
             #[cfg(target_os = "macos")]
             install_menu(app)?;
             Ok(())
@@ -449,6 +507,9 @@ pub fn run() {
             history_list,
             history_read,
             history_move,
+            assistant_find,
+            assistant_ask,
+            assistant_stop,
             print_page
         ])
         .run(tauri::generate_context!())

@@ -3,7 +3,7 @@ import { imageMimeType } from '$lib/core/export/assets';
 import { basename, isInside, isMarkdownPath, joinPath, movedPath } from '$lib/core/paths';
 import { searchText, type FileMatches } from '$lib/core/search';
 import { buildTree, type FileEntry } from '$lib/core/tree';
-import type { DocVersion, FileKind, Platform } from './port';
+import type { AssistantReply, DocVersion, FileKind, Platform } from './port';
 
 /** Saves closer together than this count as one version, as in the desktop shell. */
 export const VERSION_WINDOW_MS = 5 * 60 * 1000;
@@ -23,9 +23,17 @@ export interface MemoryOptions {
   cloud?: CloudFolder[];
   /** The clock versions are stamped by; defaults to the real one. */
   now?: () => number;
+  /** Stands in for Claude Code; without it there is no assistant. */
+  assistant?: AssistantStandIn;
   /** Where settings are kept; defaults to memory only. */
   storage?: Pick<Storage, 'getItem' | 'setItem'>;
 }
+
+/** Answers for the assistant; it may change `platform.files` the way the real one changes files. */
+export type AssistantStandIn = (
+  request: { folder: string; prompt: string; session: string | null },
+  platform: MemoryPlatform
+) => AssistantReply | Promise<AssistantReply>;
 
 /** In-memory `Platform` used by tests and by the browser preview. */
 export class MemoryPlatform implements Platform {
@@ -36,6 +44,10 @@ export class MemoryPlatform implements Platform {
   readonly settings = new Map<string, string>();
   readonly binaries = new Map<string, Uint8Array>();
   readonly folders = new Set<string>();
+  /** Stands in for Claude Code; null means it is not installed. */
+  assistant: AssistantStandIn | null;
+  /** Fails the answer being waited for, when one is. */
+  private stopAnswer: (() => void) | null = null;
   /** The versions kept of each document, oldest first. */
   readonly versions = new Map<string, { id: number; contents: string; kept: boolean }[]>();
   /** What was moved to the trash, in order. */
@@ -54,6 +66,7 @@ export class MemoryPlatform implements Platform {
   constructor(files: Record<string, string> = {}, options: MemoryOptions = {}) {
     for (const [path, contents] of Object.entries(files)) this.files.set(path, contents);
     this.options = options;
+    this.assistant = options.assistant ?? null;
   }
 
   async pickFolder(): Promise<string | null> {
@@ -187,7 +200,11 @@ export class MemoryPlatform implements Platform {
   async saveVersion(path: string, contents: string, kept: boolean): Promise<void> {
     const list = this.versions.get(path) ?? [];
     const newest = list[list.length - 1];
-    if (newest?.contents === contents) return;
+    if (newest?.contents === contents) {
+      // The same text again; asked to stay, it is no longer one a later save may replace.
+      if (kept) newest.kept = true;
+      return;
+    }
     const now = (this.options.now ?? Date.now)();
     const sameWindow =
       newest !== undefined &&
@@ -219,6 +236,34 @@ export class MemoryPlatform implements Platform {
     this.versions.delete(from);
     const merged = [...(this.versions.get(to) ?? []), ...list].sort((a, b) => a.id - b.id);
     this.versions.set(to, merged);
+  }
+
+  async findAssistant(): Promise<string | null> {
+    return this.assistant === null ? null : '/usr/local/bin/claude';
+  }
+
+  async askAssistant(
+    folder: string,
+    prompt: string,
+    session: string | null
+  ): Promise<AssistantReply> {
+    const answer = this.assistant;
+    if (answer === null) throw new Error('Claude Code is not installed on this computer');
+    const stopped = new Promise<never>((_, reject) => {
+      this.stopAnswer = () => reject(new Error('Stopped'));
+    });
+    try {
+      return await Promise.race([
+        stopped,
+        Promise.resolve().then(() => answer({ folder, prompt, session }, this))
+      ]);
+    } finally {
+      this.stopAnswer = null;
+    }
+  }
+
+  async stopAssistant(): Promise<void> {
+    this.stopAnswer?.();
   }
 
   async searchFolder(root: string, query: string): Promise<FileMatches[]> {

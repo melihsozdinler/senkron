@@ -2,7 +2,7 @@
   import { onMount, tick, untrack } from 'svelte';
   import { backlinks, hasTag, tagCounts } from '$lib/core/catalog';
   import { cloudFolderOf, cloudName, type CloudFolder } from '$lib/core/cloud';
-  import { docName } from '$lib/core/document';
+  import { docName, isDirty } from '$lib/core/document';
   import { detectLanguage, LANGUAGES, textDirection } from '$lib/core/i18n';
   import type { ExportNotes } from '$lib/core/export/notes';
   import { DOCUMENT_CSS } from '$lib/core/export/theme';
@@ -72,6 +72,7 @@
   import { WorkspaceCatalog } from '$lib/state/catalog.svelte';
   import { compare, compareVersion, type Comparison } from '$lib/state/compare';
   import { openImage, saveEdited, storeImages, type EditableImage } from '$lib/state/images';
+  import { Assistant } from '$lib/state/assistant.svelte';
   import { FolderNotes, Notes } from '$lib/state/notes.svelte';
   import { Workspace } from '$lib/state/workspace.svelte';
   import BacklinkList from './BacklinkList.svelte';
@@ -82,6 +83,7 @@
   import ImageDialog from './ImageDialog.svelte';
   import NameDialog from './NameDialog.svelte';
   import AllNotes from './AllNotes.svelte';
+  import AssistantPanel from './AssistantPanel.svelte';
   import NotesPanel from './NotesPanel.svelte';
   import ExportMenu, { type ExportAction } from './ExportMenu.svelte';
   import FileTree, { type TreeAction } from './FileTree.svelte';
@@ -170,17 +172,23 @@
   let moving = $state<FileEntry | null>(null);
   let cloudFolders = $state<CloudFolder[]>([]);
 
-  type SidebarTab = 'files' | 'outline' | 'search' | 'notes';
+  type SidebarTab = 'files' | 'outline' | 'search' | 'notes' | 'assistant';
   const TABS: {
     id: SidebarTab;
     icon: IconName;
-    label: 'sidebar.tabFiles' | 'sidebar.tabOutline' | 'sidebar.tabSearch' | 'sidebar.tabNotes';
+    label:
+      | 'sidebar.tabFiles'
+      | 'sidebar.tabOutline'
+      | 'sidebar.tabSearch'
+      | 'sidebar.tabNotes'
+      | 'sidebar.tabAssistant';
     shortcut?: string;
   }[] = [
     { id: 'files', icon: 'files', label: 'sidebar.tabFiles' },
     { id: 'outline', icon: 'outline', label: 'sidebar.tabOutline' },
     { id: 'search', icon: 'search', label: 'sidebar.tabSearch', shortcut: 'Mod+Shift+F' },
-    { id: 'notes', icon: 'note', label: 'sidebar.tabNotes', shortcut: 'Mod+Shift+N' }
+    { id: 'notes', icon: 'note', label: 'sidebar.tabNotes', shortcut: 'Mod+Shift+N' },
+    { id: 'assistant', icon: 'assistant', label: 'sidebar.tabAssistant' }
   ];
   let tab = $state<SidebarTab>('files');
   let searchFocus = $state(0);
@@ -327,6 +335,7 @@
       typewriter: view.typewriter,
       spellcheck: view.spellcheck,
       exportNotes,
+      assistant: assistantOn,
       uiScale,
       zooms,
       lastFolder: workspace.root,
@@ -575,6 +584,53 @@
   let exporting = $state(false);
   /** Whether exports carry the notes and comments of the document. */
   let exportNotes = $state(stored.exportNotes);
+
+  // svelte-ignore state_referenced_locally
+  const assistant = new Assistant(platform);
+  /** The user turned the assistant on; until then nothing is looked for or started. */
+  let assistantOn = $state(stored.assistant);
+
+  // Claude Code is looked for once the assistant is on and its tab is shown.
+  $effect(() => {
+    const wanted = assistantOn && sidebar && tab === 'assistant';
+    untrack(() => {
+      if (wanted && assistant.available === null) void assistant.detect();
+    });
+  });
+
+  // A conversation is about one folder.
+  $effect(() => {
+    void workspace.root;
+    untrack(() => assistant.reset());
+  });
+
+  /**
+   * Passes a question to the assistant. What the editor holds is saved first,
+   * so that it works on the text the user sees, and kept as a version to go
+   * back to; afterwards the folder and the open document are read again.
+   */
+  async function askAssistant(text: string) {
+    const root = workspace.root;
+    if (root === null || !assistantOn) return;
+    const doc = workspace.doc;
+    try {
+      if (doc && doc.path !== null) {
+        if (isDirty(doc) && !(await workspace.save())) {
+          showNotice(t('assistant.saveFirst'));
+          return;
+        }
+        await platform.saveVersion(doc.path, doc.text, true).catch(() => undefined);
+      }
+      await assistant.send(text, root, workspace.doc?.path ?? null);
+      if (workspace.root !== root) return;
+      await workspace.refreshTree();
+      if ((await workspace.syncWithDisk()) === 'reloaded') showNotice(t('notice.reloaded'));
+      catalog.invalidate();
+      void catalog.sync(filePaths);
+    } catch (error) {
+      workspace.report(error);
+    }
+  }
 
   /** The notes an export takes along, when that is asked for and there are any. */
   function notesForExport(): ExportNotes | undefined {
@@ -1178,6 +1234,21 @@
                 onshow={showNote}
               />
             {/if}
+          {:else if tab === 'assistant'}
+            <AssistantPanel
+              enabled={assistantOn}
+              available={assistant.available}
+              folder={workspace.root !== null}
+              messages={assistant.messages}
+              busy={assistant.busy}
+              onenable={(enabled) => {
+                assistantOn = enabled;
+                if (!enabled) assistant.reset();
+              }}
+              onsend={askAssistant}
+              onstop={() => assistant.stop()}
+              onreset={() => assistant.reset()}
+            />
           {:else if tab === 'search'}
             {#if workspace.root === null}
               <p class="hint">{t('search.noFolder')}</p>

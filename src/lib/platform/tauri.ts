@@ -6,7 +6,7 @@ import type { CloudFolder } from '$lib/core/cloud';
 import { toBase64 } from '$lib/core/export/assets';
 import type { FileMatches } from '$lib/core/search';
 import type { FileEntry } from '$lib/core/tree';
-import type { DocVersion, FileKind, Platform } from './port';
+import type { AssistantReply, DocVersion, FileKind, Platform } from './port';
 
 /** Desktop implementation of `Platform`. Keep it free of logic. */
 export class TauriPlatform implements Platform {
@@ -92,6 +92,22 @@ export class TauriPlatform implements Platform {
 
   async moveVersions(from: string, to: string): Promise<void> {
     await invoke('history_move', { from, to });
+  }
+
+  async findAssistant(): Promise<string | null> {
+    return invoke<string | null>('assistant_find');
+  }
+
+  async askAssistant(
+    folder: string,
+    prompt: string,
+    session: string | null
+  ): Promise<AssistantReply> {
+    return invoke<AssistantReply>('assistant_ask', { folder, prompt, session });
+  }
+
+  async stopAssistant(): Promise<void> {
+    await invoke('assistant_stop');
   }
 
   async searchFolder(root: string, query: string): Promise<FileMatches[]> {

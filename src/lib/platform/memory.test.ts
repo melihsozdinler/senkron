@@ -271,6 +271,40 @@ describe('MemoryPlatform', () => {
     expect(await platform.requestClose()).toBe(false);
   });
 
+  describe('assistant', () => {
+    it('is not installed unless something stands in for it', async () => {
+      const platform = new MemoryPlatform();
+      expect(await platform.findAssistant()).toBeNull();
+      await expect(platform.askAssistant('/w', 'hi', null)).rejects.toThrow('not installed');
+      await expect(platform.stopAssistant()).resolves.toBeUndefined();
+    });
+
+    it('answers through its stand-in, which may change files', async () => {
+      const platform = new MemoryPlatform(
+        { '/w/a.md': 'A' },
+        {
+          assistant: ({ folder, prompt, session }, files) => {
+            files.files.set(`${folder}/a.md`, prompt);
+            return { text: 'Done', session: session ?? 'new' };
+          }
+        }
+      );
+      expect(await platform.findAssistant()).not.toBeNull();
+      expect(await platform.askAssistant('/w', 'B', null)).toEqual({
+        text: 'Done',
+        session: 'new'
+      });
+      expect(platform.files.get('/w/a.md')).toBe('B');
+    });
+
+    it('fails the answer that is stopped', async () => {
+      const platform = new MemoryPlatform({}, { assistant: () => new Promise(() => {}) });
+      const asked = platform.askAssistant('/w', 'long', null);
+      await platform.stopAssistant();
+      await expect(asked).rejects.toThrow('Stopped');
+    });
+  });
+
   describe('versions', () => {
     const MINUTE = 60_000;
     function make() {
@@ -318,6 +352,17 @@ describe('MemoryPlatform', () => {
       await platform.saveVersion('/w/a.md', 'put back', true);
       await platform.saveVersion('/w/a.md', 'abcde', false);
       expect(await texts()).toEqual(['abcde', 'put back', 'abcd', 'abc', 'opened']);
+    });
+
+    it('does not let a save replace a version that was asked to stay', async () => {
+      const platform = new MemoryPlatform({}, { now: () => 1000 });
+      await platform.saveVersion('/w/a.md', 'before', false);
+      await platform.saveVersion('/w/a.md', 'before', true);
+      await platform.saveVersion('/w/a.md', 'after', false);
+      const versions = await platform.listVersions('/w/a.md');
+      expect(
+        await Promise.all(versions.map((version) => platform.readVersion('/w/a.md', version.id)))
+      ).toEqual(['after', 'before']);
     });
 
     it('keeps versions in order when the clock goes back, and forgets the oldest', async () => {

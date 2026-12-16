@@ -5,6 +5,7 @@
 //! wrappers around these functions.
 
 pub mod access;
+pub mod assistant;
 pub mod assets;
 pub mod cloud;
 pub mod entries;

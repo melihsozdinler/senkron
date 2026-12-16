@@ -143,6 +143,21 @@ describe('TauriPlatform', () => {
     });
     await platform.createFile('/w/new.md');
     expect(mocks.invoke).toHaveBeenLastCalledWith('create_file', { path: '/w/new.md' });
+    mocks.invoke.mockResolvedValueOnce('/usr/local/bin/claude');
+    expect(await platform.findAssistant()).toBe('/usr/local/bin/claude');
+    expect(mocks.invoke).toHaveBeenLastCalledWith('assistant_find');
+    mocks.invoke.mockResolvedValueOnce({ text: 'Done', session: 'abc' });
+    expect(await platform.askAssistant('/w', 'Fix it', null)).toEqual({
+      text: 'Done',
+      session: 'abc'
+    });
+    expect(mocks.invoke).toHaveBeenLastCalledWith('assistant_ask', {
+      folder: '/w',
+      prompt: 'Fix it',
+      session: null
+    });
+    await platform.stopAssistant();
+    expect(mocks.invoke).toHaveBeenLastCalledWith('assistant_stop');
     await platform.renameEntry('/w/a.md', '/w/b.md');
     expect(mocks.invoke).toHaveBeenLastCalledWith('rename_entry', {
       from: '/w/a.md',

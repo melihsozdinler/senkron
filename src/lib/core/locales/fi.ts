@@ -174,6 +174,29 @@ export const locale: Locale = {
     'notes.scopeFolder': 'Kaikki asiakirjat',
     'notes.folderEmpty': 'Tässä kansiossa ei ole vielä muistiinpanoja.',
     'notes.folderLoading': 'Luetaan muistiinpanoja…',
+    'sidebar.tabAssistant': 'Assistant',
+    'assistant.intro': 'Ask Claude Code about the open folder, or have it change your documents.',
+    'assistant.factFiles':
+      'It can read and change the files in the open folder. It gets no shell and no access to the web.',
+    'assistant.factNetwork':
+      'What you write, and the files it reads, are sent to Anthropic by Claude Code. Senkron itself sends nothing.',
+    'assistant.factAccount':
+      'It runs the Claude Code installed on this computer, on your account and at your cost.',
+    'assistant.enable': 'Turn on the assistant',
+    'assistant.disable': 'Turn off the assistant',
+    'assistant.missing':
+      'Claude Code was not found on this computer. Install it, sign in once in a terminal, then come back.',
+    'assistant.noFolder': 'Open a folder for the assistant to work in.',
+    'assistant.conversation': 'Conversation',
+    'assistant.empty': 'Ask about your documents, or say what to change in the open one.',
+    'assistant.working': 'Working…',
+    'assistant.placeholder': 'Message the assistant…',
+    'assistant.send': 'Send',
+    'assistant.stop': 'Stop',
+    'assistant.reset': 'New conversation',
+    'assistant.note':
+      'Changes are written to your files. The open document is saved first and kept in its version history.',
+    'assistant.saveFirst': 'Save the document first: the assistant works on the saved file.',
     'language.label': 'Kieli',
     'sidebar.tabFiles': 'Tiedostot',
     'sidebar.tabOutline': 'Jäsennys',

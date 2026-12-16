@@ -17,6 +17,8 @@ export interface Settings {
   spellcheck: boolean;
   /** Writes notes and comments into exports. Off unless the user turns it on. */
   exportNotes: boolean;
+  /** The assistant (Claude Code run in the open folder) is turned on. Off unless the user asks for it. */
+  assistant: boolean;
   /** The size of the interface around the document; 1 is the actual size. */
   uiScale: number;
   /** The scale each document was last read at, where it is not the actual size. */
@@ -53,6 +55,7 @@ export const DEFAULT_SETTINGS: Settings = {
   typewriter: false,
   spellcheck: true,
   exportNotes: false,
+  assistant: false,
   uiScale: DEFAULT_ZOOM,
   zooms: {},
   lastFolder: null,
@@ -125,6 +128,7 @@ export function parseSettings(raw: string | null): Settings {
     typewriter: data.typewriter === true,
     spellcheck: data.spellcheck !== false,
     exportNotes: data.exportNotes === true,
+    assistant: data.assistant === true,
     uiScale: clampZoom(data.uiScale),
     zooms,
     lastFolder: typeof data.lastFolder === 'string' ? data.lastFolder : null,
