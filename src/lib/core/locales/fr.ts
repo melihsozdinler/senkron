@@ -177,28 +177,31 @@ export const locale: Locale = {
     'notes.folderEmpty': 'Aucune note dans ce dossier pour le moment.',
     'notes.folderLoading': 'Lecture des notes…',
     'sidebar.tabAssistant': 'Assistant',
-    'assistant.intro': 'Ask Claude Code about the open folder, or have it change your documents.',
+    'assistant.intro':
+      'Interrogez Claude Code sur le dossier ouvert, ou demandez-lui de modifier vos documents.',
     'assistant.factFiles':
-      'It can read and change the files in the open folder. It gets no shell and no access to the web.',
+      'Il peut lire et modifier les fichiers du dossier ouvert. Il n’a ni shell ni accès au web.',
     'assistant.factNetwork':
-      'What you write, and the files it reads, are sent to Anthropic by Claude Code. Senkron itself sends nothing.',
+      'Ce que vous écrivez, ainsi que les fichiers qu’il lit, sont envoyés à Anthropic par Claude Code. Senkron lui-même n’envoie rien.',
     'assistant.factAccount':
-      'It runs the Claude Code installed on this computer, on your account and at your cost.',
-    'assistant.enable': 'Turn on the assistant',
-    'assistant.disable': 'Turn off the assistant',
+      'Il exécute le Claude Code installé sur cet ordinateur, avec votre compte et à vos frais.',
+    'assistant.enable': 'Activer l’assistant',
+    'assistant.disable': 'Désactiver l’assistant',
     'assistant.missing':
-      'Claude Code was not found on this computer. Install it, sign in once in a terminal, then come back.',
-    'assistant.noFolder': 'Open a folder for the assistant to work in.',
+      'Claude Code est introuvable sur cet ordinateur. Installez-le, connectez-vous une fois dans un terminal, puis revenez ici.',
+    'assistant.noFolder': 'Ouvrez un dossier dans lequel l’assistant pourra travailler.',
     'assistant.conversation': 'Conversation',
-    'assistant.empty': 'Ask about your documents, or say what to change in the open one.',
-    'assistant.working': 'Working…',
-    'assistant.placeholder': 'Message the assistant…',
-    'assistant.send': 'Send',
-    'assistant.stop': 'Stop',
-    'assistant.reset': 'New conversation',
+    'assistant.empty':
+      'Posez une question sur vos documents, ou dites ce qu’il faut modifier dans celui qui est ouvert.',
+    'assistant.working': 'Travail en cours…',
+    'assistant.placeholder': 'Écrire à l’assistant…',
+    'assistant.send': 'Envoyer',
+    'assistant.stop': 'Arrêter',
+    'assistant.reset': 'Nouvelle conversation',
     'assistant.note':
-      'Changes are written to your files. The open document is saved first and kept in its version history.',
-    'assistant.saveFirst': 'Save the document first: the assistant works on the saved file.',
+      'Les modifications sont écrites dans vos fichiers. Le document ouvert est d’abord enregistré et conservé dans son historique des versions.',
+    'assistant.saveFirst':
+      'Enregistrez d’abord le document : l’assistant travaille sur le fichier enregistré.',
     'language.label': 'Langue',
     'sidebar.tabFiles': 'Fichiers',
     'sidebar.tabOutline': 'Plan',
