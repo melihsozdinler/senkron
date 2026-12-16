@@ -197,6 +197,31 @@ export const locale: Locale = {
     'assistant.note':
       'Değişiklikler dosyalarınıza yazılır. Açık belge önce kaydedilir ve sürüm geçmişinde saklanır.',
     'assistant.saveFirst': 'Önce belgeyi kaydedin: asistan kaydedilmiş dosya üzerinde çalışır.',
+    'tour.title': 'Kısa bir Senkron turu',
+    'tour.menu': 'Tura çık',
+    'tour.skip': 'Geç',
+    'tour.back': 'Geri',
+    'tour.next': 'İleri',
+    'tour.done': 'Yazmaya başla',
+    'tour.step': 'Adım {n} / {total}',
+    'tour.welcomeTitle': "Senkron'a hoş geldiniz",
+    'tour.welcomeText':
+      'Belgelerinizi kendi diskinizde düz dosyalar olarak tutan bir Markdown editörü. Bu kısa tur neyin nerede olduğunu gösterir. İstediğiniz an çıkabilirsiniz.',
+    'tour.writeTitle': 'Yazın, sonucu görün',
+    'tour.writeText':
+      'Başlıklar, listeler, tablolar, formüller ve diyagramlar siz yazarken biçimlenir. {shortcut} canlı önizleme ile Markdown kaynağı arasında geçiş yapar.',
+    'tour.folderTitle': 'Bir klasörde çalışın',
+    'tour.folderText':
+      'Bir klasör açtığınızda kenar çubuğunda dosyaları, arama, belgenin ana hatları ve etiketleri görünür. {shortcut} herhangi bir belgeyi adıyla açar.',
+    'tour.linksTitle': 'Belgeleri bağlayın, not bırakın',
+    'tour.linksText':
+      'Başka bir belgeye bağlantı vermek için [[ yazın. Bir dosyayı taşımak ya da yeniden adlandırmak bağlantılarını bozmaz. Not bırakmak için bir bölüm seçin. Notlar belgenin içinde değil, yanında saklanır.',
+    'tour.shareTitle': 'Paylaşın ya da geri dönün',
+    'tour.shareText':
+      'HTML, Word ya da PDF olarak dışa aktarın veya biçimli metni bir e-postaya kopyalayın. Önceki kayıtlar sürüm geçmişinde kalır; eski bir metin geri getirilebilir.',
+    'tour.privateTitle': 'Sizin ve size özel',
+    'tour.privateText':
+      'Senkron hiçbir yere bir şey göndermez. Tek istisna isteğe bağlı asistandır; kenar çubuğundan siz açana kadar kapalı kalır. Bu turu menüden yeniden açabilirsiniz.',
     'language.label': 'Dil',
     'sidebar.tabFiles': 'Dosyalar',
     'sidebar.tabOutline': 'Ana hatlar',

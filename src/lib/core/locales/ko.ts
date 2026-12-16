@@ -194,6 +194,31 @@ export const locale: Locale = {
     'assistant.note':
       '변경 내용은 파일에 기록됩니다. 열려 있는 문서는 먼저 저장되고 버전 기록에 보관됩니다.',
     'assistant.saveFirst': '먼저 문서를 저장하세요. 어시스턴트는 저장된 파일로 작업합니다.',
+    'tour.title': 'A short tour of Senkron',
+    'tour.menu': 'Take the tour',
+    'tour.skip': 'Skip',
+    'tour.back': 'Back',
+    'tour.next': 'Next',
+    'tour.done': 'Start writing',
+    'tour.step': 'Step {n} of {total}',
+    'tour.welcomeTitle': 'Welcome to Senkron',
+    'tour.welcomeText':
+      'A Markdown editor that keeps your documents as plain files on your own disk. This short tour shows where things are. You can leave it at any time.',
+    'tour.writeTitle': 'Write and see the result',
+    'tour.writeText':
+      'Headings, lists, tables, math and diagrams take shape as you type. {shortcut} switches between the live preview and the Markdown source.',
+    'tour.folderTitle': 'Work in a folder',
+    'tour.folderText':
+      'Open a folder and the sidebar shows its files, a search, the outline of the document and its tags. {shortcut} opens any document by name.',
+    'tour.linksTitle': 'Link documents and leave notes',
+    'tour.linksText':
+      'Type [[ to link to another document. Moving or renaming a file keeps its links working. Select a passage to leave a note on it. Notes are kept beside the document, not inside it.',
+    'tour.shareTitle': 'Share it, or go back',
+    'tour.shareText':
+      'Export to HTML, Word or PDF, or copy the formatted text into an email. Earlier saves stay in the version history, so an older text can be brought back.',
+    'tour.privateTitle': 'Yours, and private',
+    'tour.privateText':
+      'Senkron sends nothing anywhere. The one exception is the optional assistant, which stays off until you turn it on in the sidebar. This tour can be opened again from the menu.',
     'language.label': '언어',
     'sidebar.tabFiles': '파일',
     'sidebar.tabOutline': '개요',

@@ -998,7 +998,8 @@ describe('App', () => {
         'Zoom out',
         'Actual size',
         'Compare',
-        'Toggle sidebar'
+        'Toggle sidebar',
+        'Take the tour'
       ]);
       for (const name of [
         'Start page',
@@ -1045,11 +1046,11 @@ describe('App', () => {
       await press('ArrowDown');
       expect(item('New document')).toHaveFocus();
       await press('ArrowUp');
-      expect(item('Toggle sidebar')).toHaveFocus();
+      expect(item('Take the tour')).toHaveFocus();
       await press('Home');
       expect(item('New document')).toHaveFocus();
       await press('End');
-      expect(item('Toggle sidebar')).toHaveFocus();
+      expect(item('Take the tour')).toHaveFocus();
       await press('ArrowDown');
       expect(item('New document')).toHaveFocus();
       for (let i = 0; i < 4; i++) await press('ArrowDown');
@@ -2521,6 +2522,46 @@ describe('App', () => {
       await shortcut('N', { shiftKey: true });
       await waitFor(() => expect(box()).toHaveFocus());
       expect(tabNotes()).toHaveAttribute('aria-selected', 'true');
+    });
+  });
+
+  describe('tour', () => {
+    const tourDialog = () => screen.queryByRole('dialog', { name: 'A short tour of Senkron' });
+    const launch = (settings?: Record<string, unknown>) => {
+      const platform = new MemoryPlatform({ '/w/a.md': '# A\n' }, { folder: '/w' });
+      if (settings) platform.writeSetting(SETTINGS_KEY, JSON.stringify(settings));
+      render(App, { platform, firstTour: true });
+      return platform;
+    };
+
+    it('opens on a first launch and not again once it was left', async () => {
+      const platform = launch();
+      expect(tourDialog()).toHaveTextContent('Welcome to Senkron');
+      await click('Skip');
+      expect(tourDialog()).toBeNull();
+      await waitFor(() => expect(savedSettings(platform).toured).toBe(true));
+    });
+
+    it('stays away after it was shown once', () => {
+      launch({ toured: true });
+      expect(tourDialog()).toBeNull();
+    });
+
+    it('does not open by itself where the app is not asked to', () => {
+      setup();
+      expect(tourDialog()).toBeNull();
+    });
+
+    it('opens again from the menu and ends on the last step', async () => {
+      const platform = setup();
+      await click('Menu');
+      await fireEvent.click(screen.getByRole('menuitem', { name: 'Take the tour' }));
+      expect(tourDialog()).toHaveTextContent('Step 1 of 6');
+      for (let step = 1; step < 6; step++) await click('Next');
+      expect(tourDialog()).toHaveTextContent('Yours, and private');
+      await click('Start writing');
+      expect(tourDialog()).toBeNull();
+      await waitFor(() => expect(savedSettings(platform).toured).toBe(true));
     });
   });
 });

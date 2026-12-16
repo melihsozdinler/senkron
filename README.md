@@ -25,6 +25,7 @@ A free, open-source, local-first Markdown editor for the desktop. No accounts, n
 
 ### Finding your way
 
+- **A first tour.** The first launch opens a six-step tour of where things are; it can be skipped, and opened again from the menu ("Take the tour"). It is written in English and Turkish; in the other languages its text is still English.
 - **Start page** with suggested and recent documents. Suggestions are ranked on this computer from your own history: how often and how lately a document was opened, what you usually open after the current one, and whether it is in the open workspace. Nothing is sent anywhere.
 - **Workspaces.** Every folder you open is remembered with the document it was last showing. Switch between them from the sidebar, or create a new workspace folder and start writing in it.
 - **File browser** in the sidebar, drawn as a tree with a filter box: folders open and close with a click, and files sit under their folder. Create documents and folders, rename them, move them to another folder (drag a row onto a folder, or use "Move to…"), or move them to the trash: from the button on each row, a right click, or `F2` to rename. A name that is taken is never replaced, the open document follows a rename, and what you remove goes to the system trash, where it can be restored.
@@ -135,6 +136,7 @@ Masaüstü için ücretsiz, açık kaynaklı, dosyalarınızı kendi bilgisayar�
 
 ### Belgeler arasında gezinme
 
+- **İlk tur.** Uygulama ilk açıldığında neyin nerede olduğunu gösteren altı adımlı bir tur açılır; geçilebilir ve menüden ("Tura çık") yeniden açılabilir. Tur İngilizce ve Türkçe yazıldı; öteki dillerde metni şimdilik İngilizce.
 - **Başlangıç sayfası**, önerilen ve son açılan belgelerle. Öneriler bu bilgisayarda, kendi geçmişinizden sıralanır: belgenin ne sıklıkla ve ne kadar yakın zamanda açıldığı, şu anki belgeden sonra genellikle hangisini açtığınız ve açık çalışma alanında olup olmadığı. Hiçbir şey dışarı gönderilmez.
 - **Çalışma alanları.** Açtığınız her klasör, en son gösterdiği belgeyle birlikte hatırlanır. Kenar çubuğundan aralarında geçiş yapabilir ya da yeni bir çalışma alanı klasörü oluşturup yazmaya başlayabilirsiniz.
 - **Dosya gezgini** kenar çubuğunda, süzme kutusuyla ve ağaç görünümünde: klasörler tıklayınca açılıp kapanır, dosyalar klasörlerinin altında durur. Belge ve klasör oluşturun, yeniden adlandırın, başka bir klasöre taşıyın (satırı bir klasörün üzerine sürükleyin ya da "Taşı…" seçeneğini kullanın) ya da çöp kutusuna taşıyın: her satırdaki düğmeden, sağ tıklamayla ya da yeniden adlandırmak için `F2` ile. Kullanılan bir adın üzerine asla yazılmaz, açık belge yeni adını izler ve kaldırdığınız şey sistemin çöp kutusuna gider; oradan geri alınabilir.

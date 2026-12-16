@@ -77,6 +77,7 @@
   import { Workspace } from '$lib/state/workspace.svelte';
   import BacklinkList from './BacklinkList.svelte';
   import AppMenu, { type MenuSection } from './AppMenu.svelte';
+  import TourDialog from './TourDialog.svelte';
   import DiffView from './DiffView.svelte';
   import { browserCodec, type ImageCodec } from './image-codec';
   import HistoryDialog from './HistoryDialog.svelte';
@@ -100,9 +101,11 @@
     platform: Platform;
     /** Reads and writes image files for the image tools; tests pass their own. */
     imageCodec?: ImageCodec;
+    /** Opens the tour on a first launch; the browser preview and the tests start without it. */
+    firstTour?: boolean;
   }
 
-  let { platform, imageCodec = browserCodec }: Props = $props();
+  let { platform, imageCodec = browserCodec, firstTour = false }: Props = $props();
 
   // The platform is fixed for the lifetime of the app.
   // svelte-ignore state_referenced_locally
@@ -118,6 +121,14 @@
   let chosenLanguage = $state(stored.language);
 
   let mode = $state(stored.mode);
+  /** Whether the tour was shown; it opens by itself once. */
+  let toured = $state(stored.toured);
+  // svelte-ignore state_referenced_locally
+  let tour = $state(firstTour && !stored.toured);
+  function closeTour() {
+    tour = false;
+    toured = true;
+  }
   let sidebar = $state(stored.sidebar);
   let recentFolders = $state(stored.recentFolders);
   let recentFiles = $state(stored.recentFiles);
@@ -336,6 +347,7 @@
       spellcheck: view.spellcheck,
       exportNotes,
       assistant: assistantOn,
+      toured,
       uiScale,
       zooms,
       lastFolder: workspace.root,
@@ -985,7 +997,8 @@
           { id: 'compare', label: t('compare.button'), shortcut: key('Mod+D'), disabled: none, run: toggleCompare },
           { id: 'sidebar', label: t('toolbar.toggleSidebar'), shortcut: key('Mod+\\'), run: () => (sidebar = !sidebar) }
         ]
-      }
+      },
+      { id: 'help', items: [{ id: 'tour', label: t('tour.menu'), run: () => (tour = true) }] }
     ];
   });
 
@@ -1486,6 +1499,10 @@
 
 {#if editing}
   <ImageDialog image={editing.image} codec={imageCodec} onsave={saveImage} onclose={() => closeImage()} />
+{/if}
+
+{#if tour}
+  <TourDialog {mac} onclose={closeTour} />
 {/if}
 
 {#if quickOpen}

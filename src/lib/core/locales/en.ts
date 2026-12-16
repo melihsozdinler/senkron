@@ -173,6 +173,31 @@ export const messages = {
   'assistant.note':
     'Changes are written to your files. The open document is saved first and kept in its version history.',
   'assistant.saveFirst': 'Save the document first: the assistant works on the saved file.',
+  'tour.title': 'A short tour of Senkron',
+  'tour.menu': 'Take the tour',
+  'tour.skip': 'Skip',
+  'tour.back': 'Back',
+  'tour.next': 'Next',
+  'tour.done': 'Start writing',
+  'tour.step': 'Step {n} of {total}',
+  'tour.welcomeTitle': 'Welcome to Senkron',
+  'tour.welcomeText':
+    'A Markdown editor that keeps your documents as plain files on your own disk. This short tour shows where things are. You can leave it at any time.',
+  'tour.writeTitle': 'Write and see the result',
+  'tour.writeText':
+    'Headings, lists, tables, math and diagrams take shape as you type. {shortcut} switches between the live preview and the Markdown source.',
+  'tour.folderTitle': 'Work in a folder',
+  'tour.folderText':
+    'Open a folder and the sidebar shows its files, a search, the outline of the document and its tags. {shortcut} opens any document by name.',
+  'tour.linksTitle': 'Link documents and leave notes',
+  'tour.linksText':
+    'Type [[ to link to another document. Moving or renaming a file keeps its links working. Select a passage to leave a note on it. Notes are kept beside the document, not inside it.',
+  'tour.shareTitle': 'Share it, or go back',
+  'tour.shareText':
+    'Export to HTML, Word or PDF, or copy the formatted text into an email. Earlier saves stay in the version history, so an older text can be brought back.',
+  'tour.privateTitle': 'Yours, and private',
+  'tour.privateText':
+    'Senkron sends nothing anywhere. The one exception is the optional assistant, which stays off until you turn it on in the sidebar. This tour can be opened again from the menu.',
   'language.label': 'Language',
   'sidebar.tabFiles': 'Files',
   'sidebar.tabOutline': 'Outline',
