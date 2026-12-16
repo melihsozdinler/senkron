@@ -223,6 +223,7 @@ export const locale: Locale = {
     'assistant.worksIn': '{folder} में काम करता है',
     'assistant.tools': 'केवल फ़ाइलें, शेल नहीं, वेब नहीं',
     'assistant.searching': 'Claude Code खोजा जा रहा है…',
+    'sidebar.resize': 'साइडबार का आकार बदलें',
     'language.label': 'भाषा',
     'sidebar.tabFiles': 'फ़ाइलें',
     'sidebar.tabOutline': 'रूपरेखा',

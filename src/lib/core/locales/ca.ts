@@ -230,6 +230,7 @@ export const locale: Locale = {
     'assistant.worksIn': 'Treballa a {folder}',
     'assistant.tools': 'Només fitxers, sense terminal ni web',
     'assistant.searching': 'Cercant Claude Code…',
+    'sidebar.resize': 'Redimensiona la barra lateral',
     'language.label': 'Llengua',
     'sidebar.tabFiles': 'Fitxers',
     'sidebar.tabOutline': 'Esquema',

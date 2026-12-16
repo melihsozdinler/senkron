@@ -234,6 +234,7 @@ export const locale: Locale = {
     'assistant.worksIn': 'Працює в папці {folder}',
     'assistant.tools': 'Лише файли, без термінала, без інтернету',
     'assistant.searching': 'Пошук Claude Code…',
+    'sidebar.resize': 'Змінити ширину бічної панелі',
     'language.label': 'Мова',
     'sidebar.tabFiles': 'Файли',
     'sidebar.tabOutline': 'Структура',

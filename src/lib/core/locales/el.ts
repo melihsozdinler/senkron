@@ -232,6 +232,7 @@ export const locale: Locale = {
     'assistant.worksIn': 'Εργάζεται στον φάκελο {folder}',
     'assistant.tools': 'Μόνο αρχεία, χωρίς κέλυφος, χωρίς ιστό',
     'assistant.searching': 'Αναζήτηση του Claude Code…',
+    'sidebar.resize': 'Αλλαγή μεγέθους πλαϊνής γραμμής',
     'language.label': 'Γλώσσα',
     'sidebar.tabFiles': 'Αρχεία',
     'sidebar.tabOutline': 'Διάρθρωση',

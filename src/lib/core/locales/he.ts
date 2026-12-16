@@ -223,6 +223,7 @@ export const locale: Locale = {
     'assistant.worksIn': 'עובד בתיקייה {folder}',
     'assistant.tools': 'קבצים בלבד, בלי מסוף, בלי אינטרנט',
     'assistant.searching': 'מחפש את Claude Code…',
+    'sidebar.resize': 'שינוי רוחב סרגל הצד',
     'language.label': 'שפה',
     'sidebar.tabFiles': 'קבצים',
     'sidebar.tabOutline': 'מתאר',

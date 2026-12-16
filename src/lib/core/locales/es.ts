@@ -229,6 +229,7 @@ export const locale: Locale = {
     'assistant.worksIn': 'Trabaja en {folder}',
     'assistant.tools': 'Solo archivos, sin terminal ni web',
     'assistant.searching': 'Buscando Claude Code…',
+    'sidebar.resize': 'Cambiar el ancho de la barra lateral',
     'language.label': 'Idioma',
     'sidebar.tabFiles': 'Archivos',
     'sidebar.tabOutline': 'Esquema',

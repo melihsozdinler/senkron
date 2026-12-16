@@ -231,6 +231,7 @@ export const locale: Locale = {
     'assistant.worksIn': 'Radi u mapi {folder}',
     'assistant.tools': 'Samo datoteke, bez ljuske, bez weba',
     'assistant.searching': 'Traži se Claude Code…',
+    'sidebar.resize': 'Promijeni širinu bočne trake',
     'language.label': 'Jezik',
     'sidebar.tabFiles': 'Datoteke',
     'sidebar.tabOutline': 'Struktura',

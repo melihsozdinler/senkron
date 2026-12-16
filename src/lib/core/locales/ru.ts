@@ -233,6 +233,7 @@ export const locale: Locale = {
     'assistant.worksIn': 'Работает в папке {folder}',
     'assistant.tools': 'Только файлы, без терминала, без интернета',
     'assistant.searching': 'Поиск Claude Code…',
+    'sidebar.resize': 'Изменить ширину боковой панели',
     'language.label': 'Язык',
     'sidebar.tabFiles': 'Файлы',
     'sidebar.tabOutline': 'Структура',

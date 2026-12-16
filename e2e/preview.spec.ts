@@ -20,7 +20,7 @@ test('renders Markdown in place and hides the markup', async ({ page }) => {
   await expect(page.locator('.cm-md-link')).toHaveText('link');
   await expect(page.locator('.cm-md-code')).toHaveText('code');
   await expect(page.locator('.cm-md-bullet')).toHaveCount(1);
-  await expect(page.getByRole('separator')).toBeVisible();
+  await expect(page.locator('.cm-md-rule')).toBeVisible();
 });
 
 test('shows the source of the element under the cursor', async ({ page }) => {

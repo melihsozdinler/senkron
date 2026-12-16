@@ -228,6 +228,7 @@ export const locale: Locale = {
     'assistant.worksIn': 'Работи в папка {folder}',
     'assistant.tools': 'Само файлове, без терминал, без уеб',
     'assistant.searching': 'Търсене на Claude Code…',
+    'sidebar.resize': 'Преоразмеряване на страничната лента',
     'language.label': 'Език',
     'sidebar.tabFiles': 'Файлове',
     'sidebar.tabOutline': 'Структура',

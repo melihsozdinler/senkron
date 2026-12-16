@@ -229,6 +229,7 @@ export const locale: Locale = {
     'assistant.worksIn': 'Työskentelee kansiossa {folder}',
     'assistant.tools': 'Vain tiedostot, ei komentotulkkia, ei verkkoa',
     'assistant.searching': 'Etsitään Claude Codea…',
+    'sidebar.resize': 'Muuta sivupalkin leveyttä',
     'language.label': 'Kieli',
     'sidebar.tabFiles': 'Tiedostot',
     'sidebar.tabOutline': 'Jäsennys',

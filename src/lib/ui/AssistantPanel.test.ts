@@ -138,6 +138,13 @@ describe('AssistantPanel', () => {
     });
   });
 
+  it('lets the field grow with what is written', async () => {
+    setup();
+    Object.defineProperty(box(), 'scrollHeight', { configurable: true, value: 96 });
+    await fireEvent.input(box(), { target: { value: 'one\ntwo\nthree' } });
+    expect(box().style.height).toBe('96px');
+  });
+
   it('starts a new conversation and can be turned off', async () => {
     const { onreset, onenable } = setup({ messages: MESSAGES });
     await click('New conversation');

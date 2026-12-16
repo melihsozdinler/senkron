@@ -221,6 +221,7 @@ export const locale: Locale = {
     'assistant.worksIn': 'ทำงานใน {folder}',
     'assistant.tools': 'เฉพาะไฟล์ ไม่มีเชลล์ ไม่มีเว็บ',
     'assistant.searching': 'กำลังค้นหา Claude Code…',
+    'sidebar.resize': 'ปรับความกว้างแถบด้านข้าง',
     'language.label': 'ภาษา',
     'sidebar.tabFiles': 'ไฟล์',
     'sidebar.tabOutline': 'เค้าร่าง',

@@ -64,6 +64,15 @@
     }).format(waited)
   );
 
+  let field = $state<HTMLTextAreaElement>();
+  // The field grows with what is written, up to a limit set in the styles.
+  $effect(() => {
+    void draft;
+    if (!field) return;
+    field.style.height = 'auto';
+    field.style.height = `${field.scrollHeight}px`;
+  });
+
   function send(event: Event) {
     event.preventDefault();
     if (busy || draft.trim() === '') return;
@@ -134,15 +143,19 @@
         </p>
       {/if}
     </div>
-    <form onsubmit={send}>
+    <form class="composer" onsubmit={send}>
       <textarea
-        rows="2"
+        rows="1"
         aria-label={t('assistant.placeholder')}
         placeholder={t('assistant.placeholder')}
         bind:value={draft}
+        bind:this={field}
         {onkeydown}
       ></textarea>
       <div class="row">
+        <button type="button" class="quiet" disabled={messages.length === 0} onclick={onreset}>
+          {t('assistant.reset')}
+        </button>
         {#if busy}
           <button type="button" class="primary" onclick={onstop}>{t('assistant.stop')}</button>
         {:else}
@@ -150,9 +163,6 @@
             {t('assistant.send')}
           </button>
         {/if}
-        <button type="button" disabled={messages.length === 0} onclick={onreset}>
-          {t('assistant.reset')}
-        </button>
       </div>
     </form>
     <p class="where">
@@ -168,8 +178,8 @@
   .panel {
     display: flex;
     flex-direction: column;
-    gap: 0.6rem;
-    padding: 0 0.3rem;
+    gap: 0.85rem;
+    padding: 0.2rem 0.4rem 0.4rem;
   }
   .lead,
   .hint,
@@ -182,7 +192,8 @@
     color: var(--text-muted);
   }
   .where {
-    font-size: 0.82em;
+    font-size: 0.8em;
+    line-height: 1.45;
   }
   .facts {
     margin: 0;
@@ -195,15 +206,16 @@
   .log {
     display: flex;
     flex-direction: column;
-    gap: 0.45rem;
+    gap: 1rem;
     max-height: 55vh;
+    padding: 0.25rem 0.15rem;
     overflow: auto;
   }
   .log p {
     margin: 0;
-    padding: 0.5rem 0.65rem;
+    padding: 0.6rem 0.8rem;
     border-radius: 12px;
-    line-height: 1.45;
+    line-height: 1.55;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
   }
@@ -212,18 +224,26 @@
   }
   .user {
     align-self: flex-end;
-    max-width: 92%;
+    max-width: 88%;
     border-end-end-radius: 4px;
-    background: var(--accent);
-    color: var(--on-accent);
+    background: color-mix(in srgb, var(--accent) 13%, var(--surface));
+    color: var(--text-strong);
   }
   .log .assistant {
-    align-self: flex-start;
-    max-width: 100%;
-    border: 1px solid var(--border);
-    border-end-start-radius: 4px;
-    background: var(--surface);
+    align-self: stretch;
+    padding: 0 0.15rem;
     color: var(--text-strong);
+  }
+  /* Who answers, above each answer. */
+  .log .assistant::before {
+    content: 'Claude Code';
+    display: block;
+    margin-bottom: 0.2rem;
+    font-size: 0.74em;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    color: var(--text-muted);
   }
   .error {
     border: 1px solid color-mix(in srgb, var(--danger) 35%, transparent);
@@ -396,25 +416,38 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  form {
+  .composer {
     display: flex;
     flex-direction: column;
-    gap: 0.4rem;
+    gap: 0.5rem;
+    padding: 0.6rem;
+    border: 1px solid var(--border-strong);
+    border-radius: 12px;
+    background: var(--surface);
+  }
+  .composer:focus-within {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
   }
   textarea {
     box-sizing: border-box;
     width: 100%;
-    padding: 0.4rem 0.5rem;
-    border: 1px solid var(--border-strong);
-    border-radius: 10px;
-    background: var(--surface);
+    min-height: 2.6rem;
+    max-height: 30vh;
+    padding: 0.15rem 0.2rem;
+    border: 0;
+    background: none;
     color: var(--text);
     font: inherit;
-    resize: vertical;
+    line-height: 1.5;
+    resize: none;
+    outline: none;
   }
   .row {
     display: flex;
-    gap: 0.3rem;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.4rem;
   }
   button {
     padding: 0.3rem 0.7rem;
@@ -430,6 +463,16 @@
     background: var(--accent);
     color: var(--on-accent);
   }
+  button.quiet {
+    padding-inline: 0.3rem;
+    border-color: transparent;
+    background: none;
+    font-size: 0.88em;
+    color: var(--text-muted);
+  }
+  button.quiet:not(:disabled):hover {
+    color: var(--text);
+  }
   button.link {
     padding: 0;
     border: 0;
@@ -441,7 +484,6 @@
     opacity: 0.45;
     cursor: default;
   }
-  textarea:focus-visible,
   button:focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: 1px;

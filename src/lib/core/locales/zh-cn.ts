@@ -219,6 +219,7 @@ export const locale: Locale = {
     'assistant.worksIn': '工作目录：{folder}',
     'assistant.tools': '仅限文件，无命令行，无网络',
     'assistant.searching': '正在查找 Claude Code…',
+    'sidebar.resize': '调整侧边栏宽度',
     'language.label': '语言',
     'sidebar.tabFiles': '文件',
     'sidebar.tabOutline': '大纲',

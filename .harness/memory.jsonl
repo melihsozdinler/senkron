@@ -5,3 +5,4 @@
 {"id": "9fc802", "key": "first tour", "targets": ["src/lib/ui/TourDialog.svelte"], "ts": 1797448605, "type": "alias"}
 {"id": "0c43aa", "key": "tur", "targets": ["src/lib/core/tour.ts"], "ts": 1797448605, "type": "alias"}
 {"id": "8e55ba", "key": "asistan ui", "targets": ["src/lib/ui/AssistantPanel.svelte"], "ts": 1797449216, "type": "alias"}
+{"id": "64b78b", "key": "chat ui", "targets": ["src/lib/ui/AssistantPanel.svelte"], "ts": 1797449598, "type": "alias"}

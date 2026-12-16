@@ -203,6 +203,7 @@ export const messages = {
   'assistant.worksIn': 'Works in {folder}',
   'assistant.tools': 'Files only, no shell, no web',
   'assistant.searching': 'Looking for Claude Code…',
+  'sidebar.resize': 'Resize sidebar',
   'language.label': 'Language',
   'sidebar.tabFiles': 'Files',
   'sidebar.tabOutline': 'Outline',

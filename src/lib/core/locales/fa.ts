@@ -228,6 +228,7 @@ export const locale: Locale = {
     'assistant.worksIn': 'در {folder} کار می‌کند',
     'assistant.tools': 'فقط فایل‌ها، بدون شل، بدون وب',
     'assistant.searching': 'در حال جست‌وجوی Claude Code…',
+    'sidebar.resize': 'تغییر اندازهٔ نوار کناری',
     'language.label': 'زبان',
     'sidebar.tabFiles': 'فایل‌ها',
     'sidebar.tabOutline': 'فهرست',

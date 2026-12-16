@@ -231,6 +231,7 @@ export const locale: Locale = {
     'assistant.worksIn': 'Pracuje v priečinku {folder}',
     'assistant.tools': 'Len súbory, bez shellu, bez webu',
     'assistant.searching': 'Hľadá sa Claude Code…',
+    'sidebar.resize': 'Zmeniť šírku bočného panela',
     'language.label': 'Jazyk',
     'sidebar.tabFiles': 'Súbory',
     'sidebar.tabOutline': 'Osnova',

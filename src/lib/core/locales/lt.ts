@@ -231,6 +231,7 @@ export const locale: Locale = {
     'assistant.worksIn': 'Dirba aplanke {folder}',
     'assistant.tools': 'Tik failai, be komandų eilutės, be žiniatinklio',
     'assistant.searching': 'Ieškoma Claude Code…',
+    'sidebar.resize': 'Keisti šoninės juostos plotį',
     'language.label': 'Kalba',
     'sidebar.tabFiles': 'Failai',
     'sidebar.tabOutline': 'Struktūra',

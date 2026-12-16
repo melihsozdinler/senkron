@@ -233,6 +233,7 @@ export const locale: Locale = {
     'assistant.worksIn': 'يعمل في {folder}',
     'assistant.tools': 'الملفات فقط، بلا طرفية ولا ويب',
     'assistant.searching': 'جارٍ البحث عن Claude Code…',
+    'sidebar.resize': 'تغيير حجم الشريط الجانبي',
     'language.label': 'اللغة',
     'sidebar.tabFiles': 'الملفات',
     'sidebar.tabOutline': 'العناوين',

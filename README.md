@@ -62,6 +62,7 @@ A free, open-source, local-first Markdown editor for the desktop. No accounts, n
 
 ### View
 
+- **Sidebar width.** Drag the edge of the sidebar to make it wider or narrower (or focus the edge and use the arrow keys); a double click returns it to the usual width. The width is remembered.
 - **Zoom** the document from 50% to 300% (`Cmd/Ctrl +`, `-`, `0`, or pick a scale in the status bar). Each document remembers its own scale.
 - **Interface size**: the toolbar, sidebar and menus have their own scale in the view menu, separate from the document zoom.
 - **Menu** with every command in one place: new document, open, new workspace, recent documents, save, copy, zoom, compare.
@@ -174,6 +175,7 @@ Masaüstü için ücretsiz, açık kaynaklı, dosyalarınızı kendi bilgisayar�
 
 ### Görünüm
 
+- **Kenar çubuğu genişliği.** Kenar çubuğunun kenarını sürükleyerek genişletin ya da daraltın (ya da kenara odaklanıp ok tuşlarını kullanın); çift tıklama olağan genişliğe döndürür. Genişlik hatırlanır.
 - **Yakınlaştırma**: belgeyi %50 ile %300 arasında ölçekleyin (`Cmd/Ctrl +`, `-`, `0` ya da durum çubuğundan bir ölçek seçin). Her belge kendi ölçeğini hatırlar.
 - **Arayüz boyutu**: araç çubuğu, kenar çubuğu ve menülerin, belge yakınlaştırmasından bağımsız kendi ölçeği vardır (görünüm menüsünde).
 - **Menü**: bütün komutlar tek yerde; yeni belge, aç, yeni çalışma alanı, son belgeler, kaydet, kopyala, yakınlaştır, karşılaştır.

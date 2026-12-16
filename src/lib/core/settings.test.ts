@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
   addRecent,
+  clampSidebar,
+  MAX_SIDEBAR_WIDTH,
+  MIN_SIDEBAR_WIDTH,
+  SIDEBAR_WIDTH,
   DEFAULT_SETTINGS,
   MAX_POSITIONS,
   MAX_RECENT,
@@ -17,6 +21,7 @@ describe('parseSettings', () => {
     const stored = {
       mode: 'source',
       sidebar: false,
+      sidebarWidth: 22.5,
       language: 'tr',
       autoSave: true,
       focusMode: true,
@@ -47,6 +52,7 @@ describe('parseSettings', () => {
     const raw = JSON.stringify({
       mode: 'fancy',
       sidebar: 'yes',
+      sidebarWidth: 'wide',
       language: 'xx',
       autoSave: 'yes',
       focusMode: 1,
@@ -168,5 +174,19 @@ describe('stored zoom', () => {
     expect(parsed.uiScale).toBe(3);
     expect(parsed.zooms).toEqual({ '/a.md': 1.5, '/d.md': 0.5 });
     expect(parseSettings(JSON.stringify({ uiScale: 'x', zooms: [2] })).zooms).toEqual({});
+  });
+});
+
+describe('clampSidebar', () => {
+  it('keeps a width within reach, rounded to a tenth', () => {
+    expect(clampSidebar(20.26)).toBe(20.3);
+    expect(clampSidebar(2)).toBe(MIN_SIDEBAR_WIDTH);
+    expect(clampSidebar(500)).toBe(MAX_SIDEBAR_WIDTH);
+  });
+
+  it('falls back to the usual width for anything else', () => {
+    for (const value of [undefined, null, 'wide', NaN, Infinity]) {
+      expect(clampSidebar(value)).toBe(SIDEBAR_WIDTH);
+    }
   });
 });

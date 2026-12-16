@@ -226,6 +226,7 @@ export const locale: Locale = {
     'assistant.worksIn': 'Arbetar i {folder}',
     'assistant.tools': 'Bara filer, inget skal, ingen webb',
     'assistant.searching': 'Letar efter Claude Code…',
+    'sidebar.resize': 'Ändra sidofältets bredd',
     'language.label': 'Språk',
     'sidebar.tabFiles': 'Filer',
     'sidebar.tabOutline': 'Disposition',

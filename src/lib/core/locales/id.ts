@@ -228,6 +228,7 @@ export const locale: Locale = {
     'assistant.worksIn': 'Bekerja di {folder}',
     'assistant.tools': 'Hanya file, tanpa shell, tanpa web',
     'assistant.searching': 'Mencari Claude Code…',
+    'sidebar.resize': 'Ubah lebar bilah sisi',
     'language.label': 'Bahasa',
     'sidebar.tabFiles': 'File',
     'sidebar.tabOutline': 'Kerangka',

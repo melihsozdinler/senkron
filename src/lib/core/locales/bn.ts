@@ -225,6 +225,7 @@ export const locale: Locale = {
     'assistant.worksIn': '{folder} ফোল্ডারে কাজ করে',
     'assistant.tools': 'শুধু ফাইল, শেল নেই, ওয়েব নেই',
     'assistant.searching': 'Claude Code খোঁজা হচ্ছে…',
+    'sidebar.resize': 'সাইডবারের আকার পরিবর্তন',
     'language.label': 'ভাষা',
     'sidebar.tabFiles': 'ফাইল',
     'sidebar.tabOutline': 'রূপরেখা',

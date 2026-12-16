@@ -231,6 +231,7 @@ export const locale: Locale = {
     'assistant.worksIn': 'Ради у фасцикли {folder}',
     'assistant.tools': 'Само датотеке, без љуске, без веба',
     'assistant.searching': 'Тражи се Claude Code…',
+    'sidebar.resize': 'Промени ширину бочне траке',
     'language.label': 'Језик',
     'sidebar.tabFiles': 'Датотеке',
     'sidebar.tabOutline': 'Структура',

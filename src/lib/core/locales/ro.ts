@@ -234,6 +234,7 @@ export const locale: Locale = {
     'assistant.worksIn': 'Lucrează în {folder}',
     'assistant.tools': 'Doar fișiere, fără shell, fără web',
     'assistant.searching': 'Se caută Claude Code…',
+    'sidebar.resize': 'Redimensionează bara laterală',
     'language.label': 'Limbă',
     'sidebar.tabFiles': 'Fișiere',
     'sidebar.tabOutline': 'Structură',

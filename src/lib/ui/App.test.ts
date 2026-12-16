@@ -2564,4 +2564,61 @@ describe('App', () => {
       await waitFor(() => expect(savedSettings(platform).toured).toBe(true));
     });
   });
+
+  describe('sidebar width', () => {
+    const edge = () => screen.getByRole('separator', { name: 'Resize sidebar' });
+    const width = () => Number(edge().getAttribute('aria-valuenow'));
+
+    it('follows a drag of its edge, within limits, and is remembered', async () => {
+      const platform = setup();
+      expect(width()).toBe(15);
+      await fireEvent.pointerMove(edge(), { clientX: 400 });
+      expect(width()).toBe(15);
+
+      await fireEvent.pointerDown(edge(), { clientX: 240, pointerId: 1 });
+      await fireEvent.pointerMove(edge(), { clientX: 320 });
+      expect(width()).toBe(20);
+      await fireEvent.pointerMove(edge(), { clientX: 2000 });
+      expect(width()).toBe(36);
+      await fireEvent.pointerMove(edge(), { clientX: 0 });
+      expect(width()).toBe(12);
+      await fireEvent.pointerMove(edge(), { clientX: 272 });
+      await fireEvent.pointerUp(edge());
+      await fireEvent.pointerMove(edge(), { clientX: 600 });
+      expect(width()).toBe(17);
+      await waitFor(() => expect(savedSettings(platform).sidebarWidth).toBe(17));
+    });
+
+    it('moves with the arrow keys and returns to the usual width on a double click', async () => {
+      setup({}, undefined, { sidebarWidth: 20 });
+      expect(width()).toBe(20);
+      await fireEvent.keyDown(edge(), { key: 'ArrowRight' });
+      expect(width()).toBe(21);
+      await fireEvent.keyDown(edge(), { key: 'ArrowLeft' });
+      await fireEvent.keyDown(edge(), { key: 'ArrowLeft' });
+      await fireEvent.keyDown(edge(), { key: 'Enter' });
+      expect(width()).toBe(19);
+      await fireEvent.pointerDown(edge(), { clientX: 10, pointerId: 1 });
+      await fireEvent.pointerCancel(edge());
+      await fireEvent.pointerMove(edge(), { clientX: 500 });
+      expect(width()).toBe(19);
+      await fireEvent.dblClick(edge());
+      expect(width()).toBe(15);
+    });
+
+    it('drags the other way where text runs right to left', async () => {
+      setup({}, undefined, { language: 'ar' });
+      const rtl = screen.getByRole('separator');
+      await fireEvent.pointerDown(rtl, { clientX: 500, pointerId: 1 });
+      await fireEvent.pointerMove(rtl, { clientX: 468 });
+      expect(rtl).toHaveAttribute('aria-valuenow', '17');
+      await fireEvent.keyDown(rtl, { key: 'ArrowLeft' });
+      expect(rtl).toHaveAttribute('aria-valuenow', '18');
+    });
+
+    it('goes away with the sidebar', async () => {
+      setup({}, undefined, { sidebar: false });
+      expect(screen.queryByRole('separator')).toBeNull();
+    });
+  });
 });

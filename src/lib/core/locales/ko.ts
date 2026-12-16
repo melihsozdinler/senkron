@@ -224,6 +224,7 @@ export const locale: Locale = {
     'assistant.worksIn': '{folder}에서 작업',
     'assistant.tools': '파일만 사용, 셸 없음, 웹 없음',
     'assistant.searching': 'Claude Code를 찾는 중…',
+    'sidebar.resize': '사이드바 너비 조절',
     'language.label': '언어',
     'sidebar.tabFiles': '파일',
     'sidebar.tabOutline': '개요',

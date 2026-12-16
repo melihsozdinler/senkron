@@ -41,6 +41,10 @@
     addRecent,
     MAX_RECENT_FILES,
     parseSettings,
+    clampSidebar,
+    MAX_SIDEBAR_WIDTH,
+    MIN_SIDEBAR_WIDTH,
+    SIDEBAR_WIDTH,
     rememberPosition,
     SETTINGS_KEY,
     type Settings
@@ -130,6 +134,27 @@
     toured = true;
   }
   let sidebar = $state(stored.sidebar);
+  let sidebarWidth = $state(stored.sidebarWidth);
+  /** Where a drag of the sidebar's edge began. */
+  let resizing: { x: number; width: number } | null = null;
+  const towardsEnd = () => (textDirection(i18n.language) === 'rtl' ? -1 : 1);
+  function startResize(event: PointerEvent) {
+    event.preventDefault();
+    (event.currentTarget as HTMLElement).setPointerCapture?.(event.pointerId);
+    resizing = { x: event.clientX, width: sidebarWidth };
+  }
+  function resize(event: PointerEvent) {
+    if (!resizing) return;
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+    const moved = ((event.clientX - resizing.x) * towardsEnd()) / (rem * uiScale);
+    sidebarWidth = clampSidebar(resizing.width + moved);
+  }
+  function resizeByKey(event: KeyboardEvent) {
+    const steps: Record<string, number> = { ArrowRight: towardsEnd(), ArrowLeft: -towardsEnd() };
+    if (!(event.key in steps)) return;
+    event.preventDefault();
+    sidebarWidth = clampSidebar(sidebarWidth + steps[event.key]);
+  }
   let recentFolders = $state(stored.recentFolders);
   let recentFiles = $state(stored.recentFiles);
   let positions = $state(stored.positions);
@@ -340,6 +365,7 @@
     const settings: Settings = {
       mode,
       sidebar,
+      sidebarWidth,
       language: chosenLanguage,
       autoSave: view.autoSave,
       focusMode: view.focus,
@@ -1169,8 +1195,25 @@
     </div>
   {/if}
 
-  <div class="body">
+  <div class="body" style:--sidebar-width="{sidebarWidth}rem">
     {#if sidebar}
+      <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
+      <div
+        class="resizer"
+        role="separator"
+        aria-orientation="vertical"
+        aria-label={t('sidebar.resize')}
+        aria-valuenow={sidebarWidth}
+        aria-valuemin={MIN_SIDEBAR_WIDTH}
+        aria-valuemax={MAX_SIDEBAR_WIDTH}
+        tabindex="0"
+        onpointerdown={startResize}
+        onpointermove={resize}
+        onpointerup={() => (resizing = null)}
+        onpointercancel={() => (resizing = null)}
+        ondblclick={() => (sidebarWidth = SIDEBAR_WIDTH)}
+        onkeydown={resizeByKey}
+      ></div>
       <nav class="sidebar" aria-label={t('sidebar.label')}>
         <div class="tabs" role="tablist">
           {#each TABS as item (item.id)}
@@ -1672,8 +1715,24 @@
   .body {
     grid-row: 3;
     display: grid;
-    grid-template-columns: 15rem 1fr;
+    grid-template-columns: var(--sidebar-width, 15rem) 1fr;
+    position: relative;
     min-height: 0;
+  }
+  .resizer {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: calc(var(--sidebar-width, 15rem) - 3px);
+    z-index: 5;
+    width: 7px;
+    cursor: col-resize;
+    touch-action: none;
+  }
+  .resizer:hover,
+  .resizer:active,
+  .resizer:focus-visible {
+    background: color-mix(in srgb, var(--accent) 45%, transparent);
+    outline: none;
   }
   .no-sidebar .body {
     grid-template-columns: 1fr;

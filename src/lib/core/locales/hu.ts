@@ -230,6 +230,7 @@ export const locale: Locale = {
     'assistant.worksIn': 'Itt dolgozik: {folder}',
     'assistant.tools': 'Csak fájlok, nincs parancssor, nincs web',
     'assistant.searching': 'Claude Code keresése…',
+    'sidebar.resize': 'Oldalsáv átméretezése',
     'language.label': 'Nyelv',
     'sidebar.tabFiles': 'Fájlok',
     'sidebar.tabOutline': 'Vázlat',

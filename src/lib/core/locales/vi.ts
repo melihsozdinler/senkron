@@ -227,6 +227,7 @@ export const locale: Locale = {
     'assistant.worksIn': 'Làm việc trong {folder}',
     'assistant.tools': 'Chỉ tệp, không shell, không web',
     'assistant.searching': 'Đang tìm Claude Code…',
+    'sidebar.resize': 'Đổi độ rộng thanh bên',
     'language.label': 'Ngôn ngữ',
     'sidebar.tabFiles': 'Tệp',
     'sidebar.tabOutline': 'Dàn ý',

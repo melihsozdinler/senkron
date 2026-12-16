@@ -7,6 +7,8 @@ export type EditorMode = 'live' | 'source';
 export interface Settings {
   mode: EditorMode;
   sidebar: boolean;
+  /** How wide the sidebar is, in rem. */
+  sidebarWidth: number;
   /** Null until the user picks one; the system language is used meanwhile. */
   language: Language | null;
   /** Saves a file shortly after each change. Off unless the user turns it on. */
@@ -48,9 +50,21 @@ export const MAX_RECENT = 8;
 export const MAX_RECENT_FILES = 20;
 export const MAX_POSITIONS = 50;
 
+/** The width of the sidebar in rem, and how far it can be dragged. */
+export const SIDEBAR_WIDTH = 15;
+export const MIN_SIDEBAR_WIDTH = 12;
+export const MAX_SIDEBAR_WIDTH = 36;
+
+/** A usable sidebar width from any stored or dragged value. */
+export function clampSidebar(value: unknown): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return SIDEBAR_WIDTH;
+  return Math.min(MAX_SIDEBAR_WIDTH, Math.max(MIN_SIDEBAR_WIDTH, Math.round(value * 10) / 10));
+}
+
 export const DEFAULT_SETTINGS: Settings = {
   mode: 'live',
   sidebar: true,
+  sidebarWidth: SIDEBAR_WIDTH,
   language: null,
   autoSave: false,
   focusMode: false,
@@ -125,6 +139,7 @@ export function parseSettings(raw: string | null): Settings {
   return {
     mode: data.mode === 'source' ? 'source' : DEFAULT_SETTINGS.mode,
     sidebar: typeof data.sidebar === 'boolean' ? data.sidebar : DEFAULT_SETTINGS.sidebar,
+    sidebarWidth: clampSidebar(data.sidebarWidth),
     language: isLanguage(data.language) ? data.language : null,
     autoSave: data.autoSave === true,
     focusMode: data.focusMode === true,

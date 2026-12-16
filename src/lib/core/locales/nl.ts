@@ -231,6 +231,7 @@ export const locale: Locale = {
     'assistant.worksIn': 'Werkt in {folder}',
     'assistant.tools': 'Alleen bestanden, geen shell, geen web',
     'assistant.searching': 'Claude Code zoeken…',
+    'sidebar.resize': 'Breedte van zijbalk aanpassen',
     'language.label': 'Taal',
     'sidebar.tabFiles': 'Bestanden',
     'sidebar.tabOutline': 'Overzicht',

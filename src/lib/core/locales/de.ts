@@ -233,6 +233,7 @@ export const locale: Locale = {
     'assistant.worksIn': 'Arbeitet in {folder}',
     'assistant.tools': 'Nur Dateien, keine Shell, kein Web',
     'assistant.searching': 'Suche nach Claude Code …',
+    'sidebar.resize': 'Seitenleiste in der Breite ändern',
     'language.label': 'Sprache',
     'sidebar.tabFiles': 'Dateien',
     'sidebar.tabOutline': 'Gliederung',

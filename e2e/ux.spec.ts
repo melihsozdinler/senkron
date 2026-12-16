@@ -87,6 +87,30 @@ test('the folder, mode and sidebar survive a reload', async ({ page }) => {
 
   await page.reload();
   await expect(page.getByRole('heading', { name: 'demo' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Source' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: 'Source' })).toHaveAttribute(
+    'aria-pressed',
+    'true'
+  );
   await expect(page.getByTitle('/demo', { exact: true }).last()).toBeVisible();
+});
+
+test('the sidebar is widened by dragging its edge, and stays so after a reload', async ({
+  page
+}) => {
+  await page.goto('/');
+  const sidebar = page.getByRole('navigation');
+  const edge = page.getByRole('separator', { name: 'Resize sidebar' });
+  const before = (await sidebar.boundingBox())!.width;
+  const at = (await edge.boundingBox())!;
+  await page.mouse.move(at.x + 3, 300);
+  await page.mouse.down();
+  await page.mouse.move(at.x + 123, 300, { steps: 4 });
+  await page.mouse.up();
+  await expect.poll(async () => (await sidebar.boundingBox())!.width).toBeGreaterThan(before + 100);
+  const wide = (await sidebar.boundingBox())!.width;
+
+  await page.reload();
+  await expect.poll(async () => (await sidebar.boundingBox())!.width).toBeCloseTo(wide, 0);
+  await edge.dblclick();
+  await expect.poll(async () => (await sidebar.boundingBox())!.width).toBeCloseTo(before, 0);
 });

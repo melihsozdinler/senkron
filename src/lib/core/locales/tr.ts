@@ -227,6 +227,7 @@ export const locale: Locale = {
     'assistant.worksIn': '{folder} klasöründe çalışır',
     'assistant.tools': 'Yalnızca dosyalar; kabuk ve web yok',
     'assistant.searching': 'Claude Code aranıyor…',
+    'sidebar.resize': 'Kenar çubuğunu yeniden boyutlandır',
     'language.label': 'Dil',
     'sidebar.tabFiles': 'Dosyalar',
     'sidebar.tabOutline': 'Ana hatlar',
