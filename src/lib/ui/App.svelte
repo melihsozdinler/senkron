@@ -1584,12 +1584,32 @@
   .bar {
     grid-row: 1;
     display: grid;
-    grid-template-columns: 1fr auto 1fr;
+    /* The sides keep their size; the name between them gives way first. */
+    grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr);
     align-items: center;
     gap: 0.75rem;
-    padding: 0.4rem 0.6rem;
+    padding: 0.5rem 0.75rem;
     border-bottom: 1px solid var(--border);
     background: var(--chrome);
+  }
+  /* A narrow window: the controls close up so that all of them stay in reach. */
+  @media (max-width: 800px) {
+    .bar {
+      gap: 0.25rem;
+      padding-inline: 0.5rem;
+    }
+    .bar .group.end {
+      gap: 0.25rem;
+    }
+    .bar .divider {
+      margin: 0 0.1rem;
+    }
+    .bar .segmented button {
+      padding-inline: 0.5rem;
+    }
+    .bar .save {
+      padding-inline: 0.6rem;
+    }
   }
   .group {
     display: flex;
@@ -1638,7 +1658,6 @@
     align-items: baseline;
     gap: 0.4rem;
     min-width: 0;
-    max-width: 40vw;
     font-weight: 600;
     color: var(--text-strong);
   }
@@ -1658,7 +1677,8 @@
     background: var(--hover);
   }
   .segmented button {
-    padding: 0.2rem 0.7rem;
+    min-height: 1.75rem;
+    padding: 0.2rem 0.75rem;
     border: 0;
     border-radius: 5px;
     background: none;
@@ -1715,14 +1735,16 @@
   .body {
     grid-row: 3;
     display: grid;
-    grid-template-columns: var(--sidebar-width, 15rem) 1fr;
+    /* However wide the sidebar was dragged, the document keeps room to be read. */
+    --sidebar-shown: min(var(--sidebar-width, 15rem), max(12rem, 100% - 22rem));
+    grid-template-columns: var(--sidebar-shown) minmax(0, 1fr);
     position: relative;
     min-height: 0;
   }
   .resizer {
     position: absolute;
     inset-block: 0;
-    inset-inline-start: calc(var(--sidebar-width, 15rem) - 3px);
+    inset-inline-start: calc(var(--sidebar-shown) - 3px);
     z-index: 5;
     width: 7px;
     cursor: col-resize;
@@ -1855,8 +1877,10 @@
   .status {
     grid-row: 4;
     display: flex;
-    gap: 1.1rem;
-    padding: 0.3rem 0.9rem;
+    align-items: center;
+    gap: 1rem;
+    min-height: 1.75rem;
+    padding: 0 1rem;
     border-top: 1px solid var(--border);
     background: var(--chrome);
     color: var(--text-muted);
@@ -1912,8 +1936,8 @@
     background: var(--hover);
   }
   .language {
-    margin: -0.15rem 0;
-    padding: 0 0.2rem;
+    min-height: 1.5rem;
+    padding: 0 0.25rem;
     border: 0;
     border-radius: 4px;
     background: none;

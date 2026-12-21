@@ -113,8 +113,12 @@
   {:else}
     <div class="connector" class:busy role="group" aria-label={t('assistant.connector')}>
       <span class="mark"><Icon name="assistant" size={18} /></span>
-      <strong class="who">Claude Code</strong>
-      <span class="state"><span class="lamp" aria-hidden="true"></span>{t('assistant.connected')}</span>
+      <span class="who">
+        <strong>Claude Code</strong>
+        <span class="state">
+          <span class="lamp" aria-hidden="true"></span>{t('assistant.connected')}
+        </span>
+      </span>
       {#if program}<span class="path" dir="ltr" title={program}>{program}</span>{/if}
       <span class="scope">
         {#if where}
@@ -192,7 +196,7 @@
     color: var(--text-muted);
   }
   .where {
-    font-size: 0.8em;
+    font-size: 0.75rem;
     line-height: 1.45;
   }
   .facts {
@@ -239,7 +243,7 @@
     content: 'Claude Code';
     display: block;
     margin-bottom: 0.2rem;
-    font-size: 0.74em;
+    font-size: 0.75rem;
     font-weight: 600;
     letter-spacing: 0.03em;
     text-transform: uppercase;
@@ -344,10 +348,10 @@
   }
   .connector {
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-columns: auto minmax(0, 1fr);
     align-items: center;
-    gap: 0.45rem 0.55rem;
-    padding: 0.55rem 0.6rem;
+    gap: 0.5rem 0.75rem;
+    padding: 0.75rem;
     border: 1px solid var(--border);
     border-radius: 10px;
     background: var(--surface);
@@ -355,13 +359,20 @@
   .mark {
     display: grid;
     place-items: center;
-    width: 1.9rem;
-    height: 1.9rem;
+    width: 2.25rem;
+    height: 2.25rem;
     border-radius: 8px;
     background: color-mix(in srgb, var(--accent) 14%, transparent);
     color: var(--accent);
   }
   .who {
+    display: flex;
+    flex-direction: column;
+    gap: 0.1rem;
+    min-width: 0;
+    line-height: 1.3;
+  }
+  .who strong {
     overflow: hidden;
     color: var(--text-strong);
     font-weight: 600;
@@ -372,7 +383,7 @@
     grid-column: 1 / -1;
     overflow: hidden;
     font-family: var(--font-mono);
-    font-size: 0.76em;
+    font-size: 0.75rem;
     color: var(--text-muted);
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -381,7 +392,7 @@
     display: inline-flex;
     align-items: center;
     gap: 0.35rem;
-    font-size: 0.8em;
+    font-size: 0.75rem;
     color: var(--text-muted);
   }
   .lamp {
@@ -408,7 +419,7 @@
     padding: 0.12rem 0.5rem;
     border-radius: 999px;
     background: var(--chrome);
-    font-size: 0.78em;
+    font-size: 0.75rem;
     color: var(--text-muted);
   }
   .chip .name {
