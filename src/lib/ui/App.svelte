@@ -82,6 +82,7 @@
   import BacklinkList from './BacklinkList.svelte';
   import AppMenu, { type MenuSection } from './AppMenu.svelte';
   import TourDialog from './TourDialog.svelte';
+  import Tooltips from './Tooltips.svelte';
   import DiffView from './DiffView.svelte';
   import { browserCodec, type ImageCodec } from './image-codec';
   import HistoryDialog from './HistoryDialog.svelte';
@@ -1546,6 +1547,8 @@
   <ImageDialog image={editing.image} codec={imageCodec} onsave={saveImage} onclose={() => closeImage()} />
 {/if}
 
+<Tooltips />
+
 {#if tour}
   <TourDialog {mac} onclose={closeTour} />
 {/if}
@@ -1602,28 +1605,28 @@
       gap: 0.25rem;
     }
     .bar .divider {
-      margin: 0 0.1rem;
+      margin: 0 0.125rem;
     }
     .bar .segmented button {
       padding-inline: 0.5rem;
     }
     .bar .save {
-      padding-inline: 0.6rem;
+      padding-inline: 0.5rem;
     }
   }
   .group {
     display: flex;
     align-items: center;
-    gap: 0.15rem;
+    gap: 0.125rem;
   }
   .group.end {
     justify-content: flex-end;
-    gap: 0.6rem;
+    gap: 0.5rem;
   }
   .divider {
     width: 1px;
     height: 1.1rem;
-    margin: 0 0.35rem;
+    margin: 0 0.25rem;
     background: var(--border-strong);
   }
   button {
@@ -1656,7 +1659,7 @@
   .title {
     display: flex;
     align-items: baseline;
-    gap: 0.4rem;
+    gap: 0.5rem;
     min-width: 0;
     font-weight: 600;
     color: var(--text-strong);
@@ -1678,7 +1681,7 @@
   }
   .segmented button {
     min-height: 1.75rem;
-    padding: 0.2rem 0.75rem;
+    padding: 0.25rem 0.75rem;
     border: 0;
     border-radius: 5px;
     background: none;
@@ -1690,7 +1693,7 @@
     box-shadow: 0 0 0 1px var(--border), 0 1px 2px rgb(0 0 0 / 8%);
   }
   .save {
-    padding: 0.3rem 0.9rem;
+    padding: 0.25rem 1rem;
     border: 1px solid var(--border-strong);
     border-radius: 6px;
     background: var(--surface);
@@ -1718,7 +1721,7 @@
     justify-content: space-between;
     align-items: center;
     gap: 1rem;
-    padding: 0.45rem 0.9rem;
+    padding: 0.5rem 1rem;
     background: var(--danger-bg);
     color: var(--danger);
   }
@@ -1761,15 +1764,15 @@
   }
   .scope {
     display: flex;
-    gap: 0.15rem;
-    margin: 0 0.3rem 0.6rem;
+    gap: 0.125rem;
+    margin: 0 0.25rem 0.5rem;
     padding: 2px;
     border-radius: 7px;
     background: var(--hover);
   }
   .scope button {
     flex: 1;
-    padding: 0.2rem 0.4rem;
+    padding: 0.25rem 0.5rem;
     border: 0;
     border-radius: 5px;
     background: none;
@@ -1785,8 +1788,8 @@
   }
   .tabs {
     display: flex;
-    gap: 0.15rem;
-    margin: 0 0.2rem 0.6rem;
+    gap: 0.125rem;
+    margin: 0 0.25rem 0.5rem;
     padding: 2px;
     border-radius: 7px;
     background: var(--hover);
@@ -1817,12 +1820,12 @@
   }
   .sidebar {
     overflow: auto;
-    padding: 0.5rem 0.4rem;
+    padding: 0.5rem 0.5rem;
     border-inline-end: 1px solid var(--border);
     background: var(--chrome);
   }
   .sidebar h2 {
-    margin: 0.2rem 0.6rem 0.5rem;
+    margin: 0.25rem 0.5rem 0.5rem;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -1834,8 +1837,8 @@
   .filter {
     display: flex;
     align-items: center;
-    gap: 0.4rem;
-    margin: 0 0.2rem 0.5rem;
+    gap: 0.5rem;
+    margin: 0 0.25rem 0.5rem;
     padding: 0 0.5rem;
     border: 1px solid var(--border);
     border-radius: 6px;
@@ -1848,7 +1851,7 @@
   .filter input {
     flex: 1;
     min-width: 0;
-    padding: 0.3rem 0;
+    padding: 0.25rem 0;
     border: 0;
     outline: 0;
     background: none;
@@ -1856,7 +1859,7 @@
     font: inherit;
   }
   .hint {
-    margin: 0.6rem;
+    margin: 0.5rem;
     color: var(--text-muted);
   }
   /* The document has its own scale, on top of the interface's. */
@@ -1901,7 +1904,7 @@
     place-items: center;
     width: 1.5rem;
     height: 1.5rem;
-    margin-bottom: 0.3rem;
+    margin-bottom: 0.25rem;
     padding: 0;
     border: 0;
     border-radius: 5px;
@@ -1910,7 +1913,7 @@
     cursor: pointer;
   }
   .root-action:last-child {
-    margin-inline-end: 0.4rem;
+    margin-inline-end: 0.5rem;
   }
   .root-action:hover {
     background: var(--hover);

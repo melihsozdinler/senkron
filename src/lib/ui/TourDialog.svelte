@@ -156,7 +156,7 @@
   }
   .dots {
     display: flex;
-    gap: 0.35rem;
+    gap: 0.25rem;
   }
   .dot {
     width: 0.4rem;
@@ -171,13 +171,13 @@
     display: flex;
     align-items: center;
     gap: 0.5rem;
-    margin-top: 1.1rem;
+    margin-top: 1rem;
   }
   .gap {
     flex: 1;
   }
   button {
-    padding: 0.45rem 1rem;
+    padding: 0.5rem 1rem;
     border: 1px solid var(--border-strong);
     border-radius: 8px;
     background: var(--surface);
@@ -193,7 +193,7 @@
     outline-offset: 2px;
   }
   .quiet {
-    padding-inline: 0.4rem;
+    padding-inline: 0.5rem;
     border-color: transparent;
     background: none;
     color: var(--text-muted);

@@ -140,19 +140,19 @@
     width: 19rem;
     max-height: calc(100vh - 5rem);
     overflow-y: auto;
-    padding: 0.3rem;
+    padding: 0.25rem;
     border: 1px solid var(--border-strong);
     border-radius: 9px;
     background: var(--surface);
     box-shadow: 0 8px 24px rgb(0 0 0 / 14%);
   }
   .section + .section {
-    margin-top: 0.3rem;
-    padding-top: 0.3rem;
+    margin-top: 0.25rem;
+    padding-top: 0.25rem;
     border-top: 1px solid var(--border);
   }
   .title {
-    padding: 0.25rem 0.6rem 0.15rem;
+    padding: 0.25rem 0.5rem 0.125rem;
     font-size: 0.7rem;
     letter-spacing: 0.06em;
     text-transform: uppercase;
@@ -161,9 +161,9 @@
   .menu button {
     display: flex;
     align-items: baseline;
-    gap: 0.6rem;
+    gap: 0.5rem;
     width: 100%;
-    padding: 0.32rem 0.6rem;
+    padding: 0.25rem 0.5rem;
     border: 0;
     border-radius: 6px;
     background: none;

@@ -182,13 +182,13 @@
   .panel {
     display: flex;
     flex-direction: column;
-    gap: 0.85rem;
-    padding: 0.2rem 0.4rem 0.4rem;
+    gap: 0.75rem;
+    padding: 0.25rem 0.5rem 0.5rem;
   }
   .lead,
   .hint,
   .where {
-    margin: 0 0.3rem;
+    margin: 0 0.25rem;
   }
   .hint,
   .where,
@@ -201,30 +201,30 @@
   }
   .facts {
     margin: 0;
-    padding-inline-start: 1.3rem;
+    padding-inline-start: 1.25rem;
     font-size: 0.92em;
   }
   .facts li + li {
-    margin-top: 0.3rem;
+    margin-top: 0.25rem;
   }
   .log {
     display: flex;
     flex-direction: column;
     gap: 1rem;
     max-height: 55vh;
-    padding: 0.25rem 0.15rem;
+    padding: 0.25rem 0.125rem;
     overflow: auto;
   }
   .log p {
     margin: 0;
-    padding: 0.6rem 0.8rem;
+    padding: 0.5rem 0.75rem;
     border-radius: 12px;
     line-height: 1.55;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
   }
   .log .hint {
-    padding: 0 0.3rem;
+    padding: 0 0.25rem;
   }
   .user {
     align-self: flex-end;
@@ -235,14 +235,14 @@
   }
   .log .assistant {
     align-self: stretch;
-    padding: 0 0.15rem;
+    padding: 0 0.125rem;
     color: var(--text-strong);
   }
   /* Who answers, above each answer. */
   .log .assistant::before {
     content: 'Claude Code';
     display: block;
-    margin-bottom: 0.2rem;
+    margin-bottom: 0.25rem;
     font-size: 0.75rem;
     font-weight: 600;
     letter-spacing: 0.03em;
@@ -259,7 +259,7 @@
     align-items: center;
     gap: 0.5rem;
     align-self: flex-start;
-    padding: 0.4rem 0.7rem;
+    padding: 0.5rem 0.75rem;
     border: 1px solid var(--border);
     border-radius: 999px;
     background: var(--surface);
@@ -368,7 +368,7 @@
   .who {
     display: flex;
     flex-direction: column;
-    gap: 0.1rem;
+    gap: 0.125rem;
     min-width: 0;
     line-height: 1.3;
   }
@@ -391,7 +391,7 @@
   .state {
     display: inline-flex;
     align-items: center;
-    gap: 0.35rem;
+    gap: 0.25rem;
     font-size: 0.75rem;
     color: var(--text-muted);
   }
@@ -409,14 +409,14 @@
     grid-column: 1 / -1;
     display: flex;
     flex-wrap: wrap;
-    gap: 0.3rem;
+    gap: 0.25rem;
   }
   .chip {
     display: inline-flex;
     align-items: center;
-    gap: 0.3rem;
+    gap: 0.25rem;
     max-width: 100%;
-    padding: 0.12rem 0.5rem;
+    padding: 0.125rem 0.5rem;
     border-radius: 999px;
     background: var(--chrome);
     font-size: 0.75rem;
@@ -431,7 +431,7 @@
     display: flex;
     flex-direction: column;
     gap: 0.5rem;
-    padding: 0.6rem;
+    padding: 0.5rem;
     border: 1px solid var(--border-strong);
     border-radius: 12px;
     background: var(--surface);
@@ -445,7 +445,7 @@
     width: 100%;
     min-height: 2.6rem;
     max-height: 30vh;
-    padding: 0.15rem 0.2rem;
+    padding: 0.125rem 0.25rem;
     border: 0;
     background: none;
     color: var(--text);
@@ -458,10 +458,10 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 0.4rem;
+    gap: 0.5rem;
   }
   button {
-    padding: 0.3rem 0.7rem;
+    padding: 0.25rem 0.75rem;
     border: 1px solid var(--border-strong);
     border-radius: 7px;
     background: var(--surface);
@@ -475,7 +475,7 @@
     color: var(--on-accent);
   }
   button.quiet {
-    padding-inline: 0.3rem;
+    padding-inline: 0.25rem;
     border-color: transparent;
     background: none;
     font-size: 0.88em;

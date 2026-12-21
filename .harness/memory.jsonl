@@ -8,3 +8,4 @@
 {"id": "64b78b", "key": "chat ui", "targets": ["src/lib/ui/AssistantPanel.svelte"], "ts": 1797449598, "type": "alias"}
 {"id": "0f0dfb", "key": "logo", "targets": ["src-tauri/icons/icon.svg"], "ts": 1797612761, "type": "alias"}
 {"files": [], "id": "8d5bb7", "terms": ["arrow", "arrows", "blue", "default", "icon", "icons", "light", "logo", "made", "must", "not", "senkron", "source", "src", "svg", "sync", "tauri", "tile", "two", "used", "violet", "white"], "text": "Senkron's logo is the arrow-S (an S made of two sync arrows, white and light violet, on a blue-to-violet tile); source src-tauri/icons/icon.svg. The Tauri default icon must not be used.", "ts": 1797613350, "type": "decision"}
+{"id": "19567e", "key": "tooltip", "targets": ["src/lib/ui/Tooltips.svelte"], "ts": 1797880916, "type": "alias"}

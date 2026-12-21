@@ -283,10 +283,10 @@
   .file {
     display: flex;
     align-items: center;
-    gap: 0.3rem;
+    gap: 0.25rem;
     width: 100%;
     box-sizing: border-box;
-    padding: 0.28rem 0.6rem;
+    padding: 0.25rem 0.5rem;
     padding-inline-start: calc(var(--inset) + var(--depth) * var(--step));
     border: 0;
     border-radius: 6px;
@@ -390,7 +390,7 @@
     min-width: 10rem;
     max-width: calc(100% - 0.3rem);
     box-sizing: border-box;
-    padding: 0.3rem;
+    padding: 0.25rem;
     border: 1px solid var(--border-strong);
     border-radius: 9px;
     background: var(--surface);
@@ -399,7 +399,7 @@
   .menu button {
     display: block;
     width: 100%;
-    padding: 0.32rem 0.6rem;
+    padding: 0.25rem 0.5rem;
     border: 0;
     border-radius: 6px;
     background: none;

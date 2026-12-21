@@ -114,3 +114,22 @@ test('the sidebar is widened by dragging its edge, and stays so after a reload',
   await edge.dblclick();
   await expect.poll(async () => (await sidebar.boundingBox())!.width).toBeCloseTo(before, 0);
 });
+
+test('toolbar buttons explain themselves with a tooltip and their shortcut', async ({
+  page,
+  browserName
+}) => {
+  await page.goto('/');
+  const tip = page.getByRole('tooltip');
+  await page.getByRole('button', { name: 'Toggle sidebar' }).hover();
+  await expect(tip).toHaveText(/Toggle sidebar\s*(⌘|Ctrl\+)\\/);
+  await page.mouse.move(600, 400);
+  await expect(tip).toBeHidden();
+
+  test.skip(browserName === 'webkit', 'WebKit does not move to buttons with Tab by default');
+  await page.getByRole('button', { name: 'Menu', exact: true }).focus();
+  await page.keyboard.press('Tab');
+  await expect(tip).toHaveText(/Toggle sidebar/);
+  await page.keyboard.press('Escape');
+  await expect(tip).toBeHidden();
+});

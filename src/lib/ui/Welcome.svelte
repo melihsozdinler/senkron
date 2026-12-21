@@ -202,19 +202,19 @@
     color: var(--text-strong);
   }
   .tagline {
-    margin: 0.3rem 0 1.5rem;
+    margin: 0.25rem 0 1.5rem;
     color: var(--text-muted);
   }
   .actions {
     display: grid;
-    gap: 0.4rem;
+    gap: 0.5rem;
   }
   button {
     display: flex;
     align-items: center;
-    gap: 0.7rem;
+    gap: 0.75rem;
     width: 100%;
-    padding: 0.6rem 0.8rem;
+    padding: 0.5rem 0.75rem;
     border: 1px solid var(--border);
     border-radius: 8px;
     background: var(--surface);
@@ -252,11 +252,11 @@
     margin: 0;
     padding: 0;
     display: grid;
-    gap: 0.15rem;
+    gap: 0.125rem;
   }
   .recent {
     border-color: transparent;
-    padding: 0.4rem 0.8rem;
+    padding: 0.5rem 0.75rem;
   }
   .recent .label {
     flex: 0 0 auto;
@@ -268,7 +268,7 @@
   .remove {
     flex: 0 0 auto;
     width: auto;
-    padding: 0.3rem;
+    padding: 0.25rem;
     border-color: transparent;
     background: none;
     color: var(--text-muted);
@@ -280,13 +280,13 @@
   }
   form {
     display: flex;
-    gap: 0.4rem;
-    padding: 0.2rem 0;
+    gap: 0.5rem;
+    padding: 0.25rem 0;
   }
   input {
     flex: 1;
     min-width: 0;
-    padding: 0.4rem 0.6rem;
+    padding: 0.5rem 0.5rem;
     border: 1px solid var(--border-strong);
     border-radius: 8px;
     background: var(--surface);
@@ -299,7 +299,7 @@
   }
   .create {
     width: auto;
-    padding: 0.4rem 0.9rem;
+    padding: 0.5rem 1rem;
   }
   .create:disabled {
     opacity: 0.45;
