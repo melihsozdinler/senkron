@@ -1,6 +1,6 @@
 {
   "name": "senkron",
-  "version": "0.1.6",
+  "version": "0.1.7",
   "description": "A free, local-first Markdown editor",
   "type": "module",
   "scripts": {
