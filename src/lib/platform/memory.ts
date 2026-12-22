@@ -3,6 +3,7 @@ import { imageMimeType } from '$lib/core/export/assets';
 import { basename, isInside, isMarkdownPath, joinPath, movedPath } from '$lib/core/paths';
 import { searchText, type FileMatches } from '$lib/core/search';
 import { buildTree, type FileEntry } from '$lib/core/tree';
+import type { NativeMenu } from '$lib/core/menu';
 import type { AssistantReply, DocVersion, FileKind, Platform } from './port';
 
 /** Saves closer together than this count as one version, as in the desktop shell. */
@@ -238,6 +239,11 @@ export class MemoryPlatform implements Platform {
     this.versions.set(to, merged);
   }
 
+  async clearVersions(path: string): Promise<void> {
+    this.throwIfFailing();
+    this.versions.delete(path);
+  }
+
   async findAssistant(): Promise<string | null> {
     return this.assistant === null ? null : '/usr/local/bin/claude';
   }
@@ -323,6 +329,20 @@ export class MemoryPlatform implements Platform {
     this.title = title;
     // In the browser preview the tab title stands in for the window title.
     if (typeof document !== 'undefined') document.title = title;
+  }
+
+  /** What the menu bar would show, had this platform one. */
+  menus: NativeMenu[] = [];
+  private menuPick: ((id: string) => void) | null = null;
+
+  async setMenu(menus: NativeMenu[], onpick: (id: string) => void): Promise<void> {
+    this.menus = menus;
+    this.menuPick = onpick;
+  }
+
+  /** Simulates the user choosing an item from the menu bar. */
+  chooseMenu(id: string): void {
+    this.menuPick?.(id);
   }
 
   async onBeforeClose(handler: () => Promise<boolean>): Promise<void> {

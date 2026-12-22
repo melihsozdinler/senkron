@@ -8,8 +8,11 @@ const mocks = vi.hoisted(() => ({
   writeHtml: vi.fn(),
   writeText: vi.fn(),
   setTitle: vi.fn(),
-  onCloseRequested: vi.fn()
+  onCloseRequested: vi.fn(),
+  listen: vi.fn()
 }));
+
+vi.mock('@tauri-apps/api/event', () => ({ listen: mocks.listen }));
 
 vi.mock('@tauri-apps/api/core', () => ({
   invoke: mocks.invoke,
@@ -141,6 +144,8 @@ describe('TauriPlatform', () => {
       from: '/w/a.md',
       to: '/w/b.md'
     });
+    await platform.clearVersions('/w/a.md');
+    expect(mocks.invoke).toHaveBeenLastCalledWith('history_clear', { path: '/w/a.md' });
     await platform.createFile('/w/new.md');
     expect(mocks.invoke).toHaveBeenLastCalledWith('create_file', { path: '/w/new.md' });
     mocks.invoke.mockResolvedValueOnce('/usr/local/bin/claude');
@@ -186,6 +191,22 @@ describe('TauriPlatform', () => {
   it('sets the window title', async () => {
     await platform.setTitle('note.md — Senkron');
     expect(mocks.setTitle).toHaveBeenCalledWith('note.md — Senkron');
+  });
+
+  it('shows the menus and passes on what is chosen, to the latest listener', async () => {
+    const menus = [{ id: 'file' as const, title: 'File', items: [] }];
+    const first = vi.fn();
+    const second = vi.fn();
+    await platform.setMenu(menus, first);
+    expect(mocks.invoke).toHaveBeenLastCalledWith('set_menu', { menus });
+    await platform.setMenu([], second);
+    expect(mocks.invoke).toHaveBeenLastCalledWith('set_menu', { menus: [] });
+    expect(mocks.listen).toHaveBeenCalledOnce();
+    const [event, listener] = mocks.listen.mock.calls[0];
+    expect(event).toBe('senkron-menu');
+    listener({ payload: 'save' });
+    expect(first).not.toHaveBeenCalled();
+    expect(second).toHaveBeenCalledWith('save');
   });
 
   it('blocks the window from closing only when the handler refuses', async () => {

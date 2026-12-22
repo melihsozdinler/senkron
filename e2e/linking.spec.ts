@@ -159,6 +159,16 @@ test('an earlier version of a document is compared and put back', async ({ page 
   await expect(editor(page)).not.toContainText('A new last line');
   await page.keyboard.press('ControlOrMeta+s');
   await expect.poll(() => stored(page, '/demo/Welcome.md')).toBe(original);
+
+  // The versions can be thrown away; the document stays as it is.
+  await page.getByRole('button', { name: 'Menu', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Version history…' }).click();
+  await expect(history.getByRole('listitem')).not.toHaveCount(0);
+  page.once('dialog', (dialog) => dialog.accept());
+  await history.getByRole('button', { name: 'Delete all versions' }).click();
+  await expect(history.getByText(/No earlier versions yet/)).toBeVisible();
+  await expect(history.getByRole('button', { name: 'Delete all versions' })).toBeHidden();
+  expect(await stored(page, '/demo/Welcome.md')).toBe(original);
 });
 
 /** Comments on the first word of the welcome document, "This". */

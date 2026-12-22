@@ -27,6 +27,12 @@
     joinPath,
     movedPath
   } from '$lib/core/paths';
+  import {
+    findMenuItem,
+    nativeMenus,
+    runsFromMenuBar,
+    type MenuSection
+  } from '$lib/core/menu';
   import { formatMoment } from '$lib/core/moment';
   import { formatZoom, rememberZoom, zoomChoices, zoomIn, zoomOut } from '$lib/core/zoom';
   import {
@@ -80,7 +86,7 @@
   import { FolderNotes, Notes } from '$lib/state/notes.svelte';
   import { Workspace } from '$lib/state/workspace.svelte';
   import BacklinkList from './BacklinkList.svelte';
-  import AppMenu, { type MenuSection } from './AppMenu.svelte';
+  import AppMenu from './AppMenu.svelte';
   import TourDialog from './TourDialog.svelte';
   import Tooltips from './Tooltips.svelte';
   import DiffView from './DiffView.svelte';
@@ -774,6 +780,19 @@
     }
   }
 
+  /** Deletes the versions kept of the open document, once the user is sure. */
+  async function clearHistory() {
+    const doc = workspace.doc;
+    if (!doc || doc.path === null) return;
+    if (!(await platform.confirm(t('history.clearConfirm', { name: basename(doc.path) })))) return;
+    try {
+      await platform.clearVersions(doc.path);
+      if (workspace.doc?.id === doc.id && history !== null) history = { versions: [] };
+    } catch (error) {
+      workspace.report(error);
+    }
+  }
+
   /** Shows what differs between the editor and an earlier version. */
   async function runVersion(version: DocVersion) {
     const doc = workspace.doc;
@@ -850,6 +869,22 @@
     );
   }
 
+  /** Stops offering a document, without touching the file. */
+  function forgetDocument(path: string) {
+    recentFiles = recentFiles.filter((item) => item !== path);
+    visits = forgetVisit(visits, path);
+    transitions = pruneTransitions(transitions, visits);
+  }
+
+  /** Forgets which documents were opened, and where the cursor was in them. */
+  function clearRecent() {
+    const open = workspace.doc?.path;
+    recentFiles = open ? [open] : [];
+    visits = {};
+    transitions = {};
+    positions = {};
+  }
+
   /** Switches to a workspace and, unless that would lose changes, to its last document. */
   async function openWorkspace(folder: string) {
     if (!(await workspace.openFolderPath(folder))) {
@@ -874,9 +909,7 @@
     await workspace.openFile(path);
     if (workspace.doc?.path !== path && workspace.error !== null) {
       // The document is gone: stop offering it.
-      recentFiles = recentFiles.filter((item) => item !== path);
-      visits = forgetVisit(visits, path);
-      transitions = pruneTransitions(transitions, visits);
+      forgetDocument(path);
     }
   }
 
@@ -974,15 +1007,15 @@
   const MENU_RECENT = 5;
 
   const menu: MenuSection[] = $derived.by(() => {
-    const key = (shortcut: string) => shortcutLabel(shortcut, mac);
+    const key = (keys: string) => ({ keys, shortcut: shortcutLabel(keys, mac) });
     const none = !workspace.doc;
     return [
       {
         id: 'file',
         items: [
-          { id: 'new', label: t('toolbar.newTip'), shortcut: key('Mod+N'), run: () => workspace.newFile() },
-          { id: 'open-file', label: t('welcome.openFile'), shortcut: key('Mod+O'), run: () => workspace.openFile() },
-          { id: 'open-folder', label: t('welcome.openFolder'), shortcut: key('Mod+Shift+O'), run: () => workspace.openFolder() },
+          { id: 'new', label: t('toolbar.newTip'), ...key('Mod+N'), run: () => workspace.newFile() },
+          { id: 'open-file', label: t('welcome.openFile'), ...key('Mod+O'), run: () => workspace.openFile() },
+          { id: 'open-folder', label: t('welcome.openFolder'), ...key('Mod+Shift+O'), run: () => workspace.openFolder() },
           { id: 'new-workspace', label: t('welcome.newWorkspace'), run: () => (namingWorkspace = true) },
           { id: 'home', label: t('toolbar.home'), disabled: none, run: () => workspace.closeFile() }
         ]
@@ -1001,10 +1034,17 @@
           }))
       },
       {
+        id: 'forget',
+        items:
+          recentFiles.some((path) => path !== workspace.doc?.path) || Object.keys(visits).length > 0
+            ? [{ id: 'clear-recent', label: t('welcome.clearRecent'), run: clearRecent }]
+            : []
+      },
+      {
         id: 'save',
         items: [
-          { id: 'save', label: t('toolbar.save'), shortcut: key('Mod+S'), disabled: none, run: () => workspace.save() },
-          { id: 'save-as', label: t('menu.saveAs'), shortcut: key('Mod+Shift+S'), disabled: none, run: () => workspace.saveAs() },
+          { id: 'save', label: t('toolbar.save'), ...key('Mod+S'), disabled: none, run: () => workspace.save() },
+          { id: 'save-as', label: t('menu.saveAs'), ...key('Mod+Shift+S'), disabled: none, run: () => workspace.saveAs() },
           { id: 'history', label: t('history.menu'), disabled: !workspace.doc?.path, run: showHistory }
         ]
       },
@@ -1018,11 +1058,11 @@
       {
         id: 'view',
         items: [
-          { id: 'zoom-in', label: t('zoom.in'), shortcut: key('Mod+Plus'), disabled: none, run: () => setZoom(zoomIn(zoom)) },
-          { id: 'zoom-out', label: t('zoom.out'), shortcut: key('Mod+-'), disabled: none, run: () => setZoom(zoomOut(zoom)) },
-          { id: 'zoom-reset', label: t('zoom.reset'), shortcut: key('Mod+0'), disabled: none || zoom === 1, run: () => setZoom(1) },
-          { id: 'compare', label: t('compare.button'), shortcut: key('Mod+D'), disabled: none, run: toggleCompare },
-          { id: 'sidebar', label: t('toolbar.toggleSidebar'), shortcut: key('Mod+\\'), run: () => (sidebar = !sidebar) }
+          { id: 'zoom-in', label: t('zoom.in'), ...key('Mod+Plus'), disabled: none, run: () => setZoom(zoomIn(zoom)) },
+          { id: 'zoom-out', label: t('zoom.out'), ...key('Mod+-'), disabled: none, run: () => setZoom(zoomOut(zoom)) },
+          { id: 'zoom-reset', label: t('zoom.reset'), ...key('Mod+0'), disabled: none || zoom === 1, run: () => setZoom(1) },
+          { id: 'compare', label: t('compare.button'), ...key('Mod+D'), disabled: none, run: toggleCompare },
+          { id: 'sidebar', label: t('toolbar.toggleSidebar'), ...key('Mod+\\'), run: () => (sidebar = !sidebar) }
         ]
       },
       { id: 'help', items: [{ id: 'tour', label: t('tour.menu'), run: () => (tour = true) }] }
@@ -1036,6 +1076,29 @@
   function keepPage(event: MouseEvent) {
     if (event.target instanceof Element && event.target.closest('a[href]')) event.preventDefault();
   }
+
+  /** When a shortcut last ran from the keyboard; the menu bar may report the same press. */
+  let lastShortcut = -Infinity;
+
+  function pickFromMenuBar(id: string) {
+    const item = findMenuItem(menu, id);
+    if (item && runsFromMenuBar(item, performance.now(), lastShortcut)) void item.run();
+  }
+
+  let shownMenus = '';
+
+  $effect(() => {
+    const menus = nativeMenus(menu, {
+      file: t('menu.file'),
+      edit: t('menu.edit'),
+      view: t('menu.view'),
+      help: t('menu.help')
+    });
+    const shape = JSON.stringify(menus);
+    if (shape === shownMenus) return;
+    shownMenus = shape;
+    void platform.setMenu(menus, pickFromMenuBar);
+  });
 
   function onkeydown(event: KeyboardEvent) {
     if (!hasModifier(event, mac)) return;
@@ -1063,6 +1126,7 @@
     const action = actions[shortcut];
     if (!action) return;
     event.preventDefault();
+    lastShortcut = performance.now();
     // A held key acts once, except for zooming.
     if (event.repeat && !['=', '+', 'shift+=', 'shift++', '-'].includes(shortcut)) return;
     void action();
@@ -1445,6 +1509,8 @@
           ondocument={openDocument}
           onworkspace={openWorkspace}
           onremoveworkspace={removeWorkspace}
+          onforget={forgetDocument}
+          onclearrecent={clearRecent}
           oncreateworkspace={createWorkspace}
         />
       {/if}
@@ -1540,7 +1606,11 @@
 {/if}
 
 {#if history}
-  <HistoryDialog versions={history.versions} onpick={runVersion} onclose={() => (history = null)} />
+  <HistoryDialog
+    versions={history.versions}
+    onpick={runVersion}
+    onclear={clearHistory}
+    onclose={() => (history = null)} />
 {/if}
 
 {#if editing}

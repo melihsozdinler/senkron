@@ -21,6 +21,10 @@
     ondocument: (path: string) => void;
     onworkspace: (folder: string) => void;
     onremoveworkspace: (folder: string) => void;
+    /** Stops offering a document; the file stays. */
+    onforget: (path: string) => void;
+    /** Forgets every document that was opened. */
+    onclearrecent: () => void;
     /** Creates a folder of that name where the user chooses, and opens it. */
     oncreateworkspace: (name: string) => void;
   }
@@ -37,6 +41,8 @@
     ondocument,
     onworkspace,
     onremoveworkspace,
+    onforget,
+    onclearrecent,
     oncreateworkspace
   }: Props = $props();
 
@@ -77,17 +83,33 @@
   }
 </script>
 
-{#snippet documents(title: MessageKey, id: string, paths: string[])}
+{#snippet documents(title: MessageKey, id: string, paths: string[], clear: boolean)}
   {#if paths.length > 0}
     <section aria-labelledby={id}>
-      <h2 {id}>{t(title)}</h2>
+      <div class="heading">
+        <h2 {id}>{t(title)}</h2>
+        {#if clear}
+          <button type="button" class="clear" onclick={onclearrecent}>
+            {t('welcome.clearRecent')}
+          </button>
+        {/if}
+      </div>
       <ul>
         {#each paths as path (path)}
-          <li>
+          <li class="row">
             <button type="button" class="recent" title={path} onclick={() => ondocument(path)}>
               <Icon name="file" size={16} />
               <span class="label">{basename(path)}</span>
               <span class="path" dir="ltr">{dirname(path)}</span>
+            </button>
+            <button
+              type="button"
+              class="remove"
+              aria-label="{t('workspace.remove')}: {basename(path)}"
+              title={t('workspace.remove')}
+              onclick={() => onforget(path)}
+            >
+              <Icon name="close" size={14} />
             </button>
           </li>
         {/each}
@@ -111,8 +133,8 @@
       {/each}
     </div>
 
-    {@render documents('welcome.suggested', 'suggested-title', suggested)}
-    {@render documents('welcome.recentFiles', 'recent-files-title', recent)}
+    {@render documents('welcome.suggested', 'suggested-title', suggested, recent.length === 0)}
+    {@render documents('welcome.recentFiles', 'recent-files-title', recent, true)}
 
     <section aria-labelledby="workspaces-title">
       <h2 id="workspaces-title">{t('welcome.workspaces')}</h2>
@@ -246,6 +268,24 @@
     letter-spacing: 0.06em;
     text-transform: uppercase;
     color: var(--text-muted);
+  }
+  .heading {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 1rem;
+  }
+  .clear {
+    width: auto;
+    padding: 0.125rem 0.375rem;
+    border-color: transparent;
+    background: none;
+    color: var(--text-muted);
+    font-size: 0.75rem;
+  }
+  .clear:hover,
+  .clear:focus-visible {
+    color: var(--text);
   }
   ul {
     list-style: none;

@@ -8,10 +8,12 @@
     /** The versions of the document, newest first; null while they are being read. */
     versions: DocVersion[] | null;
     onpick: (version: DocVersion) => void;
+    /** Asks for every version to be deleted. */
+    onclear: () => void;
     onclose: () => void;
   }
 
-  let { versions, onpick, onclose }: Props = $props();
+  let { versions, onpick, onclear, onclose }: Props = $props();
 
   let dialog: HTMLDivElement;
   $effect(() => dialog.focus());
@@ -58,6 +60,9 @@
       </ul>
     {/if}
     <p class="where">{t('history.kept')}</p>
+    {#if versions !== null && versions.length > 0}
+      <button type="button" class="clear" onclick={onclear}>{t('history.clear')}</button>
+    {/if}
   </div>
 </div>
 
@@ -121,6 +126,20 @@
   li button:focus-visible {
     background: var(--hover);
     outline: none;
+  }
+  .clear {
+    margin-top: 0.5rem;
+    padding: 0.375rem 0.75rem;
+    border: 1px solid var(--border-strong);
+    border-radius: 6px;
+    background: none;
+    color: var(--danger, #c0392b);
+    font: inherit;
+    cursor: pointer;
+  }
+  .clear:hover,
+  .clear:focus-visible {
+    background: var(--hover);
   }
   .size {
     color: var(--text-muted);

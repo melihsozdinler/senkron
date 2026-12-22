@@ -368,6 +368,17 @@ fn history_move(
     senkron_core::history::rename(history.store()?, &from, &to).map_err(|e| e.to_string())
 }
 
+/// Deletes every version kept of a document.
+#[tauri::command(async)]
+fn history_clear(
+    path: String,
+    granted: tauri::State<Granted>,
+    history: tauri::State<History>,
+) -> Result<(), String> {
+    granted.check(&path)?;
+    senkron_core::history::clear(history.store()?, &path).map_err(|e| e.to_string())
+}
+
 /// The run of Claude Code that is answering, if one is.
 #[derive(Default)]
 struct Assistant(senkron_core::assistant::Running);
@@ -430,33 +441,153 @@ fn print_page(window: tauri::WebviewWindow) -> Result<(), String> {
     window.print().map_err(|e| e.to_string())
 }
 
+/// One entry of a menu the window asks for: an item, a separator (no id), or
+/// a submenu (with entries of its own).
+#[derive(serde::Deserialize)]
+struct MenuEntry {
+    id: String,
+    label: String,
+    /// The keys that choose it, as an accelerator such as `CmdOrCtrl+S`.
+    keys: Option<String>,
+    enabled: bool,
+    items: Vec<MenuEntry>,
+}
+
+/// One menu of the menu bar. `edit`, `view` and `help` are known by id: the
+/// system's own items for text, full screen and windows go with them.
+#[derive(serde::Deserialize)]
+struct MenuSpec {
+    id: String,
+    title: String,
+    items: Vec<MenuEntry>,
+}
+
 /// The id of the Quit item that asks the window before the app goes.
 #[cfg(target_os = "macos")]
 const QUIT_ID: &str = "senkron-quit";
 
-/// Replaces the standard Quit item of the macOS menu. That item terminates the
-/// app without telling the window, so unsaved changes would go unasked; this
-/// one closes the window instead, which runs the same check as its close button.
+/// What the window is told when one of its menu items is chosen.
+#[cfg(target_os = "macos")]
+const MENU_EVENT: &str = "senkron-menu";
+
+#[cfg(target_os = "macos")]
+fn fill_menu(
+    app: &tauri::AppHandle,
+    menu: &tauri::menu::Submenu<tauri::Wry>,
+    entries: &[MenuEntry],
+) -> tauri::Result<()> {
+    use tauri::menu::{MenuItemBuilder, PredefinedMenuItem, Submenu};
+
+    for entry in entries {
+        if !entry.items.is_empty() {
+            let inner = Submenu::new(app, &entry.label, true)?;
+            fill_menu(app, &inner, &entry.items)?;
+            menu.append(&inner)?;
+        } else if entry.id.is_empty() {
+            menu.append(&PredefinedMenuItem::separator(app)?)?;
+        } else {
+            let mut item = MenuItemBuilder::with_id(&entry.id, &entry.label).enabled(entry.enabled);
+            if let Some(keys) = &entry.keys {
+                item = item.accelerator(keys);
+            }
+            menu.append(&item.build(app)?)?;
+        }
+    }
+    Ok(())
+}
+
+/// The macOS menu bar: the app's own menu, then the menus the window asked
+/// for, with the system's items where they belong.
+///
+/// Quit is not the standard item. That one terminates the app without telling
+/// the window, so unsaved changes would go unasked; this one closes the window
+/// instead, which runs the same check as its close button.
+#[cfg(target_os = "macos")]
+fn build_menu(
+    app: &tauri::AppHandle,
+    menus: &[MenuSpec],
+) -> tauri::Result<tauri::menu::Menu<tauri::Wry>> {
+    use tauri::menu::{AboutMetadata, Menu, MenuItemBuilder, PredefinedMenuItem, Submenu};
+
+    let info = app.package_info();
+    let name = info.name.clone();
+    let about = AboutMetadata {
+        name: Some(name.clone()),
+        version: Some(info.version.to_string()),
+        ..Default::default()
+    };
+    let menu = Menu::new(app)?;
+    let own = Submenu::new(app, &name, true)?;
+    own.append(&PredefinedMenuItem::about(app, None, Some(about))?)?;
+    own.append(&PredefinedMenuItem::separator(app)?)?;
+    own.append(&PredefinedMenuItem::services(app, None)?)?;
+    own.append(&PredefinedMenuItem::separator(app)?)?;
+    own.append(&PredefinedMenuItem::hide(app, None)?)?;
+    own.append(&PredefinedMenuItem::hide_others(app, None)?)?;
+    own.append(&PredefinedMenuItem::separator(app)?)?;
+    let quit = MenuItemBuilder::with_id(QUIT_ID, format!("Quit {name}"))
+        .accelerator("Cmd+Q")
+        .build(app)?;
+    own.append(&quit)?;
+    menu.append(&own)?;
+
+    let window = Submenu::new(app, "Window", true)?;
+    window.append(&PredefinedMenuItem::minimize(app, None)?)?;
+    window.append(&PredefinedMenuItem::maximize(app, None)?)?;
+    window.append(&PredefinedMenuItem::separator(app)?)?;
+    window.append(&PredefinedMenuItem::close_window(app, None)?)?;
+    let mut placed = false;
+
+    for spec in menus {
+        let sub = Submenu::new(app, &spec.title, true)?;
+        if spec.id == "edit" {
+            sub.append(&PredefinedMenuItem::undo(app, None)?)?;
+            sub.append(&PredefinedMenuItem::redo(app, None)?)?;
+            sub.append(&PredefinedMenuItem::separator(app)?)?;
+            sub.append(&PredefinedMenuItem::cut(app, None)?)?;
+            sub.append(&PredefinedMenuItem::copy(app, None)?)?;
+            sub.append(&PredefinedMenuItem::paste(app, None)?)?;
+            sub.append(&PredefinedMenuItem::select_all(app, None)?)?;
+            if !spec.items.is_empty() {
+                sub.append(&PredefinedMenuItem::separator(app)?)?;
+            }
+        }
+        fill_menu(app, &sub, &spec.items)?;
+        if spec.id == "view" {
+            sub.append(&PredefinedMenuItem::separator(app)?)?;
+            sub.append(&PredefinedMenuItem::fullscreen(app, None)?)?;
+        }
+        if spec.id == "help" {
+            // By convention the Window menu sits just before Help.
+            menu.append(&window)?;
+            placed = true;
+        }
+        menu.append(&sub)?;
+    }
+    if !placed {
+        menu.append(&window)?;
+    }
+    window.set_as_windows_menu_for_nsapp()?;
+    Ok(menu)
+}
+
+/// Puts the menu bar up as it is before the window has said what it offers,
+/// and passes on the items that are chosen from it.
 #[cfg(target_os = "macos")]
 fn install_menu(app: &tauri::App) -> tauri::Result<()> {
-    use tauri::menu::{Menu, MenuItemBuilder, MenuItemKind};
+    use tauri::Emitter;
 
-    let menu = Menu::default(app.handle())?;
-    if let Some(MenuItemKind::Submenu(app_menu)) = menu.items()?.into_iter().next() {
-        if let Some(MenuItemKind::Predefined(standard_quit)) = app_menu.items()?.into_iter().last()
-        {
-            app_menu.remove(&standard_quit)?;
-        }
-        let name = &app.package_info().name;
-        let quit = MenuItemBuilder::with_id(QUIT_ID, format!("Quit {name}"))
-            .accelerator("Cmd+Q")
-            .build(app)?;
-        app_menu.append(&quit)?;
-    }
-    app.set_menu(menu)?;
+    let edit = MenuSpec {
+        id: "edit".into(),
+        title: "Edit".into(),
+        items: Vec::new(),
+    };
+    app.set_menu(build_menu(app.handle(), &[edit])?)?;
 
     app.on_menu_event(|handle, event| {
-        if event.id().as_ref() != QUIT_ID {
+        let id = event.id().as_ref();
+        if id != QUIT_ID {
+            let _ = handle.emit(MENU_EVENT, id);
             return;
         }
         let windows = handle.webview_windows();
@@ -468,6 +599,20 @@ fn install_menu(app: &tauri::App) -> tauri::Result<()> {
             let _ = window.close();
         }
     });
+    Ok(())
+}
+
+/// Shows the window's own menus in the menu bar. Only macOS has one; elsewhere
+/// the menu stays inside the window.
+#[tauri::command]
+fn set_menu(app: tauri::AppHandle, menus: Vec<MenuSpec>) -> Result<(), String> {
+    #[cfg(target_os = "macos")]
+    {
+        let menu = build_menu(&app, &menus).map_err(|e| e.to_string())?;
+        app.set_menu(menu).map_err(|e| e.to_string())?;
+    }
+    #[cfg(not(target_os = "macos"))]
+    let _ = (app, menus);
     Ok(())
 }
 
@@ -507,6 +652,8 @@ pub fn run() {
             history_list,
             history_read,
             history_move,
+            history_clear,
+            set_menu,
             assistant_find,
             assistant_ask,
             assistant_stop,

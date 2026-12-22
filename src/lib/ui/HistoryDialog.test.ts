@@ -12,8 +12,9 @@ const versions = [
 function open(list: typeof versions | null = versions) {
   const onpick = vi.fn();
   const onclose = vi.fn();
-  render(HistoryDialog, { versions: list, onpick, onclose });
-  return { onpick, onclose };
+  const onclear = vi.fn();
+  render(HistoryDialog, { versions: list, onpick, onclear, onclose });
+  return { onpick, onclear, onclose };
 }
 
 describe('HistoryDialog', () => {
@@ -23,7 +24,8 @@ describe('HistoryDialog', () => {
     expect(dialog).toHaveFocus();
     expect(screen.getAllByRole('button').map((button) => button.textContent?.trim())).toEqual([
       `${formatMoment(versions[0].id, 'en')} 2.4 kB`,
-      `${formatMoment(versions[1].id, 'en')} 12 bytes`
+      `${formatMoment(versions[1].id, 'en')} 12 bytes`,
+      'Delete all versions'
     ]);
     expect(dialog).toHaveTextContent('outside the folder of the document');
   });
@@ -33,6 +35,14 @@ describe('HistoryDialog', () => {
     await fireEvent.click(screen.getAllByRole('button')[1]);
     expect(onpick).toHaveBeenCalledWith(versions[1]);
     expect(onclose).toHaveBeenCalledOnce();
+  });
+
+  it('asks for all versions to be deleted, and stays open', async () => {
+    const { onclear, onpick, onclose } = open();
+    await fireEvent.click(screen.getByRole('button', { name: 'Delete all versions' }));
+    expect(onclear).toHaveBeenCalledOnce();
+    expect(onpick).not.toHaveBeenCalled();
+    expect(onclose).not.toHaveBeenCalled();
   });
 
   it('says so when there are none, or while they are being read', () => {

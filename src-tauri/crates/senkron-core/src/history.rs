@@ -143,6 +143,17 @@ pub fn read(store: &Path, doc: &str, id: u64) -> Result<String> {
     }
 }
 
+/// Deletes every version kept of `doc`. A document without versions is fine.
+pub fn clear(store: &Path, doc: &str) -> Result<()> {
+    let dir = folder(store, doc);
+    match fs::remove_dir_all(&dir) {
+        Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
+            Err(CoreError::io(&dir, error))
+        }
+        _ => Ok(()),
+    }
+}
+
 /// Takes the versions of a document along when it gets another path. Versions
 /// already kept under the new path stay; the ones that came along join them.
 pub fn rename(store: &Path, from: &str, to: &str) -> Result<()> {
@@ -307,5 +318,20 @@ mod tests {
             .map(|version| read(store.path(), doc, version.id).unwrap())
             .collect();
         assert_eq!(texts, ["after", "before"]);
+    }
+
+    #[test]
+    fn clears_the_versions_of_one_document_only() {
+        let store = tempdir().unwrap();
+        save(store.path(), DOC, "one", Kind::Kept, 1000).unwrap();
+        save(store.path(), DOC, "two", Kind::Kept, 2000).unwrap();
+        save(store.path(), "/w/other.md", "kept", Kind::Kept, 1000).unwrap();
+        clear(store.path(), DOC).unwrap();
+        assert!(list(store.path(), DOC).is_empty());
+        assert_eq!(texts(store.path(), "/w/other.md"), ["kept"]);
+        // Nothing left to delete is not an error, and saving goes on after it.
+        clear(store.path(), DOC).unwrap();
+        assert!(save(store.path(), DOC, "three", Kind::Saved, 3000).unwrap());
+        assert_eq!(texts(store.path(), DOC), ["three"]);
     }
 }

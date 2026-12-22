@@ -856,6 +856,32 @@ describe('App', () => {
       expect(names('Suggested')).toEqual(['a.md']);
     });
 
+    it('stops offering a document, and forgets them all when asked', async () => {
+      const now = Date.now();
+      const platform = setup({ folder: null }, FILES, {
+        recentFolders: ['/w', '/x'],
+        recentFiles: ['/x/d.md', '/w/a.md', '/w/notes/b.md', '/x/c.md'],
+        positions: { '/w/a.md': 2 },
+        visits: { '/w/a.md': { opens: 30, last: now }, '/x/c.md': { opens: 1, last: now } },
+        transitions: { '/w/a.md': { '/x/c.md': 3 } }
+      });
+      await waitFor(() => expect(names('Suggested')).toContain('a.md'));
+      await click('Remove from the list: a.md');
+      await waitFor(() => expect(savedSettings(platform).recentFiles).not.toContain('/w/a.md'));
+      expect(names('Suggested')).not.toContain('a.md');
+      expect(savedSettings(platform).visits).toEqual({ '/x/c.md': { opens: 1, last: now } });
+      expect(savedSettings(platform).transitions).toEqual({});
+      expect(platform.files.has('/w/a.md')).toBe(true);
+
+      await click('Clear recent documents');
+      expect(screen.queryByRole('heading', { name: 'Suggested' })).toBeNull();
+      expect(screen.queryByRole('heading', { name: 'Recent documents' })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Clear recent documents' })).toBeNull();
+      await waitFor(() => expect(savedSettings(platform).recentFiles).toEqual([]));
+      expect(savedSettings(platform)).toMatchObject({ visits: {}, positions: {}, transitions: {} });
+      expect(names('Workspaces')).toEqual(['w', 'x', 'New workspace…']);
+    });
+
     it('removes a workspace from the list', async () => {
       const platform = setup({ folder: null }, FILES, {
         recentFolders: ['/w', '/x'],
@@ -1118,6 +1144,74 @@ describe('App', () => {
 
       await openMenu();
       expect(screen.queryByRole('menuitem', { name: /c\.md/ })).toBeNull();
+    });
+
+    it('clears the recent documents from the menu, keeping the open one', async () => {
+      const platform = setup({}, FILES, {
+        recentFolders: ['/w'],
+        recentFiles: ['/w/notes/b.md', '/x/c.md']
+      });
+      await click('Open File');
+      await waitFor(() => expect(editor()).toBeInTheDocument());
+      await choose('Clear recent documents');
+      await waitFor(() => expect(savedSettings(platform).recentFiles).toEqual(['/w/a.md']));
+      await openMenu();
+      expect(screen.queryByRole('group', { name: 'Recent documents' })).toBeNull();
+      expect(screen.queryByRole('menuitem', { name: 'Clear recent documents' })).toBeNull();
+    });
+
+    describe('in the menu bar', () => {
+      const bar = (platform: MemoryPlatform, id: string) =>
+        platform.menus.find((menu) => menu.id === id)!.items;
+
+      it('shows the same commands under File, Edit, View and Help', async () => {
+        const platform = setup({}, FILES, { recentFiles: ['/w/notes/b.md'] });
+        await waitFor(() => expect(platform.menus).toHaveLength(4));
+        expect(platform.menus.map((menu) => menu.title)).toEqual(['File', 'Edit', 'View', 'Help']);
+        const file = bar(platform, 'file');
+        expect(file[0]).toEqual({
+          id: 'new',
+          label: 'New document',
+          keys: 'CmdOrCtrl+N',
+          enabled: true,
+          items: []
+        });
+        expect(file.find((item) => item.id === 'save')?.enabled).toBe(false);
+        const recent = file.find((item) => item.label === 'Recent documents');
+        expect(recent?.items.map((item) => item.label)).toEqual(['b.md']);
+        expect(file.some((item) => item.id === 'clear-recent')).toBe(true);
+        expect(bar(platform, 'edit').map((item) => item.id)).toEqual([
+          'copy-source',
+          'copy-visual'
+        ]);
+        expect(bar(platform, 'view').map((item) => item.keys)).toContain('CmdOrCtrl+=');
+        expect(bar(platform, 'help').map((item) => item.label)).toEqual(['Take the tour']);
+
+        // It follows the document: saving becomes possible once one is open.
+        await click('Open File');
+        await waitFor(() =>
+          expect(bar(platform, 'file').find((item) => item.id === 'save')?.enabled).toBe(true)
+        );
+      });
+
+      it('runs what is chosen there, but not a shortcut for the second time', async () => {
+        const platform = setup({}, FILES, { recentFiles: ['/x/c.md'], recentFolders: ['/x'] });
+        await waitFor(() => expect(platform.menus).toHaveLength(4));
+        platform.chooseMenu('nothing');
+        platform.chooseMenu('save');
+        platform.chooseMenu('recent:/x/c.md');
+        await waitFor(() => expect(editor()).toHaveValue('# C\n'));
+
+        const shown = savedSettings(platform).sidebar;
+        platform.chooseMenu('sidebar');
+        await waitFor(() => expect(savedSettings(platform).sidebar).toBe(!shown));
+        // The keys were handled in the window; the menu bar reporting them changes nothing.
+        await shortcut('\\');
+        platform.chooseMenu('sidebar');
+        await waitFor(() => expect(savedSettings(platform).sidebar).toBe(shown));
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        expect(savedSettings(platform).sidebar).toBe(shown);
+      });
     });
 
     it('creates a workspace from a dialog while a document is open', async () => {
@@ -1675,7 +1769,10 @@ describe('App', () => {
       await menu('Version history…');
       const dialog = await screen.findByRole('dialog', { name: 'Version history' });
       const versions = await within(dialog).findAllByRole('button');
-      expect(versions).toHaveLength(2);
+      expect(versions.map((button) => button.textContent?.trim()).pop()).toBe(
+        'Delete all versions'
+      );
+      expect(versions).toHaveLength(3);
       await fireEvent.click(versions[1]);
       expect(screen.queryByRole('dialog', { name: 'Version history' })).toBeNull();
 
@@ -1700,6 +1797,36 @@ describe('App', () => {
       await click('Compare');
       expect(await screen.findByRole('dialog', { name: 'Compare' })).toBeInTheDocument();
       expect(screen.queryByRole('button', { name: 'Restore this version' })).toBeNull();
+    });
+
+    it('deletes all versions once the user is sure', async () => {
+      const answers = [false, true, true];
+      const asked: string[] = [];
+      const platform = setup({
+        confirm: (message) => {
+          asked.push(message);
+          return answers.shift() ?? true;
+        }
+      });
+      await click('Open File');
+      await waitFor(() => expect(editor()).toHaveValue('# A\n'));
+      await menu('Version history…');
+      const dialog = await screen.findByRole('dialog', { name: 'Version history' });
+      const clear = await within(dialog).findByRole('button', { name: 'Delete all versions' });
+
+      await fireEvent.click(clear);
+      await waitFor(() => expect(asked).toHaveLength(1));
+      expect(asked[0]).toBe('Delete every earlier version of “a.md”? This cannot be undone.');
+      expect(platform.versions.get('/w/a.md')).toHaveLength(1);
+
+      platform.failNext = 'history is locked';
+      await fireEvent.click(clear);
+      expect(await screen.findByRole('alert')).toHaveTextContent('history is locked');
+
+      await fireEvent.click(clear);
+      await waitFor(() => expect(platform.versions.has('/w/a.md')).toBe(false));
+      expect(await within(dialog).findByText(/No earlier versions yet/)).toBeInTheDocument();
+      expect(within(dialog).queryByRole('button')).toBeNull();
     });
 
     it('says so when the versions cannot be read', async () => {

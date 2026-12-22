@@ -26,7 +26,7 @@ A free, open-source, local-first Markdown editor for the desktop. No accounts, n
 ### Finding your way
 
 - **A first tour.** The first launch opens a six-step tour of where things are; it can be skipped, and opened again from the menu ("Take the tour"). It is written in English and Turkish; in the other languages its text is still English.
-- **Start page** with suggested and recent documents. Suggestions are ranked on this computer from your own history: how often and how lately a document was opened, what you usually open after the current one, and whether it is in the open workspace. Nothing is sent anywhere.
+- **Start page** with suggested and recent documents. Suggestions are ranked on this computer from your own history: how often and how lately a document was opened, what you usually open after the current one, and whether it is in the open workspace. Nothing is sent anywhere. A document or a workspace can be taken off the list with the × beside it, and "Clear recent documents" (on the start page and in the menu) forgets them all, along with where the cursor was in them. The files are not touched.
 - **Workspaces.** Every folder you open is remembered with the document it was last showing. Switch between them from the sidebar, or create a new workspace folder and start writing in it.
 - **File browser** in the sidebar, drawn as a tree with a filter box: folders open and close with a click, and files sit under their folder. Create documents and folders, rename them, move them to another folder (drag a row onto a folder, or use "Move to…"), or move them to the trash: from the button on each row, a right click, or `F2` to rename. A name that is taken is never replaced, the open document follows a rename, and what you remove goes to the system trash, where it can be restored.
 - **Links follow the files.** When a document, picture or folder is renamed or moved, the links and images that lead to it are rewritten in every document of the folder, and a moved document's own links are counted from its new place.
@@ -44,7 +44,7 @@ A free, open-source, local-first Markdown editor for the desktop. No accounts, n
 - **iCloud Drive, Google Drive, Dropbox and OneDrive folders** are found on the computer and offered on the start page. Senkron opens the folder the storage app keeps in sync; it never signs in to an account or talks to a cloud service.
 - **Changes from other devices.** When a sync replaces the open file, it is reloaded as the window comes back. If you have unsaved text, nothing is replaced, and saving asks first.
 - **Auto-save** (off by default). It never overwrites a file that changed on disk.
-- **Version history.** A version of a document is kept when it is opened and when it is saved, up to 60 of them, with saves less than five minutes apart counted as one. "Version history…" in the menu lists them; pick one to compare it with the current text and, if you want, restore it. Versions are kept in the app's own data folder on this computer, not beside the document, and follow a document that is renamed or moved in the app.
+- **Version history.** A version of a document is kept when it is opened and when it is saved, up to 60 of them, with saves less than five minutes apart counted as one. "Version history…" in the menu lists them; pick one to compare it with the current text and, if you want, restore it. Versions are kept in the app's own data folder on this computer, not beside the document, and follow a document that is renamed or moved in the app. "Delete all versions" in that list throws away the versions kept of the document, after asking.
 
 ### Assistant (optional)
 
@@ -66,7 +66,7 @@ A free, open-source, local-first Markdown editor for the desktop. No accounts, n
 - **Tooltips.** Resting the pointer on a button, or reaching it with the keyboard, says what it does and shows its shortcut.
 - **Zoom** the document from 50% to 300% (`Cmd/Ctrl +`, `-`, `0`, or pick a scale in the status bar). Each document remembers its own scale.
 - **Interface size**: the toolbar, sidebar and menus have their own scale in the view menu, separate from the document zoom.
-- **Menu** with every command in one place: new document, open, new workspace, recent documents, save, copy, zoom, compare.
+- **Menu** with every command in one place: new document, open, new workspace, recent documents, save, copy, zoom, compare. On macOS the same commands are also in the menu bar at the top of the screen, under File, Edit, View and Help, in the language of the app.
 - **40 interface languages**, including right-to-left ones (Arabic, Hebrew, Persian, Urdu). The app follows the system language until you pick one. The translations were machine-written and have not been reviewed by native speakers; corrections are welcome.
 
 ### Privacy and safety
@@ -140,7 +140,7 @@ Masaüstü için ücretsiz, açık kaynaklı, dosyalarınızı kendi bilgisayar�
 ### Belgeler arasında gezinme
 
 - **İlk tur.** Uygulama ilk açıldığında neyin nerede olduğunu gösteren altı adımlı bir tur açılır; geçilebilir ve menüden ("Tura çık") yeniden açılabilir. Tur İngilizce ve Türkçe yazıldı; öteki dillerde metni şimdilik İngilizce.
-- **Başlangıç sayfası**, önerilen ve son açılan belgelerle. Öneriler bu bilgisayarda, kendi geçmişinizden sıralanır: belgenin ne sıklıkla ve ne kadar yakın zamanda açıldığı, şu anki belgeden sonra genellikle hangisini açtığınız ve açık çalışma alanında olup olmadığı. Hiçbir şey dışarı gönderilmez.
+- **Başlangıç sayfası**, önerilen ve son açılan belgelerle. Öneriler bu bilgisayarda, kendi geçmişinizden sıralanır: belgenin ne sıklıkla ve ne kadar yakın zamanda açıldığı, şu anki belgeden sonra genellikle hangisini açtığınız ve açık çalışma alanında olup olmadığı. Hiçbir şey dışarı gönderilmez. Bir belge ya da çalışma alanı yanındaki × ile listeden çıkarılabilir; "Son belgeleri temizle" (başlangıç sayfasında ve menüde) hepsini, imlecin belgelerde nerede kaldığıyla birlikte unutur. Dosyalara dokunulmaz.
 - **Çalışma alanları.** Açtığınız her klasör, en son gösterdiği belgeyle birlikte hatırlanır. Kenar çubuğundan aralarında geçiş yapabilir ya da yeni bir çalışma alanı klasörü oluşturup yazmaya başlayabilirsiniz.
 - **Dosya gezgini** kenar çubuğunda, süzme kutusuyla ve ağaç görünümünde: klasörler tıklayınca açılıp kapanır, dosyalar klasörlerinin altında durur. Belge ve klasör oluşturun, yeniden adlandırın, başka bir klasöre taşıyın (satırı bir klasörün üzerine sürükleyin ya da "Taşı…" seçeneğini kullanın) ya da çöp kutusuna taşıyın: her satırdaki düğmeden, sağ tıklamayla ya da yeniden adlandırmak için `F2` ile. Kullanılan bir adın üzerine asla yazılmaz, açık belge yeni adını izler ve kaldırdığınız şey sistemin çöp kutusuna gider; oradan geri alınabilir.
 - **Bağlantılar dosyaları izler.** Bir belge, görsel ya da klasör yeniden adlandırıldığında veya taşındığında, ona giden bağlantılar ve görseller klasördeki bütün belgelerde yeniden yazılır; taşınan belgenin kendi bağlantıları da yeni yerine göre düzeltilir.
@@ -158,7 +158,7 @@ Masaüstü için ücretsiz, açık kaynaklı, dosyalarınızı kendi bilgisayar�
 - **iCloud Drive, Google Drive, Dropbox ve OneDrive klasörleri** bilgisayarda bulunur ve başlangıç sayfasında sunulur. Senkron, depolama uygulamasının eşitlediği klasörü açar; hiçbir hesaba giriş yapmaz, hiçbir bulut servisiyle konuşmaz.
 - **Başka cihazlardan gelen değişiklikler.** Eşitleme açık dosyayı değiştirdiğinde, pencereye döndüğünüzde dosya yeniden yüklenir. Kaydedilmemiş metniniz varsa hiçbir şey değiştirilmez ve kaydetmeden önce size sorulur.
 - **Otomatik kaydetme** (varsayılan olarak kapalı). Diskte değişmiş bir dosyanın üzerine asla yazmaz.
-- **Sürüm geçmişi.** Belge açıldığında ve kaydedildiğinde bir sürümü saklanır; en çok 60 sürüm tutulur ve beş dakikadan kısa aralıklı kayıtlar tek sürüm sayılır. Menüdeki "Sürüm geçmişi…" bunları listeler; birini seçip şimdiki metinle karşılaştırabilir, isterseniz geri yükleyebilirsiniz. Sürümler belgenin yanında değil, bu bilgisayarda uygulamanın kendi veri klasöründe tutulur ve uygulama içinde yeniden adlandırılan ya da taşınan belgeyi izler.
+- **Sürüm geçmişi.** Belge açıldığında ve kaydedildiğinde bir sürümü saklanır; en çok 60 sürüm tutulur ve beş dakikadan kısa aralıklı kayıtlar tek sürüm sayılır. Menüdeki "Sürüm geçmişi…" bunları listeler; birini seçip şimdiki metinle karşılaştırabilir, isterseniz geri yükleyebilirsiniz. Sürümler belgenin yanında değil, bu bilgisayarda uygulamanın kendi veri klasöründe tutulur ve uygulama içinde yeniden adlandırılan ya da taşınan belgeyi izler. Aynı listedeki "Tüm sürümleri sil", onay aldıktan sonra belgenin saklanan sürümlerini siler.
 
 ### Asistan (isteğe bağlı)
 
@@ -180,7 +180,7 @@ Masaüstü için ücretsiz, açık kaynaklı, dosyalarınızı kendi bilgisayar�
 - **İpuçları.** İmleci bir düğmenin üzerinde bekletmek ya da düğmeye klavyeyle gelmek, ne yaptığını ve kısayolunu gösterir.
 - **Yakınlaştırma**: belgeyi %50 ile %300 arasında ölçekleyin (`Cmd/Ctrl +`, `-`, `0` ya da durum çubuğundan bir ölçek seçin). Her belge kendi ölçeğini hatırlar.
 - **Arayüz boyutu**: araç çubuğu, kenar çubuğu ve menülerin, belge yakınlaştırmasından bağımsız kendi ölçeği vardır (görünüm menüsünde).
-- **Menü**: bütün komutlar tek yerde; yeni belge, aç, yeni çalışma alanı, son belgeler, kaydet, kopyala, yakınlaştır, karşılaştır.
+- **Menü**: bütün komutlar tek yerde; yeni belge, aç, yeni çalışma alanı, son belgeler, kaydet, kopyala, yakınlaştır, karşılaştır. macOS'te aynı komutlar ekranın üstündeki menü çubuğunda da yer alır: Dosya, Düzen, Görünüm ve Yardım başlıkları altında, uygulamanın dilinde.
 - **40 arayüz dili**, sağdan sola yazılanlar dahil (Arapça, İbranice, Farsça, Urduca). Siz bir dil seçene kadar uygulama sistem dilini izler. Çeviriler makineyle yazıldı ve ana dili konuşanlarca gözden geçirilmedi; düzeltmeler memnuniyetle karşılanır.
 
 ### Gizlilik ve güvenlik

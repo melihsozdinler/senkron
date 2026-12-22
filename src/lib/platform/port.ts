@@ -1,4 +1,5 @@
 import type { CloudFolder } from '$lib/core/cloud';
+import type { NativeMenu } from '$lib/core/menu';
 import type { FileMatches } from '$lib/core/search';
 import type { FileEntry } from '$lib/core/tree';
 
@@ -71,6 +72,8 @@ export interface Platform {
   readVersion(path: string, id: number): Promise<string>;
   /** Takes the versions of a document along to its new path. */
   moveVersions(from: string, to: string): Promise<void>;
+  /** Deletes every version kept of a document. */
+  clearVersions(path: string): Promise<void>;
   /** Where Claude Code is installed on this computer; null when it is not, or cannot be run here. */
   findAssistant(): Promise<string | null>;
   /**
@@ -103,6 +106,11 @@ export interface Platform {
   writeSetting(key: string, value: string): void;
 
   setTitle(title: string): Promise<void>;
+  /**
+   * Shows `menus` in the system's menu bar, where there is one, in place of
+   * what was there. `onpick` is told the id of an item when it is chosen.
+   */
+  setMenu(menus: NativeMenu[], onpick: (id: string) => void): Promise<void>;
   /** `handler` resolves to true when the window may close. */
   onBeforeClose(handler: () => Promise<boolean>): Promise<void>;
 }

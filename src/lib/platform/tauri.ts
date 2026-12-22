@@ -1,9 +1,11 @@
 import { convertFileSrc, invoke } from '@tauri-apps/api/core';
+import { listen } from '@tauri-apps/api/event';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { writeHtml, writeText } from '@tauri-apps/plugin-clipboard-manager';
 import { ask } from '@tauri-apps/plugin-dialog';
 import type { CloudFolder } from '$lib/core/cloud';
 import { toBase64 } from '$lib/core/export/assets';
+import type { NativeMenu } from '$lib/core/menu';
 import type { FileMatches } from '$lib/core/search';
 import type { FileEntry } from '$lib/core/tree';
 import type { AssistantReply, DocVersion, FileKind, Platform } from './port';
@@ -94,6 +96,10 @@ export class TauriPlatform implements Platform {
     await invoke('history_move', { from, to });
   }
 
+  async clearVersions(path: string): Promise<void> {
+    await invoke('history_clear', { path });
+  }
+
   async findAssistant(): Promise<string | null> {
     return invoke<string | null>('assistant_find');
   }
@@ -144,6 +150,16 @@ export class TauriPlatform implements Platform {
 
   async setTitle(title: string): Promise<void> {
     await getCurrentWindow().setTitle(title);
+  }
+
+  /** Who hears about a chosen menu item; set once the shell is listened to. */
+  private menuPick: ((id: string) => void) | null = null;
+
+  async setMenu(menus: NativeMenu[], onpick: (id: string) => void): Promise<void> {
+    const listening = this.menuPick !== null;
+    this.menuPick = onpick;
+    if (!listening) await listen<string>('senkron-menu', (event) => this.menuPick?.(event.payload));
+    await invoke('set_menu', { menus });
   }
 
   async onBeforeClose(handler: () => Promise<boolean>): Promise<void> {

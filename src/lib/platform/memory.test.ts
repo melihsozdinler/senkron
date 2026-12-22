@@ -262,6 +262,17 @@ describe('MemoryPlatform', () => {
     expect(backed.settings.size).toBe(0);
   });
 
+  it('keeps the menus and passes on what is chosen', async () => {
+    const platform = new MemoryPlatform();
+    platform.chooseMenu('save');
+    const picked: string[] = [];
+    const menus = [{ id: 'file' as const, title: 'File', items: [] }];
+    await platform.setMenu(menus, (id) => picked.push(id));
+    platform.chooseMenu('save');
+    expect(platform.menus).toBe(menus);
+    expect(picked).toEqual(['save']);
+  });
+
   it('stores the title and runs the close handler', async () => {
     const platform = new MemoryPlatform();
     await platform.setTitle('Hello');
@@ -389,6 +400,16 @@ describe('MemoryPlatform', () => {
       await platform.moveVersions('/w/b.md', '/w/b.md');
       expect(await texts('/w/b.md')).toEqual(['from b', 'from a']);
       expect(await platform.listVersions('/w/a.md')).toEqual([]);
+    });
+
+    it('deletes the versions of one document', async () => {
+      const { platform, texts } = make();
+      await platform.saveVersion('/w/a.md', 'from a', true);
+      await platform.saveVersion('/w/b.md', 'from b', true);
+      await platform.clearVersions('/w/a.md');
+      await platform.clearVersions('/w/none.md');
+      expect(await platform.listVersions('/w/a.md')).toEqual([]);
+      expect(await texts('/w/b.md')).toEqual(['from b']);
     });
 
     it('fails to read a version that is not there', async () => {

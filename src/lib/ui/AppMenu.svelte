@@ -1,24 +1,5 @@
-<script lang="ts" module>
-  export interface MenuItem {
-    id: string;
-    label: string;
-    /** Shown beside the label, already formatted for the system. */
-    shortcut?: string;
-    /** A detail such as the folder of a recent document. */
-    hint?: string;
-    disabled?: boolean;
-    run: () => unknown;
-  }
-
-  export interface MenuSection {
-    id: string;
-    /** A heading above the items; a plain separator without one. */
-    title?: string;
-    items: MenuItem[];
-  }
-</script>
-
 <script lang="ts">
+  import type { MenuItem, MenuSection } from '$lib/core/menu';
   import { t } from '$lib/state/i18n.svelte';
   import Icon from './Icon.svelte';
 
