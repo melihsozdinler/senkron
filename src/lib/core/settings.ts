@@ -1,4 +1,5 @@
 import { isLanguage, type Language } from './i18n';
+import { isShows, type Shows } from './media';
 import { clampZoom, DEFAULT_ZOOM, MAX_DOCUMENT_ZOOMS } from './zoom';
 import { MAX_VISITS, pruneTransitions, type Transitions, type Visits } from './suggest';
 
@@ -21,6 +22,8 @@ export interface Settings {
   exportNotes: boolean;
   /** The assistant (Claude Code run in the open folder) is turned on. Off unless the user asks for it. */
   assistant: boolean;
+  /** What the file list shows: documents only unless the user asks for more. */
+  shows: Shows;
   /** The first tour was shown, so it does not open by itself again. */
   toured: boolean;
   /** The size of the interface around the document; 1 is the actual size. */
@@ -72,6 +75,7 @@ export const DEFAULT_SETTINGS: Settings = {
   spellcheck: true,
   exportNotes: false,
   assistant: false,
+  shows: 'documents',
   toured: false,
   uiScale: DEFAULT_ZOOM,
   zooms: {},
@@ -147,6 +151,7 @@ export function parseSettings(raw: string | null): Settings {
     spellcheck: data.spellcheck !== false,
     exportNotes: data.exportNotes === true,
     assistant: data.assistant === true,
+    shows: isShows(data.shows) ? data.shows : DEFAULT_SETTINGS.shows,
     toured: data.toured === true,
     uiScale: clampZoom(data.uiScale),
     zooms,

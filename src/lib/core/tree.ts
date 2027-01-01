@@ -17,12 +17,14 @@ export function compareEntries(a: FileEntry, b: FileEntry): number {
  * Builds the sidebar tree for `root` from a flat list of POSIX file paths.
  * Mirrors what the Rust `list_tree` command returns: Markdown files only,
  * hidden entries skipped, folders first. `emptyFolders` are folders with
- * nothing in them, which are shown as well.
+ * nothing in them, which are shown as well. `keep` chooses other files than
+ * Markdown, as `list_files` does.
  */
 export function buildTree(
   root: string,
   paths: Iterable<string>,
-  emptyFolders: Iterable<string> = []
+  emptyFolders: Iterable<string> = [],
+  keep: (path: string) => boolean = isMarkdownPath
 ): FileEntry[] {
   const base = root.replace(/\/+$/, '');
   const top: FileEntry[] = [];
@@ -48,7 +50,7 @@ export function buildTree(
     });
   };
 
-  for (const path of paths) if (isMarkdownPath(path)) add(path, 'file');
+  for (const path of paths) if (keep(path)) add(path, 'file');
   for (const path of emptyFolders) add(path, 'dir');
 
   const sort = (entries: FileEntry[]): FileEntry[] => {

@@ -13,6 +13,13 @@ import {
 const names = (entries: FileEntry[]) => entries.map((entry) => entry.name);
 
 describe('buildTree', () => {
+  it('keeps other files than Markdown when asked to', () => {
+    const tree = buildTree('/w', ['/w/a.md', '/w/pic.png', '/w/.hidden.png'], [], (path) =>
+      path.endsWith('.png')
+    );
+    expect(tree.map((entry) => entry.name)).toEqual(['pic.png']);
+  });
+
   it('nests files under folders, folders first, case-insensitively', () => {
     const tree = buildTree('/w', ['/w/b.md', '/w/A.md', '/w/zeta/n.md', '/w/Alpha/deep/n.md']);
     expect(names(tree)).toEqual(['Alpha', 'zeta', 'A.md', 'b.md']);

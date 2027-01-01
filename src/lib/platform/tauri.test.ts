@@ -171,6 +171,14 @@ describe('TauriPlatform', () => {
     await platform.trashEntry('/w/b.md');
     expect(mocks.invoke).toHaveBeenLastCalledWith('trash_entry', { path: '/w/b.md' });
     mocks.invoke.mockResolvedValueOnce([]);
+    expect(await platform.listFiles('/w', ['png'])).toEqual([]);
+    expect(mocks.invoke).toHaveBeenLastCalledWith('list_files', {
+      root: '/w',
+      extensions: ['png']
+    });
+    await platform.revealEntry('/w/a.png');
+    expect(mocks.invoke).toHaveBeenLastCalledWith('reveal_entry', { path: '/w/a.png' });
+    mocks.invoke.mockResolvedValueOnce([]);
     expect(await platform.cloudFolders()).toEqual([]);
     expect(mocks.invoke).toHaveBeenLastCalledWith('cloud_folders');
   });

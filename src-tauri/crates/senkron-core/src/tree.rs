@@ -64,7 +64,33 @@ pub fn list_tree(root: &Path, limits: TreeLimits) -> Result<Vec<FileEntry>> {
         files: limits.max_entries,
         visited: limits.max_visited,
     };
-    walk(root, limits.max_depth, &mut budget, true).map(|listing| listing.entries)
+    walk(root, limits.max_depth, &mut budget, true, &is_markdown).map(|listing| listing.entries)
+}
+
+/// Returns the files under `root` whose extension is one of `extensions`
+/// (lower case, without the dot), or every file when there is no such list.
+/// Otherwise as `list_tree`: hidden entries, dependency folders and
+/// symlinked folders are left out, and so are folders that hold none of it.
+pub fn list_files(
+    root: &Path,
+    extensions: Option<&[String]>,
+    limits: TreeLimits,
+) -> Result<Vec<FileEntry>> {
+    if !root.is_dir() {
+        return Err(CoreError::NotADirectory(root.to_path_buf()));
+    }
+    let mut budget = Budget {
+        files: limits.max_entries,
+        visited: limits.max_visited,
+    };
+    let keep = |path: &Path| match extensions {
+        None => true,
+        Some(wanted) => path
+            .extension()
+            .and_then(|e| e.to_str())
+            .is_some_and(|e| wanted.contains(&e.to_ascii_lowercase())),
+    };
+    walk(root, limits.max_depth, &mut budget, true, &keep).map(|listing| listing.entries)
 }
 
 /// What is left of the limits while walking.
@@ -80,7 +106,13 @@ struct Listing {
     bare: bool,
 }
 
-fn walk(dir: &Path, depth: usize, budget: &mut Budget, is_root: bool) -> Result<Listing> {
+fn walk(
+    dir: &Path,
+    depth: usize,
+    budget: &mut Budget,
+    is_root: bool,
+    keep: &dyn Fn(&Path) -> bool,
+) -> Result<Listing> {
     let read = match fs::read_dir(dir) {
         Ok(read) => read,
         // An unreadable subfolder should not break the whole listing.
@@ -114,7 +146,7 @@ fn walk(dir: &Path, depth: usize, budget: &mut Budget, is_root: bool) -> Result<
             if depth == 0 || SKIPPED_DIRS.contains(&name.as_str()) {
                 continue;
             }
-            let inside = walk(&path, depth - 1, budget, false)?;
+            let inside = walk(&path, depth - 1, budget, false, keep)?;
             if !inside.entries.is_empty() || inside.bare {
                 entries.push(FileEntry {
                     name,
@@ -123,7 +155,7 @@ fn walk(dir: &Path, depth: usize, budget: &mut Budget, is_root: bool) -> Result<
                     children: inside.entries,
                 });
             }
-        } else if is_markdown(&path) && path.is_file() {
+        } else if keep(&path) && path.is_file() {
             budget.files -= 1;
             entries.push(FileEntry {
                 name,
@@ -187,6 +219,33 @@ mod tests {
         }
         let tree = list_tree(dir.path(), TreeLimits::default()).unwrap();
         assert_eq!(names(&tree), ["keep.md"]);
+    }
+
+    #[test]
+    fn lists_files_by_extension_or_all_of_them() {
+        let dir = tempdir().unwrap();
+        for rel in [
+            "keep.md",
+            "images/photo.PNG",
+            "images/clip.mp4",
+            "docs/report.pdf",
+            ".hidden.png",
+            "node_modules/pkg/logo.png",
+            "Makefile",
+        ] {
+            touch(dir.path(), rel);
+        }
+        let wanted = ["png".to_string(), "mp4".to_string()];
+        let media = list_files(dir.path(), Some(&wanted), TreeLimits::default()).unwrap();
+        assert_eq!(names(&media), ["images"]);
+        assert_eq!(names(&media[0].children), ["clip.mp4", "photo.PNG"]);
+
+        let all = list_files(dir.path(), None, TreeLimits::default()).unwrap();
+        assert_eq!(names(&all), ["docs", "images", "keep.md", "Makefile"]);
+        assert_eq!(names(&all[0].children), ["report.pdf"]);
+
+        let err = list_files(&dir.path().join("keep.md"), None, TreeLimits::default()).unwrap_err();
+        assert!(matches!(err, CoreError::NotADirectory(_)));
     }
 
     #[test]

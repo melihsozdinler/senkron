@@ -10,7 +10,8 @@ import {
   isFolderName,
   isEntryName,
   markdownName,
-  movedPath
+  movedPath,
+  renamedName
 } from './paths';
 
 describe('basename', () => {
@@ -152,6 +153,18 @@ describe('markdownName', () => {
     ['v1.2', 'folder', 'v1.2.md']
   ])('%s (was %s) -> %s', (typed, like, expected) => {
     expect(markdownName(typed, like)).toBe(expected);
+  });
+});
+
+describe('renamedName', () => {
+  it.each([
+    ['Plan', 'old.md', 'Plan.md'],
+    ['holiday', 'IMG_1.JPG', 'holiday.JPG'],
+    ['holiday.png', 'IMG_1.JPG', 'holiday.png'],
+    ['LICENSE', 'Makefile', 'LICENSE'],
+    ['.env', 'settings.ini', '.env.ini']
+  ])('%s (was %s) -> %s', (typed, like, expected) => {
+    expect(renamedName(typed, like)).toBe(expected);
   });
 });
 

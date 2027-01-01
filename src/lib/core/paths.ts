@@ -85,6 +85,17 @@ export function markdownName(typed: string, like = ''): string {
 }
 
 /**
+ * The name a file called `like` gets when the user types `typed` for it. A
+ * document stays a document; any other file keeps its extension when none
+ * was typed, so a picture stays a picture.
+ */
+export function renamedName(typed: string, like: string): string {
+  if (isMarkdownPath(like)) return markdownName(typed, like);
+  const dot = like.lastIndexOf('.');
+  return dot <= 0 || typed.lastIndexOf('.') > 0 ? typed : typed + like.slice(dot);
+}
+
+/**
  * Where `path` is after the file or folder `from` became `to`; null when
  * `path` is neither `from` nor inside it.
  */

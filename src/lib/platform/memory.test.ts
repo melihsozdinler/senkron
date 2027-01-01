@@ -27,6 +27,26 @@ describe('MemoryPlatform', () => {
     expect(tree.map((entry) => entry.name)).toEqual(['n', 'a.md']);
   });
 
+  it('lists other files by extension, or all of them', async () => {
+    const platform = new MemoryPlatform({ '/w/a.md': '', '/w/n/b.txt': '', '/w/.hidden.png': '' });
+    platform.binaries.set('/w/n/Cat.PNG', new Uint8Array([1]));
+    platform.folders.add('/w/empty');
+    const media = await platform.listFiles('/w', ['png']);
+    expect(media.map((entry) => entry.name)).toEqual(['empty', 'n']);
+    expect(media[1].children?.map((entry) => entry.name)).toEqual(['Cat.PNG']);
+    const all = await platform.listFiles('/w', null);
+    expect(all.map((entry) => entry.name)).toEqual(['empty', 'n', 'a.md']);
+    expect(all[1].children?.map((entry) => entry.name)).toEqual(['b.txt', 'Cat.PNG']);
+  });
+
+  it('remembers what was shown in the file manager', async () => {
+    const platform = new MemoryPlatform();
+    await platform.revealEntry('/w/a.png');
+    expect(platform.revealed).toEqual(['/w/a.png']);
+    platform.failNext = 'no file manager';
+    await expect(platform.revealEntry('/w/a.png')).rejects.toThrow('no file manager');
+  });
+
   it('answers pickers from its options and cancels by default', async () => {
     const empty = new MemoryPlatform();
     expect(await empty.pickFolder()).toBeNull();

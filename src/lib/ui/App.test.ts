@@ -2748,4 +2748,203 @@ describe('App', () => {
       expect(screen.queryByRole('separator')).toBeNull();
     });
   });
+  describe('pictures, recordings and other files', () => {
+    const FILES = {
+      '/w/a.md': '# A\n\n#draft\n',
+      '/w/clip.mp4': 'mp4',
+      '/w/data.csv': 'name,qty\npen,2\n',
+      '/w/pics/cat.png': 'png',
+      '/w/pics/dog.jpg': 'jpg',
+      '/w/report.pdf': 'pdf'
+    };
+    const tree = () =>
+      within(screen.getByRole('tree'))
+        .getAllByRole('treeitem')
+        .map((item) =>
+          item.querySelector(':scope > .file, :scope > details > summary')?.textContent?.trim()
+        );
+    const show = (name: string) =>
+      fireEvent.click(
+        within(screen.getByRole('group', { name: 'What the file list shows' })).getByRole(
+          'button',
+          {
+            name
+          }
+        )
+      );
+    const viewer = () => screen.queryByTestId('viewer');
+
+    async function opened(settings?: Record<string, unknown>) {
+      const platform = setup({}, FILES, settings);
+      await click('Open Folder');
+      await screen.findByRole('tree');
+      return platform;
+    }
+
+    it('lists documents only until another mode is chosen', async () => {
+      await opened();
+      expect(tree()).toEqual(['a.md']);
+      await show('Media');
+      await waitFor(() => expect(tree()).toEqual(['pics', 'cat.png', 'dog.jpg', 'clip.mp4']));
+      // Tags belong to documents.
+      expect(screen.queryByRole('group', { name: 'Tags' })).not.toBeInTheDocument();
+      await show('All files');
+      await waitFor(() =>
+        expect(tree()).toEqual([
+          'pics',
+          'cat.png',
+          'dog.jpg',
+          'a.md',
+          'clip.mp4',
+          'data.csv',
+          'report.pdf'
+        ])
+      );
+      await show('Documents');
+      await waitFor(() => expect(tree()).toEqual(['a.md']));
+    });
+
+    it('remembers the mode', async () => {
+      const platform = await opened();
+      await show('Media');
+      await waitFor(() => expect(savedSettings(platform).shows).toBe('media'));
+    });
+
+    it('starts in the mode that was remembered, and says when there is nothing to list', async () => {
+      const platform = setup({}, { '/w/a.md': '# A\n' }, { shows: 'media' });
+      await click('Open Folder');
+      expect(
+        await screen.findByText('No pictures, video or audio in this folder.')
+      ).toBeInTheDocument();
+      platform.files.clear();
+      await show('All files');
+      expect(await screen.findByText('This folder is empty.')).toBeInTheDocument();
+    });
+
+    it('shows a picture in place of the document, which stays open behind it', async () => {
+      await opened();
+      await click('a.md');
+      await waitFor(() => expect(editor()).toBeInTheDocument());
+      await fireEvent.input(editor(), { target: { value: '# A\n\nunsaved' } });
+      await show('Media');
+      await click('cat.png');
+      expect(viewer()).toHaveAttribute('data-type', 'image');
+      expect(screen.getByRole('img', { name: 'cat.png' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'cat.png' })).toHaveClass('active');
+      expect(screen.getByTestId('viewer-place')).toHaveTextContent('1 / 3');
+
+      await click('Next file');
+      expect(screen.getByRole('img', { name: 'dog.jpg' })).toBeInTheDocument();
+      await click('Next file');
+      expect(viewer()).toHaveAttribute('data-type', 'video');
+      expect(screen.getByRole('button', { name: 'Next file' })).toBeDisabled();
+
+      await click('Close viewer');
+      expect(viewer()).not.toBeInTheDocument();
+      // Nothing was asked and nothing was lost.
+      expect(editor().value).toBe('# A\n\nunsaved');
+    });
+
+    it('steps through what the filter leaves in the list', async () => {
+      await opened();
+      await show('Media');
+      await waitFor(() => expect(tree()).toContain('clip.mp4'));
+      await fireEvent.input(screen.getByRole('searchbox', { name: 'Filter files' }), {
+        target: { value: 'pics' }
+      });
+      await click('dog.jpg');
+      expect(screen.getByTestId('viewer-place')).toHaveTextContent('2 / 2');
+    });
+
+    it('reads a text file, and has no preview for what it cannot show', async () => {
+      await opened();
+      await show('All files');
+      await waitFor(() => expect(tree()).toContain('data.csv'));
+      await click('data.csv');
+      expect(await screen.findByText(/pen,2/)).toBeInTheDocument();
+      await click('report.pdf');
+      expect(screen.getByText('There is no preview for this kind of file.')).toBeInTheDocument();
+    });
+
+    it('goes back to writing when a document is chosen', async () => {
+      await opened();
+      await show('All files');
+      await waitFor(() => expect(tree()).toContain('data.csv'));
+      await click('a.md');
+      await waitFor(() => expect(editor().value).toBe('# A\n\n#draft\n'));
+      await click('report.pdf');
+      expect(viewer()).toBeInTheDocument();
+      // The document that is already open closes the viewer as well.
+      await click('a.md');
+      expect(viewer()).not.toBeInTheDocument();
+      expect(editor().value).toBe('# A\n\n#draft\n');
+    });
+
+    it('shows the file in its folder, and reports when that fails', async () => {
+      const platform = await opened();
+      await show('Media');
+      await click('clip.mp4');
+      await click('Show in folder');
+      await waitFor(() => expect(platform.revealed).toEqual(['/w/clip.mp4']));
+      platform.failNext = 'no file manager';
+      await click('Show in folder');
+      expect(await screen.findByText('no file manager')).toBeInTheDocument();
+    });
+
+    it('follows a file that is renamed and puts away one that is trashed', async () => {
+      const platform = await opened();
+      await show('Media');
+      await click('clip.mp4');
+      await click('Actions for clip.mp4');
+      await fireEvent.click(screen.getByRole('menuitem', { name: 'Rename' }));
+      const dialog = screen.getByRole('dialog', { name: 'Rename' });
+      await fireEvent.input(within(dialog).getByRole('textbox'), { target: { value: 'holiday' } });
+      await fireEvent.click(within(dialog).getByRole('button', { name: 'Rename' }));
+      await waitFor(() => expect(platform.files.has('/w/holiday.mp4')).toBe(true));
+      await waitFor(() =>
+        expect(screen.getByRole('heading', { name: 'holiday.mp4' })).toBeInTheDocument()
+      );
+
+      await click('Actions for holiday.mp4');
+      await fireEvent.click(screen.getByRole('menuitem', { name: 'Move to trash' }));
+      await waitFor(() => expect(platform.trashed).toEqual(['/w/holiday.mp4']));
+      await waitFor(() => expect(viewer()).not.toBeInTheDocument());
+    });
+
+    it('follows a link to a picture or a recording into the viewer', async () => {
+      await opened();
+      await click('a.md');
+      await waitFor(() => expect(editor()).toBeInTheDocument());
+      await fireEvent.input(screen.getByLabelText('Link target'), {
+        target: { value: 'pics/cat.png' }
+      });
+      await click('Follow link in editor');
+      await waitFor(() => expect(viewer()).toHaveAttribute('data-type', 'image'));
+      // It is not in the list of documents, so there is nothing to step to.
+      expect(screen.queryByTestId('viewer-place')).not.toBeInTheDocument();
+      await fireEvent.keyDown(window, { key: 'Escape' });
+      expect(viewer()).not.toBeInTheDocument();
+
+      await fireEvent.input(screen.getByLabelText('Link target'), {
+        target: { value: 'report.pdf' }
+      });
+      await click('Follow link in editor');
+      // Neither does a picture that is not there.
+      await fireEvent.input(screen.getByLabelText('Link target'), {
+        target: { value: 'pics/gone.png' }
+      });
+      await click('Follow link in editor');
+      await new Promise((done) => setTimeout(done, 20));
+      expect(viewer()).not.toBeInTheDocument();
+    });
+
+    it('closes the viewer when another document is opened', async () => {
+      await opened();
+      await show('Media');
+      await click('cat.png');
+      expect(viewer()).toBeInTheDocument();
+      await click('New');
+      await waitFor(() => expect(viewer()).not.toBeInTheDocument());
+    });
+  });
 });

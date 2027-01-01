@@ -11,7 +11,8 @@ import {
 import { flattenTree } from '$lib/core/fuzzy';
 import { relink, type Move } from '$lib/core/links';
 import { notesPath } from '$lib/core/notes';
-import { dirname, isInside, joinPath, markdownName, movedPath } from '$lib/core/paths';
+import { shownExtensions, type Shows } from '$lib/core/media';
+import { dirname, isInside, joinPath, markdownName, movedPath, renamedName } from '$lib/core/paths';
 import type { FileEntry } from '$lib/core/tree';
 import type { Platform } from '$lib/platform/port';
 import { t } from './i18n.svelte';
@@ -24,6 +25,10 @@ function messageOf(error: unknown): string {
 export class Workspace {
   root = $state<string | null>(null);
   tree = $state<FileEntry[]>([]);
+  /** What the file list shows: documents only, or other files as well. */
+  shows = $state<Shows>('documents');
+  /** The other files of the folder; empty while the list shows documents only. */
+  listing = $state<FileEntry[]>([]);
   doc = $state<Doc | null>(null);
   error = $state<string | null>(null);
   /** Set when the open file changed on disk while it has unsaved changes here. */
@@ -70,7 +75,11 @@ export class Workspace {
   }
 
   private async loadFolder(folder: string): Promise<void> {
-    this.tree = await this.platform.listTree(folder);
+    const tree = await this.platform.listTree(folder);
+    // Documents alone need no second look at the folder.
+    const listing = this.shows === 'documents' ? [] : await this.list(folder, this.shows);
+    this.tree = tree;
+    this.listing = listing;
     this.root = folder;
   }
 
@@ -78,7 +87,32 @@ export class Workspace {
     const root = this.root;
     if (root === null) return;
     await this.run(async () => {
-      this.tree = await this.platform.listTree(root);
+      const shows = this.shows;
+      const tree = await this.platform.listTree(root);
+      const listing = shows === 'documents' ? [] : await this.list(root, shows);
+      if (this.root !== root) return;
+      this.tree = tree;
+      if (this.shows === shows) this.listing = listing;
+    });
+  }
+
+  /** The files of `folder` that `shows` asks for beside its documents. */
+  private list(folder: string, shows: Exclude<Shows, 'documents'>): Promise<FileEntry[]> {
+    return this.platform.listFiles(folder, shownExtensions(shows));
+  }
+
+  /** Changes what the file list shows, and lists the folder that way. */
+  async setShows(shows: Shows): Promise<void> {
+    if (shows === this.shows) return;
+    this.shows = shows;
+    const root = this.root;
+    if (shows === 'documents' || root === null) {
+      this.listing = [];
+      return;
+    }
+    await this.run(async () => {
+      const listing = await this.list(root, shows);
+      if (this.root === root && this.shows === shows) this.listing = listing;
     });
   }
 
@@ -94,14 +128,15 @@ export class Workspace {
 
   /**
    * Renames a file or folder where it is. A document keeps a Markdown
-   * extension, so it stays in the list. The open document follows along,
+   * extension, so it stays in the list, and any other file keeps its own
+   * unless another is typed. The open document follows along,
    * and so do the notes file of a document and the links that lead to it.
    * Resolves to the new path, or null when nothing was renamed.
    */
   renameEntry(entry: FileEntry, name: string): Promise<string | null> {
     return this.relocate(
       entry,
-      joinPath(dirname(entry.path), entry.kind === 'file' ? markdownName(name, entry.name) : name)
+      joinPath(dirname(entry.path), entry.kind === 'file' ? renamedName(name, entry.name) : name)
     );
   }
 

@@ -40,6 +40,13 @@ export interface Platform {
   confirm(message: string): Promise<boolean>;
 
   listTree(root: string): Promise<FileEntry[]>;
+  /**
+   * Lists the files under `root` with one of `extensions` (lower case, no
+   * dot), or every file when `extensions` is null. Hidden files are left out.
+   */
+  listFiles(root: string, extensions: string[] | null): Promise<FileEntry[]>;
+  /** Shows a file in the system's file manager, without opening it. */
+  revealEntry(path: string): Promise<void>;
   /** Returns the file's text exactly as stored, including any BOM. */
   readTextFile(path: string): Promise<string>;
   writeTextFile(path: string, contents: string): Promise<void>;

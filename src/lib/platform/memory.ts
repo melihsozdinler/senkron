@@ -1,5 +1,6 @@
 import type { CloudFolder } from '$lib/core/cloud';
 import { imageMimeType } from '$lib/core/export/assets';
+import { extensionOf, mediaMimeType } from '$lib/core/media';
 import { basename, isInside, isMarkdownPath, joinPath, movedPath } from '$lib/core/paths';
 import { searchText, type FileMatches } from '$lib/core/search';
 import { buildTree, type FileEntry } from '$lib/core/tree';
@@ -53,6 +54,8 @@ export class MemoryPlatform implements Platform {
   readonly versions = new Map<string, { id: number; contents: string; kept: boolean }[]>();
   /** What was moved to the trash, in order. */
   readonly trashed: string[] = [];
+  /** What was shown in the file manager, in order. */
+  readonly revealed: string[] = [];
   readonly saveDialogs: { suggestedName: string; folder: string | null; kind: FileKind }[] = [];
   printed = 0;
   /** What was copied last; `html` is null for plain text. */
@@ -98,11 +101,27 @@ export class MemoryPlatform implements Platform {
   }
 
   async listTree(root: string): Promise<FileEntry[]> {
+    return buildTree(root, this.files.keys(), this.emptyFolders());
+  }
+
+  async listFiles(root: string, extensions: string[] | null): Promise<FileEntry[]> {
     const stored = [...this.files.keys(), ...this.binaries.keys()];
-    const empty = [...this.folders].filter(
-      (folder) => !stored.some((path) => isInside(folder, path))
+    return buildTree(
+      root,
+      stored,
+      this.emptyFolders(),
+      (path) => extensions === null || extensions.includes(extensionOf(path))
     );
-    return buildTree(root, this.files.keys(), empty);
+  }
+
+  private emptyFolders(): string[] {
+    const stored = [...this.files.keys(), ...this.binaries.keys()];
+    return [...this.folders].filter((folder) => !stored.some((path) => isInside(folder, path)));
+  }
+
+  async revealEntry(path: string): Promise<void> {
+    this.throwIfFailing();
+    this.revealed.push(path);
   }
 
   async readTextFile(path: string): Promise<string> {
@@ -306,7 +325,7 @@ export class MemoryPlatform implements Platform {
       let url = this.objectUrls.get(path);
       if (!url) {
         // Without a type the browser will not draw an SVG.
-        const type = imageMimeType(path) ?? '';
+        const type = imageMimeType(path) ?? mediaMimeType(path) ?? '';
         url = URL.createObjectURL(new Blob([bytes as BlobPart], { type }));
         this.objectUrls.set(path, url);
       }

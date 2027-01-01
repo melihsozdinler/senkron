@@ -40,6 +40,14 @@ export class TauriPlatform implements Platform {
     return invoke<FileEntry[]>('list_tree', { root });
   }
 
+  async listFiles(root: string, extensions: string[] | null): Promise<FileEntry[]> {
+    return invoke<FileEntry[]>('list_files', { root, extensions });
+  }
+
+  async revealEntry(path: string): Promise<void> {
+    await invoke('reveal_entry', { path });
+  }
+
   async readTextFile(path: string): Promise<string> {
     return invoke<string>('read_text_file', { path });
   }

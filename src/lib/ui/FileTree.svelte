@@ -12,10 +12,11 @@
 <script lang="ts">
   import { getContext, setContext, tick } from 'svelte';
   import { SvelteSet } from 'svelte/reactivity';
+  import { fileType } from '$lib/core/media';
   import { canMoveInto, type FileEntry } from '$lib/core/tree';
   import { t } from '$lib/state/i18n.svelte';
   import FileTree from './FileTree.svelte';
-  import Icon from './Icon.svelte';
+  import Icon, { type IconName } from './Icon.svelte';
 
   interface Props {
     entries: FileEntry[];
@@ -47,6 +48,12 @@
   const own = $state<Shared>({ path: null, closed: new SvelteSet(), dragged: null, over: null });
   const menu = inherited ?? own;
   if (!inherited) setContext(MENU, own);
+
+  /** Pictures, video and sound are told apart at a glance; everything else is a file. */
+  function iconOf(entry: FileEntry): IconName {
+    const type = fileType(entry.path);
+    return type === 'image' || type === 'video' || type === 'audio' ? type : 'file';
+  }
 
   function ontoggle(event: Event, entry: FileEntry) {
     if ((event.currentTarget as HTMLDetailsElement).open) menu.closed.delete(entry.path);
@@ -232,7 +239,7 @@
           onkeydown={(event) => onrowkeydown(event, entry)}
         >
           <span class="chevron"></span>
-          <span class="kind"><Icon name="file" size={15} /></span>
+          <span class="kind"><Icon name={iconOf(entry)} size={15} /></span>
           <span class="name">{entry.name}</span>
         </button>
       {/if}

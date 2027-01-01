@@ -96,6 +96,71 @@ describe('refreshTree', () => {
   });
 });
 
+describe('what the file list shows', () => {
+  const MIXED = { ...FILES, '/w/pics/cat.png': 'png', '/w/clip.mp4': 'mp4', '/w/data.csv': 'a,b' };
+  const names = (entries: { name: string }[]) => entries.map((entry) => entry.name);
+
+  it('lists documents only until asked for more', async () => {
+    const { workspace } = setup({}, MIXED);
+    await workspace.openFolder();
+    expect(workspace.shows).toBe('documents');
+    expect(workspace.listing).toEqual([]);
+    expect(names(workspace.tree)).toEqual(['notes', 'a.md']);
+  });
+
+  it('lists media, or every file, beside the documents', async () => {
+    const { workspace } = setup({}, MIXED);
+    await workspace.openFolder();
+    await workspace.setShows('media');
+    expect(names(workspace.listing)).toEqual(['pics', 'clip.mp4']);
+    await workspace.setShows('all');
+    expect(names(workspace.listing)).toEqual(['notes', 'pics', 'a.md', 'clip.mp4', 'data.csv']);
+    // The documents are still known by themselves.
+    expect(names(workspace.tree)).toEqual(['notes', 'a.md']);
+    await workspace.setShows('all');
+    await workspace.setShows('documents');
+    expect(workspace.listing).toEqual([]);
+  });
+
+  it('remembers the mode for the folder opened next', async () => {
+    const { workspace } = setup({}, MIXED);
+    await workspace.setShows('media');
+    expect(workspace.listing).toEqual([]);
+    await workspace.openFolder();
+    expect(names(workspace.listing)).toEqual(['pics', 'clip.mp4']);
+  });
+
+  it('lists again after a change to the folder', async () => {
+    const { platform, workspace } = setup({}, MIXED);
+    await workspace.openFolder();
+    await workspace.setShows('media');
+    platform.files.set('/w/new.gif', 'gif');
+    await workspace.refreshTree();
+    expect(names(workspace.listing)).toEqual(['pics', 'clip.mp4', 'new.gif']);
+  });
+
+  it('reports a folder that cannot be listed', async () => {
+    const { platform, workspace } = setup({}, MIXED);
+    await workspace.openFolder();
+    platform.listFiles = async () => {
+      throw new Error('permission denied');
+    };
+    await workspace.setShows('all');
+    expect(workspace.error).toBe('permission denied');
+    expect(workspace.listing).toEqual([]);
+  });
+
+  it('keeps the extension of a file that is not a document when it is renamed', async () => {
+    const { platform, workspace } = setup({}, MIXED);
+    await workspace.openFolder();
+    await workspace.setShows('media');
+    const clip = { name: 'clip.mp4', path: '/w/clip.mp4', kind: 'file' as const };
+    expect(await workspace.renameEntry(clip, 'holiday')).toBe('/w/holiday.mp4');
+    expect(platform.files.has('/w/holiday.mp4')).toBe(true);
+    expect(names(workspace.listing)).toEqual(['pics', 'holiday.mp4']);
+  });
+});
+
 describe('openFile', () => {
   it('opens a given path', async () => {
     const { workspace } = setup();

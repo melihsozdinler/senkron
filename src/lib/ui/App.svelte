@@ -10,6 +10,7 @@
   import { editablePath, type ImageFormat } from '$lib/core/image-edit';
   import { imageUrl } from '$lib/core/images';
   import { linkedPath, resolveWiki, wikiHeading, wikiName } from '$lib/core/links';
+  import { fileType, isMediaPath, placeOf, SHOWS, viewable } from '$lib/core/media';
   import {
     currentHeading,
     findHeading,
@@ -106,6 +107,7 @@
   import SearchPanel from './SearchPanel.svelte';
   import TagList from './TagList.svelte';
   import ViewMenu, { type ViewOption } from './ViewMenu.svelte';
+  import Viewer from './Viewer.svelte';
   import Welcome from './Welcome.svelte';
 
   interface Props {
@@ -123,6 +125,7 @@
   const workspace = new Workspace(platform);
   // svelte-ignore state_referenced_locally
   const stored = parseSettings(platform.readSetting(SETTINGS_KEY));
+  workspace.shows = stored.shows;
   const mac = isMacPlatform(globalThis.navigator?.platform ?? '');
   /** A tooltip with its keyboard shortcut, e.g. "Save (⌘S)". */
   const tip = (text: string, shortcut: string) => `${text} (${shortcutLabel(shortcut, mac)})`;
@@ -247,14 +250,50 @@
   /** The tag the file list is narrowed to. */
   let tagFilter = $state<string | null>(null);
   const tags = $derived(tagCounts(catalog.docs));
+  /** Tags belong to documents, so they narrow the list only while it shows documents. */
+  const browsing = $derived(workspace.shows !== 'documents');
+  const shownTree = $derived(browsing ? workspace.listing : workspace.tree);
   const visibleTree = $derived(
     filterTree(
-      tagFilter === null
-        ? workspace.tree
-        : keepFiles(workspace.tree, (path) => hasTag(catalog.docs[path], tagFilter ?? '')),
+      browsing || tagFilter === null
+        ? shownTree
+        : keepFiles(shownTree, (path) => hasTag(catalog.docs[path], tagFilter ?? '')),
       filter
     )
   );
+
+  /** The file on show in the viewer, in place of the document; the document stays open behind it. */
+  let viewing = $state<string | null>(null);
+  const viewingPlace = $derived(
+    viewing === null ? null : placeOf(viewable(visibleTree), viewing)
+  );
+
+  $effect(() => {
+    // Another document, or another folder, takes the place of the file on show.
+    void workspace.doc?.id;
+    void workspace.root;
+    untrack(() => (viewing = null));
+  });
+
+  /** Opens what was chosen in the file list: a document to write in, anything else to look at. */
+  function openEntry(path: string) {
+    if (fileType(path) !== 'markdown') {
+      viewing = path;
+      return;
+    }
+    viewing = null;
+    void workspace.openFile(path);
+  }
+
+  async function revealViewed() {
+    if (viewing === null) return;
+    try {
+      await platform.revealEntry(viewing);
+      workspace.dismissError();
+    } catch (error) {
+      workspace.report(error);
+    }
+  }
   const stats = $derived(
     workspace.doc ? describeStats(textStats(workspace.doc.text), i18n.language) : ''
   );
@@ -319,7 +358,12 @@
       heading = hash < 0 ? null : address.slice(hash + 1);
       if (hash === 0) path = doc.path;
       else path = doc.path === null ? null : linkedPath(link.target, doc.path);
-      if (path !== null && !isMarkdownPath(path)) return;
+      if (path !== null && !isMarkdownPath(path)) {
+        // A picture or a recording is looked at; anything else is left alone.
+        const there = isMediaPath(path) && (await platform.fileExists(path).catch(() => false));
+        if (there && workspace.doc === doc) viewing = path;
+        return;
+      }
     }
     if (path !== doc.path) {
       if (path === null) return;
@@ -380,6 +424,7 @@
       spellcheck: view.spellcheck,
       exportNotes,
       assistant: assistantOn,
+      shows: workspace.shows,
       toured,
       uiScale,
       zooms,
@@ -932,6 +977,7 @@
     else if (action === 'move') moving = entry;
     else if (action !== 'trash') naming = { kind: action, folder: entry.path };
     else if (await workspace.trashEntry(entry)) {
+      if (viewing !== null && isInside(entry.path, viewing)) viewing = null;
       for (const path of recentFiles.filter((path) => isInside(entry.path, path))) {
         visits = forgetVisit(visits, path);
       }
@@ -957,6 +1003,7 @@
   /** What follows a file or folder to its new place, once it is there. */
   function relocated(from: string, to: string | null) {
     if (to === null) return;
+    if (viewing !== null) viewing = movedPath(viewing, from, to) ?? viewing;
     // Recent documents are remembered by path, so they follow along.
     recentFiles = [...new Set(recentFiles.map((path) => movedPath(path, from, to) ?? path))];
     if (workspace.relinked > 0) {
@@ -1421,8 +1468,28 @@
               </select>
             {/if}
             </div>
-            {#if workspace.tree.length === 0}
-              <p class="hint">{t('sidebar.noFiles')}</p>
+            <div class="shows" role="group" aria-label={t('browse.label')}>
+              {#each SHOWS as shows (shows)}
+                <button
+                  type="button"
+                  aria-pressed={workspace.shows === shows}
+                  title={t(`browse.${shows}`)}
+                  onclick={() => workspace.setShows(shows)}
+                >
+                  {t(`browse.${shows}`)}
+                </button>
+              {/each}
+            </div>
+            {#if shownTree.length === 0}
+              <p class="hint">
+                {t(
+                  workspace.shows === 'documents'
+                    ? 'sidebar.noFiles'
+                    : workspace.shows === 'media'
+                      ? 'sidebar.noMedia'
+                      : 'sidebar.noAnyFiles'
+                )}
+              </p>
             {:else}
               <label class="filter">
                 <Icon name="search" size={14} />
@@ -1433,20 +1500,22 @@
                   bind:value={filter}
                 />
               </label>
-              {#if tags.length > 0}
+              {#if tags.length > 0 && !browsing}
                 <TagList {tags} active={tagFilter} onselect={(tag) => (tagFilter = tag)} />
               {/if}
               {#if visibleTree.length === 0}
                 <p class="hint">
                   {t('sidebar.noMatch', {
-                    query: [tagFilter === null ? '' : `#${tagFilter}`, filter.trim()].join(' ').trim()
+                    query: [tagFilter === null || browsing ? '' : `#${tagFilter}`, filter.trim()]
+                      .join(' ')
+                      .trim()
                   })}
                 </p>
               {:else}
                 <FileTree
                   entries={visibleTree}
-                  activePath={workspace.doc?.path ?? null}
-                  onopen={(path) => workspace.openFile(path)}
+                  activePath={viewing ?? workspace.doc?.path ?? null}
+                  onopen={openEntry}
                   onaction={treeAction}
                   root={workspace.root}
                   onmove={moveEntry}
@@ -1459,8 +1528,19 @@
     {/if}
 
     <main>
+      {#if viewing !== null}
+        <Viewer
+          path={viewing}
+          url={platform.assetUrl(viewing)}
+          place={viewingPlace}
+          readText={(path) => platform.readTextFile(path)}
+          onopen={(path) => (viewing = path)}
+          onreveal={revealViewed}
+          onclose={() => (viewing = null)}
+        />
+      {/if}
       {#if workspace.doc}
-        <div class="document" style:--zoom={zoom} data-zoom={zoom}>
+        <div class="document" hidden={viewing !== null} style:--zoom={zoom} data-zoom={zoom}>
         <Editor
           bind:this={editor}
           docId={workspace.doc.id}
@@ -1496,7 +1576,7 @@
           />
         {/if}
         </div>
-      {:else}
+      {:else if viewing === null}
         <Welcome
           {mac}
           {suggested}
@@ -1939,6 +2019,45 @@
     /* Percentages are not scaled by zoom, so the box keeps filling its area. */
     width: 100%;
     height: 100%;
+  }
+  /* The document waits behind the viewer, with its place and its history kept. */
+  .document[hidden] {
+    display: none;
+  }
+  /* What the file list shows: one of three, side by side. */
+  .shows {
+    display: flex;
+    margin: 0 0.25rem 0.5rem;
+    padding: 2px;
+    border-radius: 6px;
+    background: var(--hover);
+  }
+  .shows button {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 0.25rem;
+    border: 0;
+    border-radius: 4px;
+    background: none;
+    color: var(--text-muted);
+    font: inherit;
+    font-size: 0.78rem;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    cursor: pointer;
+  }
+  .shows button:hover {
+    color: var(--text);
+  }
+  .shows button[aria-pressed='true'] {
+    background: var(--surface);
+    color: var(--text-strong);
+    box-shadow: 0 0 0 1px var(--border);
+  }
+  .shows button:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
   }
   main {
     position: relative;

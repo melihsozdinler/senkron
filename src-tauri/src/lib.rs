@@ -162,6 +162,42 @@ fn list_tree(root: String, granted: tauri::State<Granted>) -> Result<Vec<FileEnt
     senkron_core::tree::list_tree(Path::new(&root), TreeLimits::default()).map_err(|e| e.to_string())
 }
 
+/// Lists the files with one of `extensions`, or every file without such a list.
+#[tauri::command(async)]
+fn list_files(
+    root: String,
+    extensions: Option<Vec<String>>,
+    granted: tauri::State<Granted>,
+) -> Result<Vec<FileEntry>, String> {
+    granted.check(&root)?;
+    senkron_core::tree::list_files(Path::new(&root), extensions.as_deref(), TreeLimits::default())
+        .map_err(|e| e.to_string())
+}
+
+/// Shows a file in the system's file manager, selected where that is possible.
+/// The file itself is never opened, so nothing in it gets to run.
+#[tauri::command(async)]
+fn reveal_entry(path: String, granted: tauri::State<Granted>) -> Result<(), String> {
+    let path = granted.check(&path)?;
+    let mut command = if cfg!(target_os = "macos") {
+        let mut command = std::process::Command::new("open");
+        command.arg("-R").arg(&path);
+        command
+    } else if cfg!(target_os = "windows") {
+        let mut command = std::process::Command::new("explorer");
+        command.arg(format!("/select,{}", path.display()));
+        command
+    } else {
+        let mut command = std::process::Command::new("xdg-open");
+        command.arg(path.parent().unwrap_or(&path));
+        command
+    };
+    command
+        .spawn()
+        .map(|_| ())
+        .map_err(|e| format!("{}: {e}", path.display()))
+}
+
 #[tauri::command(async)]
 fn read_text_file(path: String, granted: tauri::State<Granted>) -> Result<String, String> {
     let path = granted.check(&path)?;
@@ -636,6 +672,8 @@ pub fn run() {
             pick_file,
             pick_save_path,
             list_tree,
+            list_files,
+            reveal_entry,
             read_text_file,
             write_text_file,
             file_exists,
